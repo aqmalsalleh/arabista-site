@@ -18536,14 +18536,23 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     function rejected(m){return !!(m&&(m.refused_reason||(m.rejections||[]).length))}
     function applied(m){return !m||rejected(m)?[]:m.selected||[]}
     function ticketKey(v,c){return kind==='select'||c&&!usable(c)?c.claim_id:(c||v).voucher_id}
+    function flashVoucherConflict(can){return !!(can&&!can.eligible&&['flash_sale_incompatible','flash_sale_shipping_incompatible'].includes(can.reason))}
+    function flashVoucherAlternative(c,can){
+      var q=v248Exact.quote;if(!c||!flashVoucherConflict(can)||!q||!valid(q)||!q.product_deals||!q.product_deals.active)return null;
+      var selected=mode==='MANUAL'?Object.values(manual).filter(Boolean):applied(quoteMeta).map(function(x){return x.claim_id});
+      var kind=c.voucher_kind||T(c).voucher_kind,prior=mode==='MANUAL'?manual[kind]:(applied(quoteMeta).find(function(x){return x.voucher_kind===kind})||{}).claim_id;
+      var ids=Array.from(new Set(selected.filter(function(id){return id!==prior}).concat(c.claim_id))).sort();
+      return (q.product_deals.plans_considered||[]).filter(function(p){return p.valid===true&&Number.isSafeInteger(p.payable_sen)&&p.payable_sen>=0&&JSON.stringify((p.claim_ids||[]).slice().sort())===JSON.stringify(ids)&&!p.chosen}).sort(function(a,b){return a.payable_sen-b.payable_sen})[0]||null
+    }
+    function voucherCanApply(c,can,alternative){return usable(c)&&(!can||can.eligible||can.reason==='flash_sale_incompatible'||can.reason==='flash_sale_shipping_incompatible'&&!!alternative)}
     function ticket(v,c,a){
       var x=c||v,t=T(x),key=ticketKey(v,c),prior=a&&a.dataset.state;
       if(!a){a=E('article','vp-ticket vp-new');a.dataset.key=key;a.append(E('div','vp-value'),E('div','vp-copy'),E('div','vp-action'));a.addEventListener('animationend',function(){a.classList.remove('vp-new')},{once:true})}
-      var val=a.children[0],cp=a.children[1],act=a.children[2],can=c&&(quoteMeta&&quoteMeta.candidates||[]).find(function(y){return y.claim_id===c.claim_id}),sig=JSON.stringify([t,c&&c.claim_id,c&&c.status,c&&c.expires_at_utc,c&&usable(c),can&&can.reason,can&&can.shortfall_sen]);
-      if(a.dataset.copy!==sig){a.dataset.copy=sig;val.replaceChildren(E('strong','',value(x)),E('small','',t.voucher_kind==='SHIPPING'?'SHIPPING':'OFF'));cp.replaceChildren(E('strong','',t.title||'Voucher'),E('small','',terms(x)));if(c&&usable(c)){var ex=E('small','vp-exp','Expires in ');ex.append(timeNode(c.expires_at_utc,c));cp.append(ex)}if(kind==='select'&&can&&!can.eligible)cp.append(E('small','',can.reason==='min_spend_not_met'?'Add '+short(can.shortfall_sen)+' more':can.reason==='flash_sale_incompatible'?'Cannot combine with this Flash Sale':can.reason==='flash_sale_shipping_incompatible'?'Shipping voucher cannot combine with this Flash Sale':'Not eligible for this order'))}
+      var val=a.children[0],cp=a.children[1],act=a.children[2],can=c&&(quoteMeta&&quoteMeta.candidates||[]).find(function(y){return y.claim_id===c.claim_id}),alternative=kind==='select'&&flashVoucherAlternative(c,can),canApply=c&&voucherCanApply(c,can,alternative),showAlternative=!!(alternative&&(checkoutDeliveryFields_()||{}).state),sig=JSON.stringify([t,c&&c.claim_id,c&&c.status,c&&c.expires_at_utc,c&&usable(c),can&&can.reason,can&&can.shortfall_sen,canApply,showAlternative?alternative.payable_sen:null]);
+      if(a.dataset.copy!==sig){a.dataset.copy=sig;val.replaceChildren(E('strong','',value(x)),E('small','',t.voucher_kind==='SHIPPING'?'SHIPPING':'OFF'));cp.replaceChildren(E('strong','',t.title||'Voucher'),E('small','',terms(x)));if(c&&usable(c)){var ex=E('small','vp-exp','Expires in ');ex.append(timeNode(c.expires_at_utc,c));cp.append(ex)}if(kind==='select'&&can&&!can.eligible)cp.append(E('small','',can.reason==='min_spend_not_met'?'Add '+short(can.shortfall_sen)+' more':flashVoucherConflict(can)?(canApply?'Replaces the conflicting Flash Sale discount':'Cannot combine with this Flash Sale'):'Not eligible for this order'));if(showAlternative)cp.append(E('small','','Alternative total: '+rm(alternative.payable_sen)))}
       if(c&&kind==='select'){
         var selected=applied(quoteMeta).some(function(y){return y.claim_id===c.claim_id}),b=act.firstElementChild;
-        if(!b||b.tagName!=='BUTTON'){b=B('',function(){choose(c)});act.replaceChildren(b)}b.onclick=function(){choose(c)};if(b.textContent!==(selected?'Applied':'Apply'))b.textContent=selected?'Applied':'Apply';b.classList.toggle('alt',selected);b.disabled=!!pendingKey||!usable(c)||!!(can&&!can.eligible);a.dataset.state='select';
+        if(!b||b.tagName!=='BUTTON'){b=B('',function(){choose(c)});act.replaceChildren(b)}b.onclick=function(){choose(c)};if(b.textContent!==(selected?'Applied':'Apply'))b.textContent=selected?'Applied':'Apply';b.classList.toggle('alt',selected);b.disabled=!!pendingKey||!canApply||v251PurchaseBusy||v251ReconcileBusy;a.dataset.state='select';
       }else if(c){
         var st=usable(c)?'Claimed':c.status==='RESERVED'?'Reserved':c.status==='REDEEMED'?'Used':c.status==='MERGED'?'Merged':'Expired';
         if(prior!==st){var n=E('span','vp-status'+(st==='Claimed'?' claimed':'')+(st==='Claimed'&&prior==='offer'?' vp-success':''),st);act.replaceChildren(n)}a.dataset.state=st;
@@ -18556,7 +18565,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       rows.forEach(function(row){var key=ticketKey(row.v,row.c);if(keep.has(key))return;keep.add(key);var n=ticket(row.v,row.c,existing.get(key));if(!n.parentNode)list.append(n)});
       existing.forEach(function(n,k){if(!keep.has(k))n.remove()});var e=list.querySelector('.vp-empty');if(!rows.length){if(!e)list.append(E('p','vp-empty',empty));else e.textContent=empty}else if(e)e.remove()
     }
-    function stackNote(){var n=E('p','vp-stack-note'),i=E('span');i.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5m0-8v1"/></svg>';n.append(i,E('span','','One shopping voucher and one shipping voucher can be combined per order.'));return n}
+    function stackNote(){var n=E('p','vp-stack-note'),i=E('span');i.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5m0-8v1"/></svg>';n.append(i,E('span','',dealsEnabled()?'One shopping and one shipping voucher per order, subject to Flash Sale compatibility.':'One shopping voucher and one shipping voucher can be combined per order.'));return n}
     function paint(){
       if(!modal)return;var m=modal.querySelector('.vp-modal'),fresh=!m;
       if(fresh){m=E('section','vp-modal'+(kind==='popup'?' vp-gift':''));modal.append(m)}
@@ -18567,7 +18576,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       }
       if(fresh){
         var head=E('div','vp-head'),cp=E('div');cp.append(E('div','vp-over','ARABISTA OFFERS'),E('h2','',kind==='select'?'Manage vouchers':'My vouchers'),E('div','vp-note',kind==='select'?'Make the most of your order.':'Collect more. Enjoy more savings.'));head.append(cp,closeIcon());m.append(head);
-        if(kind==='select'){var actions=E('div','vp-actions');var auto=B('',function(){select('AUTO')},'vp-btn vp-select-auto');auto.append(E('strong','','Best savings'),E('small','','Automatically apply your best eligible vouchers.'));auto.dataset.vpMode='AUTO';actions.append(auto);m.append(actions,stackNote())}
+        if(kind==='select'){var actions=E('div','vp-actions');var auto=B('',function(){select('AUTO')},'vp-btn vp-select-auto');auto.append(E('strong','','Best savings'),E('small','',dealsEnabled()?'Automatically choose the best eligible Flash Sales and vouchers.':'Automatically apply your best eligible vouchers.'));auto.dataset.vpMode='AUTO';actions.append(auto);m.append(actions,stackNote())}
         var label=E('div','vp-label'+(kind==='select'?' vp-select-label':''));label.append(E('span','','Your vouchers'),E('span','vp-note'));if(kind==='select'){var collect=B('',function(){open('wallet',null,true)},'vp-collect-link');label.append(collect)}m.append(label);if(kind==='select'){var groups=E('div','vp-selection-groups');['SHOPPING','SHIPPING'].forEach(function(k){var g=E('section','vp-selection-group');g.dataset.vpGroup=k;g.append(E('h3','',k==='SHOPPING'?'Shopping vouchers':'Shipping vouchers'),E('div','vp-wallet-list'));groups.append(g)});m.append(groups,E('p','vp-empty vp-select-empty','No claimed vouchers yet.'))}else m.append(E('div','vp-wallet-list'));
         if(kind!=='select'){var d=E('details','vp-card vp-history');d.append(E('summary','','Voucher history'),E('div','vp-wallet-list vp-history-list'));m.append(d);var f=E('form','vp-code'),i=E('input');i.placeholder='Voucher code';i.setAttribute('aria-label','Voucher code');i.maxLength=32;i.autocomplete='off';var b=B('Claim',function(){});b.type='submit';f.append(i,b);f.onsubmit=function(e){e.preventDefault();var c=i.value.trim().toUpperCase();if(c)claim(null,c)};m.append(f);if(walletReturn)m.append(B('Back to voucher selection',function(){open('select')},'vp-btn alt'))}
         var msg=E('div','vp-msg');msg.setAttribute('role','status');m.append(msg)
@@ -18581,7 +18590,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       if(focusedKey&&!focused.isConnected){var same=Array.from(m.querySelectorAll('.vp-ticket')).find(function(n){return n.dataset.key===focusedKey});if(same){same.tabIndex=-1;same.focus({preventScroll:true})}}
     }
     function select(v){if(pendingKey||v251PurchaseBusy||v251ReconcileBusy)return;quoteNotice='';mode=v;manual={};close();requote()}
-    function choose(c){if(pendingKey||v251PurchaseBusy||v251ReconcileBusy||!usable(c))return;quoteNotice='';if(mode!=='MANUAL'){manual={};applied(quoteMeta).forEach(function(x){manual[x.voucher_kind]=x.claim_id})}mode='MANUAL';manual[c.voucher_kind]=manual[c.voucher_kind]===c.claim_id?'':c.claim_id;close();requote()}
+    function choose(c){var can=(quoteMeta&&quoteMeta.candidates||[]).find(function(x){return x.claim_id===c.claim_id});if(pendingKey||v251PurchaseBusy||v251ReconcileBusy||!voucherCanApply(c,can,flashVoucherAlternative(c,can)))return;quoteNotice='';if(mode!=='MANUAL'){manual={};applied(quoteMeta).forEach(function(x){manual[x.voucher_kind]=x.claim_id})}mode='MANUAL';manual[c.voucher_kind]=manual[c.voucher_kind]===c.claim_id?'':c.claim_id;close();requote()}
     function context(){var d=checkoutDeliveryFields_()||{};return JSON.stringify([owner(),mode,manual.SHOPPING||'',manual.SHIPPING||'',String(d.state||''),String($('promo')&&$('promo').value||''),lines(),dealContext()])}
     var p2aQuotedArgs=null,p2aPendingArgs=null;
     function dealsEnabled(){return !!(enabled()&&snap.product_deals_enabled===true)}
