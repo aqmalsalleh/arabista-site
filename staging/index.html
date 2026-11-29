@@ -436,6 +436,8 @@
     .shop-tools input,.shop-tools select {min-height:42px;background:#fff;color:#272727;
       border:1px solid #e3e1dc;border-radius:9px;font-size:13px}
     .shop-tools input::placeholder {color:#9b9b9b}
+    /* iOS focuses smaller form text by zooming the viewport. Keep pinch zoom enabled. */
+    #shop #shopSearch{font-size:16px!important}
     #shopNote {margin:0 0 13px}
     #catalog {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
     .shop-tile {background:#fff;border:1px solid var(--v231-line);border-radius:10px;
@@ -8467,7 +8469,10 @@ body.is-discover .site-tabs{z-index:45!important}
 #commerce-variant .v248-reference-group button{padding:5px!important;min-height:46px!important}
 .v248-reference-empty{padding:17px 12px;font:500 13px/1.6 Inter,system-ui,sans-serif;color:#777}
 #commerce-basket-items .commerce-basket-item{grid-template-columns:72px minmax(0,1fr)}
-#commerce-basket-items .commerce-basket-item img{width:72px;height:94px}
+#commerce-basket-items .commerce-basket-item img,#commerce-basket-items .commerce-basket-thumb{width:72px;height:94px}
+#commerce-basket-items .commerce-basket-thumb{grid-column:1;background:#f5f1ea;border:1px solid #eee7de;box-sizing:border-box}
+#commerce-basket-items .commerce-basket-body{grid-column:2;min-width:0;overflow-wrap:anywhere}
+#commerce-basket-items .basket-stepper{flex-shrink:0}
 #commerce-basket-items .commerce-basket-controls{gap:8px}
 #checkout-view .checkout-payment-assurance p{color:#6e685f!important}
 </style>
@@ -12001,7 +12006,7 @@ function closeShopDetail() {
      Checkout structure/CSS are transplanted unchanged from fyp-staging.html.
      Only data and events below replace reference D06 mock behavior. */
   var v248Exact = {host:null, shadow:null, ctx:null, selected:[], quantity:1,
-    quote:null, quoteError:'', quoting:false, current:'closed', previous:'shop',galleryMedia:[],galleryOpener:null,manualHeight:null,manualCandidate:null,guideSelectionTouched:false};
+    quote:null, quoteError:'', quoting:false, current:'closed', previous:'shop',basketReturn:null,galleryMedia:[],galleryOpener:null,manualHeight:null,manualCandidate:null,guideSelectionTouched:false};
   function v248X(id){return v248Exact.shadow && v248Exact.shadow.getElementById(id);}
   function v248XValidImage(x){return /^https:\/\/[^<>\s"'\\]+$/i.test(String(x||''));}
   function v248XElement(tag,cls,txt){
@@ -12819,9 +12824,9 @@ function closeShopDetail() {
     click('open-product-cart',v248XOpenBasket);
     click('product-header-basket',v248XOpenBasket);
     click('commerce-header-basket',v248XOpenBasket);
-    click('commerce-backdrop',function(){v248XShow('product');});
-    click('commerce-close',function(){v248XShow(v248Exact.ctx?'product':'closed');});
-    click('commerce-continue-shopping',closeRef);
+    click('commerce-backdrop',v248XDismissCommerce);
+    click('commerce-close',v248XDismissCommerce);
+    click('commerce-continue-shopping',v248XDismissCommerce);
     click('commerce-minus',function(){v248Exact.quantity=Math.max(1,v248Exact.quantity-1);v248XPaintVariant();});
     click('commerce-plus',function(){v248Exact.quantity++;v248XPaintVariant();});
     click('commerce-primary',function(){
@@ -12926,10 +12931,10 @@ function closeShopDetail() {
         e.preventDefault();v248XCloseLightbox();return;
       }
       if(e.key==='Escape'){
-        e.preventDefault();
+        e.preventDefault();e.stopPropagation();
         if(v248Exact.current==='checkout')v248XShow('basket');
         else if(v248Exact.current==='variant'||v248Exact.current==='basket')
-          v248XShow(v248Exact.ctx?'product':'closed');
+          v248XDismissCommerce();
         else v248XCloseAll();
         return;
       }
@@ -13057,7 +13062,7 @@ function closeShopDetail() {
       commerceHead.addEventListener('pointerup',function(e){
         if(!commerceStart||e.pointerId!==commerceStart.pointer)return;
         if(e.clientY-commerceStart.y>90){
-          v248XShow(v248Exact.ctx?'product':'closed');
+          v248XDismissCommerce();
         }
         commerceStart=null;
       });
@@ -13087,6 +13092,7 @@ function closeShopDetail() {
     if(view!=='product'&&v248X('product-lightbox')&&
        !v248X('product-lightbox').hidden)v248XCloseLightbox();
     x.current=view;
+    if(view==='closed')x.basketReturn=null;
     if(view!=='product'){v250HideFloatingFit();v255Reviews.close();}
     x.host.hidden=view==='closed';
     var prod=view==='product',shop=view==='variant'||view==='basket',checkout=view==='checkout';
@@ -13576,7 +13582,7 @@ function closeShopDetail() {
   }
   function v248XOpenProduct(ctx){
     if(!v248XInit())return;
-    v248Exact.ctx=ctx;
+    v248Exact.ctx=ctx;v248Exact.basketReturn=null;
     v248Exact.quantity=1;
     v248Exact.fitRecommendation=null;v248Exact.chartSet='S1';
     v248Exact.guideSelectionTouched=false;
@@ -13773,11 +13779,11 @@ function closeShopDetail() {
     list.forEach(function(row){
       var item=row.item,meta=row.meta,product=row.product;
       var card=v248XElement('article','commerce-basket-item');
-      var img=v248XElement('img');
       var image=String(meta.image||product&&product.primary_image&&(product.primary_image.delivery_ref||product.primary_image.delivery_url)||'');
-      if(v248XValidImage(image)){v251MarkImagePending(img);img.src=image;}else img.hidden=true;
-      img.alt=product&&product.title||meta.title||'Product';card.appendChild(img);
-      var body=v248XElement('div');
+      function placeholder(){var thumb=v248XElement('div','commerce-basket-thumb');thumb.setAttribute('aria-hidden','true');return thumb;}
+      if(v248XValidImage(image)){var img=v248XElement('img');img.alt=product&&product.title||meta.title||'Product';img.addEventListener('error',function(){if(img.parentNode===card)img.replaceWith(placeholder());},{once:true});v251MarkImagePending(img);card.appendChild(img);img.src=image;}
+      else card.appendChild(placeholder());
+      var body=v248XElement('div','commerce-basket-body');
       body.appendChild(v248XElement('strong','commerce-product-name',product&&product.title||meta.title||'Product'));
       body.appendChild(v248XElement('p','',meta.options||item.sku_id));
       var rec=v248Exact.fitRecommendation,context=v248Exact.ctx;
@@ -13830,7 +13836,21 @@ function closeShopDetail() {
   }
   function v248XOpenBasket(){
     if(!v248XInit())return;
+    var x=v248Exact;
+    if(x.current==='product'||x.current==='variant'){
+      var scroll=v248X('product-scroll'),gallery=v248X('product-gallery-track');
+      x.basketReturn=x.ctx?{ctx:x.ctx,scrollTop:scroll?scroll.scrollTop:0,galleryLeft:gallery?gallery.scrollLeft:0}:null;
+    }else if(x.current!=='basket'&&x.current!=='checkout')x.basketReturn=null;
     v248XShow('basket');
+  }
+  function v248XDismissCommerce(){
+    var x=v248Exact,back=x.basketReturn;
+    if(x.current==='basket'&&back&&back.ctx===x.ctx&&x.ctx){
+      x.basketReturn=null;v248XShow('product');
+      var scroll=v248X('product-scroll'),gallery=v248X('product-gallery-track');
+      if(scroll)scroll.scrollTop=back.scrollTop;if(gallery)gallery.scrollLeft=back.galleryLeft;
+    }else if(x.current==='variant'&&x.ctx){v248XShow('product');}
+    else v248XCloseAll();
   }
   function v248XRenderCheckout(){
     if(!v248Exact.shadow)return;
