@@ -17256,11 +17256,23 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     }
   });
 
+  // iOS commits search input on blur before delivering the result's click.
+  // Do not replace the tapped result when the committed filter is unchanged.
   ['shopSearch', 'shopStock', 'shopSort'].forEach(function (id) {
-    if ($(id)) {
-      $(id).addEventListener('input', shopDrawProductsList_);
-      $(id).addEventListener('change', shopDrawProductsList_);
+    var control = $(id);
+    if (!control) return;
+    function filterValue() {
+      return id === 'shopSearch' ? control.value.trim().toLowerCase() : control.value;
     }
+    var renderedValue = filterValue();
+    function updateFilter() {
+      var value = filterValue();
+      if (value === renderedValue) return;
+      renderedValue = value;
+      shopDrawProductsList_();
+    }
+    control.addEventListener('input', updateFilter);
+    control.addEventListener('change', updateFilter);
   });
 
   $('btnClear').addEventListener('click', function () {
