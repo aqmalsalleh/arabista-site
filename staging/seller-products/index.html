@@ -153,6 +153,21 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
     .tabs button[aria-selected=true]{color:var(--ink)}
     .tabs button[aria-selected=true]:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px;background:var(--ink)}
     .list{list-style:none;margin:0;padding:12px var(--pad) 24px;background:var(--soft);display:grid;gap:11px}
+    #styleCode[aria-invalid="true"]{border-color:var(--bad)}
+    #listActions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:7px}
+    .product-bulk-bar{position:sticky;top:62px;z-index:4;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;margin:8px var(--pad) 12px;border:1px solid var(--line);border-radius:14px;background:var(--soft);box-shadow:0 4px 13px #211b190c}
+    .product-bulk-bar[hidden],#productBulkToggle[hidden],#addProduct[hidden]{display:none!important}
+    .product-bulk-count{font-weight:650;color:var(--accent);font-size:13px}
+    .product-bulk-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    .product-bulk-actions button{min-height:44px}
+    .product-bulk-danger{background:var(--bad)!important;color:#fff!important;border-color:var(--bad)!important}
+    #productBulkConfirm[hidden]{display:none!important}
+    .product-bulk-pick{display:flex;align-items:center;gap:9px;min-height:44px;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer;border-bottom:1px solid var(--line);margin-bottom:10px}
+    .product-bulk-pick input{width:22px;height:22px;margin:0;accent-color:var(--accent);flex:none}
+    .product-bulk-selected{outline:2px solid var(--accent);outline-offset:-2px;background:var(--soft)}
+    .product-bulk-mode .card-actions{display:none}
+    #productBulkReviewRows{padding-left:20px;overflow-wrap:anywhere;margin:0}
+    @media(max-width:480px){.product-bulk-actions{width:100%}.product-bulk-actions button{flex:1;padding-inline:9px;white-space:nowrap}.product-bulk-count{width:100%}}
     .product-card{padding:14px 13px;background:#fff;border:1px solid #f0ede9;border-radius:15px;box-shadow:0 3px 15px rgba(20,20,20,.025)}
     .card-main{display:flex;gap:12px;min-width:0}
     .thumb{width:92px;height:116px;flex:none;display:grid;place-items:center;border-radius:10px;overflow:hidden;background:#f0ede9;color:#a1988d}
@@ -786,7 +801,7 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
   <main id="listView">
     <div class="products-head sc-page-head">
       <div><div class="sc-eyebrow">Catalog</div><h2 class="sc-title">Products</h2><p class="sc-subtitle">Manage listings, prices and stock.</p></div>
-      <div id="listActions"><button class="sc-btn" type="button" id="addProduct" disabled>+ Add product</button></div>
+      <div id="listActions"><button class="sc-btn sc-btn--outline" type="button" id="productBulkToggle" aria-pressed="false" hidden>Select</button><button class="sc-btn" type="button" id="addProduct" disabled>+ Add product</button></div>
     </div>
     <div class="products-controls sc-panel">
       <div class="toolbar sc-toolbar">
@@ -807,6 +822,7 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
         <button id="clearFilters" type="button" hidden>Clear filters</button>
       </div>
     </div>
+    <div id="productBulkBar" class="product-bulk-bar" hidden><span id="productBulkCount" class="product-bulk-count" role="status" aria-live="polite">0 selected</span><div class="product-bulk-actions"><button id="productBulkAll" class="sc-btn sc-btn--outline" type="button">Select all</button><button id="productBulkReview" class="sc-btn product-bulk-danger" type="button" disabled>Delete selected</button><button id="productBulkCancel" class="sc-btn sc-btn--outline" type="button">Cancel</button></div></div>
     <p id="listStatus" class="sc-message" role="status" aria-live="polite"></p>
     <div id="loading" class="state" aria-live="polite"><strong>Loading products…</strong>Connecting to Seller Center.</div>
     <ul id="productList" class="list" aria-label="Products" hidden></ul>
@@ -834,7 +850,9 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
       </div>
       <p class="helper">Categories are shared across your catalog. Existing product links are preserved when a category is renamed or disabled.</p>
       <label class="form-label" for="styleCode">Style code</label>
-      <input class="field" id="styleCode" maxlength="32" placeholder="e.g. W06" autocomplete="off" spellcheck="false">
+      <input class="field" id="styleCode" maxlength="32" placeholder="e.g. W06" autocomplete="off" spellcheck="false" aria-describedby="styleCodeHelp styleCodeError">
+      <p class="helper" id="styleCodeHelp">Optional. Start with a letter or number; use letters, numbers, hyphens, underscores or periods only.</p>
+      <p id="styleCodeError" role="alert" hidden style="color:var(--bad);font-size:12px;margin:4px 0 8px"></p>
       <p class="helper">Seller-defined product code for order summaries. Unique across products. Not derived from category.</p>
       <label class="form-label" for="orderDisplayName">Order display name</label>
       <input class="field" id="orderDisplayName" maxlength="120" placeholder="e.g. Nidha Premium Dubai" autocomplete="off">
@@ -982,6 +1000,11 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
       <button type="button" class="sc-btn sc-btn--outline" id="categoryRefresh" hidden>Refresh categories</button>
     </div>
   </dialog>
+  <dialog id="productBulkDialog" class="sc-dialog" aria-labelledby="productBulkTitle">
+    <div class="sc-dialog-head"><h2 id="productBulkTitle">Delete products?</h2></div>
+    <div class="sc-dialog-body"><p id="productBulkReviewCount"></p><ul id="productBulkReviewRows"></ul><p id="productBulkReviewNote" class="helper" role="status" aria-live="polite"></p></div>
+    <div class="sc-dialog-foot"><button type="button" id="productBulkClose" class="sc-btn sc-btn--outline">Back</button><button type="button" id="productBulkConfirm" class="sc-btn product-bulk-danger" hidden disabled>Delete products</button></div>
+  </dialog>
   <dialog id="publishDialog" class="sc-dialog" aria-labelledby="publishDialogTitle">
     <div class="sc-dialog-head"><h2 id="publishDialogTitle">Publish product?</h2></div>
     <div class="sc-dialog-body"><p id="publishDialogCopy"></p><p class="helper">The server will check the listing, prices and media before it is made available.</p></div>
@@ -1094,6 +1117,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var state = {view:'list', products:[], categories:[], selected:null, editor:null, skus:[], filter:'ALL', categoryFilter:'', listLoaded:false, listStale:false, listLoading:false, listPending:null, listScroll:0, busy:false, dirty:false, metaDirty:false, imageFiles:[], videoFile:null, mediaPreviews:[], mediaOrder:[], variationDirty:false, backendMaxVariationGroups:2, chunkedIntentSupported:false, jsonpSafeChars:3500, intentChunkMaxChars:1500, saveRecoveryRequired:false, mediaBusy:false, requestSerial:0, remoteRevision:null, priceBackTarget:'list', uploadedRefs:new WeakMap(), variantFiles:{}, sizeChartFile:null, sizeGuideIndex:0, supplementPreviewUrls:[], variantPreviewUrl:null, chartPreviewUrl:null};
+  state.productBulk={mode:false,supported:false,visible:new Map(),selected:new Map(),nodes:new Map(),preview:null};
   var sharedUi=window.ArabistaSellerV259UI;
   var desktopMenu=window.matchMedia('(min-width:761px)');
   var el = {
@@ -1107,6 +1131,83 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if (/staff|auth|identity|permission/i.test(r)) return 'Please sign in with the authorized Seller Center account.';
     if (/not_available|not_implemented|missing|unavailable|not_supported/i.test(r)) return 'This feature is not connected yet. Your changes were not saved.';
     return r.replace(/_/g, ' ').slice(0,240);
+  }
+  function saveValidationText(x) {
+    var reason=String(x&&x.reason||'');
+    var messages={
+      "style_code_invalid": "Start the Style Code with a letter or number. Use only letters, numbers, hyphens, underscores and periods; no spaces.",
+      "style_code_too_long": "Use no more than 32 characters for the Style Code.",
+      "style_code_duplicate": "This Style Code is already used by another product. Enter a different code or leave it blank.",
+      "order_display_name_too_long": "Use no more than 120 characters for the Order Display Name.",
+      "category_required": "Choose a category.",
+      "category_unknown": "Choose a valid category.",
+      "category_disabled": "This category is disabled. Choose an available category.",
+      "title_required": "Enter a product name.",
+      "variation_group_limit_exceeded": "Use at most three variation groups.",
+      "variation_group_duplicate": "Give each variation group a different name.",
+      "variation_option_duplicate": "Use a different name for each option in the same variation group.",
+      "sku_combination_limit_exceeded": "Use no more than 80 SKU combinations.",
+      "product_highlights_invalid": "Use up to six selling points, no more than 80 characters each.",
+      "size_guide_invalid": "Check your measurement settings.",
+      "size_guide_too_many_sets": "Use no more than four measurement sets.",
+      "size_guide_set_name_invalid": "Enter a measurement set name of up to 40 characters.",
+      "size_guide_too_many_rows": "Use no more than 30 rows in each measurement set.",
+      "size_guide_row_invalid": "Enter a size label of up to 20 characters in every measurement row.",
+      "size_guide_measure_invalid": "Enter valid measurements from 0 to 500.",
+      "size_guide_height_range_invalid": "Minimum height must not exceed maximum height.",
+      "size_guide_unit_mismatch": "Check that bust measurements in inches and centimetres match.",
+      "size_guide_option_mismatch": "Link the measurement set to a current variation option.",
+      "size_guide_option_unresolved": "Choose the current variation option for this measurement set.",
+      "size_guide_option_ambiguous": "Choose a single variation option for this measurement set.",
+      "size_guide_option_duplicate": "Link only one measurement set to each variation option.",
+      "size_guide_image_invalid": "Choose a valid size-chart image.",
+      "parcel_invalid": "Enter valid positive parcel weight and all three dimensions, or leave them empty for a draft.",
+      "parcel_carrier_refused": "Use J&T for the parcel details.",
+      "variant_media_option_mismatch": "Link each variation photo to an existing variation option.",
+      "variant_media_invalid": "Choose a valid variation photo.",
+      "variant_media_duplicate": "Use only one photo for each variation option.",
+      "media_kind_mismatch": "Check that each selected file matches its photo or video field.",
+      "media_not_ready": "Wait for the selected media to finish preparing before saving.",
+      "publication_not_ready": "Add a product photo and set prices before publishing.",
+      "price_invalid": "Enter a valid price for every SKU.",
+      "stock_invalid": "Enter a whole-number stock quantity of zero or more.",
+      "publication_status_invalid": "Choose a valid product status.",
+      "stage_c_fields_required": "Product details are incomplete. Reload the editor before saving.",
+      "media_asset_not_found": "A selected media file is no longer available. Choose the file again.",
+      "media_scope_refused": "A selected media file cannot be used by this account. Upload your own file.",
+      "media_cross_product_refused": "A selected media file belongs to another product. Upload a separate file.",
+      "media_not_image": "Choose an image for this field.",
+      "variant_media_asset_not_found": "A selected media file is no longer available. Choose the file again.",
+      "variant_media_scope_refused": "A selected media file cannot be used by this account. Upload your own file.",
+      "variant_media_cross_product_refused": "A selected media file belongs to another product. Upload a separate file.",
+      "variant_media_not_ready": "Wait for the selected media to finish preparing before saving.",
+      "variant_media_not_image": "Choose an image for this field.",
+      "size_guide_image_asset_not_found": "A selected media file is no longer available. Choose the file again.",
+      "size_guide_image_scope_refused": "A selected media file cannot be used by this account. Upload your own file.",
+      "size_guide_image_cross_product_refused": "A selected media file belongs to another product. Upload a separate file.",
+      "size_guide_image_not_ready": "Wait for the selected media to finish preparing before saving.",
+      "size_guide_image_not_image": "Choose an image for this field."
+    };
+    if(Object.prototype.hasOwnProperty.call(messages,reason))return messages[reason];
+    var fallback=errorText(x);
+    if(!reason||fallback==='The request was refused.')return 'Your product could not be validated. Check the details or refresh before trying again.';
+    return fallback;
+  }
+  function styleCodeProblem(value) {
+    var code=String(value||'').trim();
+    if(!code)return '';
+    if(code.length>32)return 'Use no more than 32 characters for the Style Code.';
+    if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(code))return 'Start with a letter or number. Use letters, numbers, hyphens, underscores or periods only; no spaces.';
+    return '';
+  }
+  function showStyleCodeProblem(message) {
+    var field=$('styleCode'),feedback=$('styleCodeError');
+    feedback.textContent=message||'';feedback.hidden=!message;
+    if(message)field.setAttribute('aria-invalid','true');else field.removeAttribute('aria-invalid');
+    return message;
+  }
+  function validateStyleCodeField() {
+    return showStyleCodeProblem(styleCodeProblem($('styleCode').value));
   }
   function notice(text, kind) {
     var box = $('message'),feedback=$('editorFeedback'),priceFeedback=$('priceFeedback');
@@ -1143,6 +1244,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if(state.editor)updateEditorSummary();
     if(state.view==='price'&&state.skuSelected)updateSkuWorkbench();
     syncRecoveryButton();
+    if(state.productBulk)syncProductBulk();
   }
   function text(node, value) {node.textContent=value==null?'':String(value);}
   function node(tag, cls, value) {
@@ -1186,6 +1288,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     $('back').hidden=view==='list';$('menu').hidden=view!=='list';$('refresh').hidden=true;
     $('pageTitle').textContent=view==='list'?'Arabista':view==='editor'?(state.selected?'Edit product':'Add product'):'Set price and stock';
     syncModuleMenu(false);
+    if(state.productBulk)syncProductBulk();
     if(view==='editor')updateEditorSummary();
     if(view==='list' && previous!=='list'){
       requestAnimationFrame(function(){if(state.view==='list')window.scrollTo(0,state.listScroll);});
@@ -1231,6 +1334,224 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if(state.categoryFilter&&!choices.some(function(c){return c.id===state.categoryFilter;}))state.categoryFilter='';
     select.value=state.categoryFilter;
   }
+  // Stage 3G selection UX and staff-gated deletion preview/confirmation.
+  function productBulkRows(rows){
+    var map=new Map(),duplicates=new Set();
+    rows.forEach(function(p){
+      var id=String(p&&p.product_id||''),revision=Number(p&&p.revision);
+      if(!id||!Number.isSafeInteger(revision)||revision<1)return;
+      if(map.has(id))duplicates.add(id);
+      map.set(id,{product_id:id,expected_revision:revision,title:String(p.title||'Untitled product'),code:String(p.style_code||p.product_code||'')});
+    });
+    duplicates.forEach(function(id){map.delete(id);});
+    return map;
+  }
+  function reconcileProductBulkSelection(selected,visible){
+    selected.forEach(function(revision,id){
+      var row=visible.get(id);
+      if(!row||row.expected_revision!==revision)selected.delete(id);
+    });
+    return selected;
+  }
+  function prepareProductBulk(rows){
+    var b=state.productBulk;
+    b.visible=productBulkRows(rows);b.nodes=new Map();
+    if(!b.supported||state.listStale||state.listLoading||state.saveRecoveryRequired){b.mode=false;b.selected.clear();b.preview=null;}
+    reconcileProductBulkSelection(b.selected,b.visible);
+  }
+  function productBulkCanSelect(){
+    return state.productBulk.supported===true&&state.listLoaded&&!state.listLoading&&!state.listStale&&!state.saveRecoveryRequired&&!state.busy&&state.view==='list';
+  }
+  function syncProductBulk(){
+    var b=state.productBulk,can=productBulkCanSelect(),count=b.selected.size;
+    $('productBulkToggle').hidden=b.mode||!can||b.visible.size===0;
+    $('productBulkToggle').setAttribute('aria-pressed',String(b.mode));
+    $('productBulkBar').hidden=!b.mode;
+    $('productList').classList.toggle('product-bulk-mode',b.mode);
+    $('addProduct').hidden=b.mode;
+    text($('productBulkCount'),count+' selected'+(count>20?' · maximum 20 per batch':''));
+    text($('productBulkAll'),b.visible.size&&count===b.visible.size?'Clear all':'Select all');
+    $('productBulkAll').disabled=!can||!b.visible.size;
+    $('productBulkReview').disabled=!can||!count||count>20;
+    text($('productBulkReview'),count?'Delete ('+count+')':'Delete selected');
+    $('productBulkCancel').disabled=state.busy;
+    b.nodes.forEach(function(item,id){
+      var checked=b.mode&&b.selected.has(id);
+      item.card.classList.toggle('product-bulk-selected',checked);
+      item.box.checked=checked;item.box.disabled=!can;
+    });
+  }
+  function productBulkPick(li,p){
+    var b=state.productBulk,id=String(p.product_id||''),row=b.visible.get(id);
+    if(!b.mode||!row)return;
+    var label=node('label','product-bulk-pick'),box=node('input'),copy=node('span','','Select product');
+    box.type='checkbox';box.setAttribute('aria-label','Select '+row.title);
+    label.appendChild(box);label.appendChild(copy);li.prepend(label);
+    b.nodes.set(id,{card:li,box:box});
+    box.addEventListener('change',function(){
+      if(productBulkCanSelect()){
+        if(box.checked)b.selected.set(id,row.expected_revision);else b.selected.delete(id);
+      }
+      syncProductBulk();
+    });
+  }
+  function productBulkReset(){
+    var b=state.productBulk;b.mode=false;b.selected.clear();b.preview=null;
+  }
+  function productBulkToggle(){
+    if(!productBulkCanSelect()||!state.productBulk.visible.size)return;
+    state.productBulk.mode=true;state.productBulk.selected.clear();renderList();
+    $('productBulkAll').focus();
+  }
+  function productBulkAll(){
+    var b=state.productBulk;if(!b.mode||!productBulkCanSelect())return;
+    var all=b.selected.size===b.visible.size;b.selected.clear();
+    if(!all)b.visible.forEach(function(row,id){b.selected.set(id,row.expected_revision);});
+    syncProductBulk();
+  }
+  function productBulkCancel(){
+    if(state.busy)return;productBulkReset();renderList();
+    if(!$('productBulkToggle').hidden)$('productBulkToggle').focus();
+  }
+  function productDeleteIds(items){
+    if(!Array.isArray(items)||!items.length||items.length>20)return null;
+    var ids=items.map(function(x){return typeof x==='string'?x:String(x&&x.product_id||'');});
+    if(ids.some(function(id){return !/^syn-[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(id);})||new Set(ids).size!==ids.length)return null;
+    return ids.sort();
+  }
+  function sameProductDeleteIds(left,right){
+    var a=productDeleteIds(left),b=productDeleteIds(right);
+    return !!a&&!!b&&a.length===b.length&&a.every(function(id,i){return id===b[i];});
+  }
+  function productDeleteReason(reason){
+    var map={revision_changed:'This product changed. Refresh the list.',product_missing:'Product no longer exists.',
+      make_inactive_first:'Live products are protected from permanent deletion. Only drafts and inactive products without linked history are eligible.',
+      inconsistent_variation_links:'Variation links require reconciliation.',
+      stock_unverified:'Stock quantities could not be verified.',
+      stock_reserved_or_committed:'Outstanding reserved or committed stock.',
+      linked_checkout_or_legacy_records:'Linked checkout or historical records must be preserved.'};
+    if(Object.prototype.hasOwnProperty.call(map,reason))return map[reason];
+    if(/^linked_records:/.test(reason)){
+      var table=reason.split(':')[1]||'';
+      if(/ORDER|RESERVATION|COMMITMENT|SHIPMENT|CHECKOUT|PAYMENT/.test(table))return 'Linked order or checkout history.';
+      if(/STOCK_MOVEMENT/.test(table))return 'Stock movement history must be preserved.';
+      if(/REVIEW|EDITORIAL|STUDIO/.test(table))return 'Linked reviews or editorial records.';
+      if(/PROMO|DEAL/.test(table))return 'Linked promotions or deals.';
+      if(/DISCOVER/.test(table))return 'Linked Discover content.';
+      return 'Linked historical or shared records must be preserved.';
+    }
+    return 'Deletion eligibility could not be verified.';
+  }
+  function productDeleteDialogBusy(value){
+    $('productBulkClose').disabled=value;
+    $('productBulkConfirm').disabled=value||!state.productBulk.preview;
+  }
+  async function productBulkReview(){
+    var b=state.productBulk;if(!b.mode||!productBulkCanSelect()||!b.selected.size)return;
+    if(!pendingSaveGuard()){notice('Check the previous change before deleting products.','error');syncProductBulk();return;}
+    if(b.selected.size>20){notice('Select up to 20 products at a time.','error');return;}
+    var items=Array.from(b.selected.keys()).map(function(id){var r=b.visible.get(id);return {product_id:id,expected_revision:r.expected_revision};});
+    var ids=productDeleteIds(items);
+    if(!ids)return;
+    b.preview=null;
+    var host=$('productBulkReviewRows');host.replaceChildren();
+    text($('productBulkReviewCount'),'Checking '+ids.length+' selected product'+(ids.length===1?'':'s')+'…');
+    text($('productBulkReviewNote'),'Checking product revisions, stock and linked records.');
+    $('productBulkConfirm').hidden=true;productDeleteDialogBusy(true);
+    sharedUi.openDialog($('productBulkDialog'),$('productBulkReview'));
+    setBusy(true);
+    try{
+      var result=await rpc('arabistaDevSellerProductsV247PreviewBatchDelete',{items:items});
+      if(!result||result.environment!=='DEV_SANDBOX'||result.staff_identity_verified!==true||
+        result.google_writes_performed!==false||!Array.isArray(result.products)||!Array.isArray(result.blocked)||
+        !sameProductDeleteIds(result.products,ids)||
+        !items.every(function(x){return result.products.some(function(r){return r.product_id===x.product_id&&r.expected_revision===x.expected_revision;});}))
+        throw new Error('Deletion preview could not be verified. Nothing was deleted.');
+      result.products.forEach(function(row){
+        var li=node('li','',row.title||row.product_id),blocked=result.blocked.find(function(x){return x.product_id===row.product_id;});
+        if(blocked){
+          var reasons=Array.isArray(blocked.reasons)?blocked.reasons.map(productDeleteReason):['Eligibility unverified.'];
+          li.appendChild(node('p','helper',Array.from(new Set(reasons)).join(' ')));
+        }else{
+          li.appendChild(node('p','helper',row.sku_count+' SKUs · '+row.physical_qty+' physical units'));
+        }
+        host.appendChild(li);
+      });
+      text($('productBulkReviewCount'),ids.length+' selected');
+      if(result.outcome==='DEV_PRODUCTS_BATCH_DELETE_BLOCKED'&&result.blocked.length){
+        text($('productBulkReviewNote'),'Nothing will be deleted. Deselect the protected products and review the remaining selection.');
+        return;
+      }
+      var digest=(await sha256Hex(JSON.stringify(ids))).slice(0,32);
+      if(result.outcome!=='DEV_PRODUCTS_BATCH_DELETE_PREVIEW'||result.blocked.length||
+        !/^v259del_[a-fA-F0-9]{32}$/.test(String(result.confirmation_token||''))||result.ids_digest!==digest)
+        throw new Error('Deletion confirmation could not be verified. Nothing was deleted.');
+      b.preview={ids:ids,digest:digest,token:result.confirmation_token};
+      text($('productBulkReviewNote'),'This permanently removes the selected products, their SKUs, product details and shown physical stock records. Shared media assets and historical records are protected. This cannot be undone.');
+      $('productBulkConfirm').hidden=false;
+      text($('productBulkConfirm'),'Delete '+ids.length+' product'+(ids.length===1?'':'s'));
+    }catch(e){
+      if(e&&e.reason==='save_recovery_required')state.saveRecoveryRequired=true;
+      text($('productBulkReviewNote'),errorText(e));
+    }finally{setBusy(false);productDeleteDialogBusy(false);}
+  }
+  async function productBulkConfirm(){
+    var b=state.productBulk,preview=b.preview;
+    if(state.busy||!preview||!$('productBulkDialog').open)return;
+    if(!pendingSaveGuard()){text($('productBulkReviewNote'),'Check the previous change before deleting products.');b.preview=null;productDeleteDialogBusy(false);return;}
+    b.preview=null;setBusy(true);productDeleteDialogBusy(true);
+    text($('productBulkReviewNote'),'Deleting selected products and verifying the result…');
+    var pending=null,confirmed=false,verified=false;
+    try{
+      pending=await beginSaveRecovery(preview.token,'delete',preview.ids[0],preview.ids);
+      var result=await rpc('arabistaDevSellerProductsV247ConfirmBatchDelete',{confirmation_token:preview.token});
+      if(!result||result.outcome!=='DEV_PRODUCTS_BATCH_DELETED'||result.environment!=='DEV_SANDBOX'||
+        result.staff_identity_verified!==true||result.google_writes_performed!==true||result.op_id!==pending.op_id||
+        result.ids_digest!==preview.digest||!sameProductDeleteIds(result.deleted_product_ids,preview.ids))
+        throw new Error('Deletion response could not be verified.');
+      confirmed=true;
+      await refreshAfterMutation();
+      if(!state.listLoaded||state.listStale||state.products.some(function(p){return preview.ids.indexOf(String(p.product_id))>=0;}))
+        throw new Error('The refreshed list did not verify deletion.');
+      finishSaveRecovery(pending);pending=null;verified=true;
+      productBulkReset();renderList();
+      notice(preview.ids.length+' product'+(preview.ids.length===1?'':'s')+' deleted and verified.'+
+        (result.customer_catalog_cache_invalidated===true?'':' The customer list may need a refresh.'),'success');
+    }catch(e){
+      var refused=pending&&e&&e.current_request_writes_performed===false&&
+        ['confirmation_token_invalid','lock_unavailable','delete_preview_changed','delete_preflight_failed','delete_environment_refused','delete_schema_unverified','delete_scan_limit','delete_scan_unverified','delete_formula_dependency_unverified','save_recovery_required'].indexOf(String(e.reason))>=0;
+      if(refused&&!confirmed){
+        try{finishSaveRecovery(pending);pending=null;}catch(err){state.saveRecoveryRequired=true;}
+        if(e.reason==='save_recovery_required')state.saveRecoveryRequired=true;
+      }
+      if(verified){
+        notice('Products were deleted and verified. Refresh the product list; do not delete again.','error');
+      }else if(pending||confirmed){
+        state.saveRecoveryRequired=true;
+        notice('Deletion outcome needs verification. Do not submit again. Use Check previous save.','error');
+      }else{
+        if(refused&&!state.saveRecoveryRequired)await refreshAfterMutation();
+        notice(errorText(e),'error');
+      }
+    }finally{
+      $('productBulkDialog').close();setBusy(false);productDeleteDialogBusy(false);
+    }
+  }
+  async function recoverProductBulkDelete(pending,audit){
+    var ids=productDeleteIds(pending.product_ids),outcome=audit.matched_outcome;
+    var digest=ids?(await sha256Hex(JSON.stringify(ids))).slice(0,32):'';
+    if(!ids||pending.product_id!==ids[0]||!outcome||outcome.status!=='COMMITTED'||outcome.kind!=='delete'||
+       outcome.op_id!==pending.op_id||outcome.product_id!==ids[0]||
+       outcome.product_ids_digest!==digest||outcome.product_count!==ids.length){
+      notice('No matching committed deletion is available. Do not retry. Staff reconciliation is required.','error');return;
+    }
+    await refreshAfterMutation();
+    if(!state.listLoaded||state.listStale||state.products.some(function(p){return ids.indexOf(String(p.product_id))>=0;}))
+      throw new Error('The refreshed product list did not verify the deletion.');
+    finishSaveRecovery(pending);
+    productBulkReset();renderList();show('list');
+    notice(state.saveRecoveryRequired?'Another change still needs verification.':'Previous deletion verified.','success');
+  }
   function card(p) {
     var li=node('li','product-card'),main=node('div','card-main'),thumb=node('div','thumb');
     var image=httpsUrl(p.primary_media_url || p.image_url);
@@ -1261,15 +1582,18 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     var edit=node('button','sc-btn sc-btn--outline','Edit product');edit.type='button';edit.disabled=state.busy;edit.addEventListener('click',function(){openProduct(String(p.product_id),'editor',edit);});
     var stock=node('button','sc-btn primary-quiet','Price & stock');stock.type='button';stock.disabled=state.busy;stock.addEventListener('click',function(){openProduct(String(p.product_id),'price',stock);});
     actions.appendChild(edit);actions.appendChild(stock);li.appendChild(actions);
+    if(state.productBulk)productBulkPick(li,p);
     return li;
   }
   function renderList() {
     if(!state.listLoaded)return;
     var q=$('search').value.trim(),list=$('productList');
     var matches=filterProductRows(state.products,state.filter,state.categoryFilter,q);
+    if(state.productBulk)prepareProductBulk(matches);
     var frag=document.createDocumentFragment();
     matches.forEach(function(p){frag.appendChild(card(p));});
     list.replaceChildren(frag);
+    if(state.productBulk)syncProductBulk();
     $('loading').hidden=true;list.hidden=!matches.length;$('empty').hidden=!!matches.length;
     $('clearFilters').hidden=!(q||state.filter!=='ALL'||state.categoryFilter);
     var count=matches.length+' of '+state.products.length+' products';
@@ -1291,6 +1615,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
   }
   function loadList() {
     if(state.listPending)return state.listPending;
+    if(state.productBulk){productBulkReset();if(state.listLoaded)renderList();}
     state.listPending=loadListOnce().finally(function(){
       state.listPending=null;state.listLoading=false;
       sharedUi.setButtonBusy($('listReload'),false);
@@ -1307,7 +1632,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
   }
   async function loadListOnce() {
     var serial=++state.requestSerial;
-    state.listLoading=true;sharedUi.setButtonBusy($('listReload'),true,'Refreshing…');
+    state.listLoading=true;if(state.productBulk)syncProductBulk();sharedUi.setButtonBusy($('listReload'),true,'Refreshing…');
     if(!state.listLoaded)showListLoading();
     sharedUi.announce($('listStatus'),state.listLoaded?'Refreshing products…':'Loading your catalog…');
     if(state.busy&&state.view==='editor')notice('Refreshing product list…');else notice('');
@@ -1321,6 +1646,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
       });
       state.backendMaxVariationGroups=Number(r.max_variation_groups)===3?3:2;
       state.chunkedIntentSupported=r.chunked_intent_supported===true;
+      if(state.productBulk)state.productBulk.supported=r.batch_delete_supported===true;
       state.jsonpSafeChars=Number(r.jsonp_safe_chars)>1000?Number(r.jsonp_safe_chars):3500;
       state.intentChunkMaxChars=Number(r.intent_chunk_max_chars)>200?Number(r.intent_chunk_max_chars):1500;
       state.listLoaded=true;state.listStale=false;syncCategoryFilter();
@@ -2319,7 +2645,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     state.stage3dDetailComplete=!state.selected||['variant_media','size_guide'].every(function(k){return Object.prototype.hasOwnProperty.call(d,k);});
     $('productName').value=d.title||'';
     fillCategorySelect(d.category_id||'');
-    if($('styleCode'))$('styleCode').value=d.style_code||'';
+    if($('styleCode')){$('styleCode').value=d.style_code||'';showStyleCodeProblem('');}
     if($('orderDisplayName'))$('orderDisplayName').value=d.order_display_name||'';
     $('description').value=d.long_description||d.description||'';
     $('shortDescription').value=d.short_description||'';
@@ -2355,7 +2681,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     return {title:'',category_id:'',style_code:'',order_display_name:'',short_description:'',long_description:'',product_highlights:[],media:[],variation_groups:[],variant_media:[],size_guide:{sets:[],image_media_id:null},parcel:null,revision:null,publication_status:'DRAFT'};
   }
   async function openProduct(id,view,trigger) {
-    if(state.busy)return;
+    if(state.busy||(state.productBulk&&state.productBulk.mode))return;
     setBusy(true);if(trigger)sharedUi.setButtonBusy(trigger,true,'Opening…');notice('');
     try{
       var r=await rpc('arabistaDevSellerProductsV247Read',{product_id:id});
@@ -2367,7 +2693,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     finally{if(trigger)sharedUi.setButtonBusy(trigger,false);setBusy(false);}
   }
   function newProduct() {
-    if(state.busy||!state.listLoaded)return;
+    if(state.busy||!state.listLoaded||(state.productBulk&&state.productBulk.mode))return;
     state.selected=null;state.editor=resetEditor();state.skus=[];state.remoteRevision=null;state.uploadedRefs=new WeakMap();
     state.dirty=false;state.metaDirty=false;renderEditor();show('editor');
   }
@@ -2383,7 +2709,9 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if(groups.length>3)editorFieldError('variationGroups','Use at most three variation groups.');
     try{combinations(groups);photoEntries();if(optionRows().some(function(row){return row.__measureSet&&ensureGuide().sets.indexOf(row.__measureSet)>=0&&!optionKey(row.closest('.group-card'),row);}))throw new Error('Name each measurement-linked option before saving.');if(state.measurementLinkConflict)throw new Error('Duplicate measurement associations require reconciliation before saving.');}catch(e){editorFieldError('variationGroups',e.message);}
     d.title=title;d.category_id=category;d.long_description=description;d.short_description=$('shortDescription').value.trim();
-    d.style_code=$('styleCode')?$('styleCode').value.trim():'';
+    var styleError=validateStyleCodeField();
+    if(styleError)editorFieldError('styleCode',styleError);
+    d.style_code=$('styleCode').value.trim();
     d.order_display_name=$('orderDisplayName')?$('orderDisplayName').value.trim():'';
     var highlights=$('productHighlights').value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);
     if(highlights.length>6)editorFieldError('productHighlights','Use no more than six product selling points.');
@@ -2758,6 +3086,8 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
       var record=JSON.parse(store.getItem(key)||'null');
       if(!record||!/^[a-f0-9]{32}$/.test(String(record.op_id))||key!==prefix+record.op_id)
         throw new Error('Previous save record is unreadable. Staff reconciliation is required.');
+      if(record.kind==='delete'&&(!productDeleteIds(record.product_ids)||productDeleteIds(record.product_ids)[0]!==record.product_id))
+        throw new Error('Previous deletion record is unreadable. Staff reconciliation is required.');
       return record;
     }
     return null;
@@ -2776,10 +3106,15 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     syncRecoveryButton();
     return !state.saveRecoveryRequired;
   }
-  async function beginSaveRecovery(token,kind,productId){
+  async function beginSaveRecovery(token,kind,productId,productIds){
     if(!pendingSaveGuard())throw new Error('A previous save requires verification before continuing.');
     var opId=(await sha256Hex(token)).slice(0,32);
     var record={op_id:opId,kind:kind,product_id:String(productId||'')};
+    if(kind==='delete'){
+      var ids=productDeleteIds(productIds);
+      if(!ids||ids[0]!==record.product_id)throw new Error('Deletion selection could not be verified.');
+      record.product_ids=ids;
+    }
     // Recheck after asynchronous digest computation before writing a new marker.
     if(!pendingSaveGuard())throw new Error('A previous save requires verification before continuing.');
     if(window.__ARABISTA_SELLER_PRODUCTS_PAGES__){
@@ -2834,6 +3169,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
       if(audit.classification!=='SAFE'||audit.recovery_policy_allows_new_write!==true){
         notice('A save is incomplete or unverified. Do not retry. Staff must reconcile the recorded operation.','error');return;
       }
+      if(pending&&pending.kind==='delete'){await recoverProductBulkDelete(pending,audit);return;}
       var outcome=audit.matched_outcome;
       if(!pending||!outcome||outcome.status!=='COMMITTED'||String(outcome.op_id)!==pending.op_id||
          String(outcome.kind)!==pending.kind||!outcome.product_id||
@@ -2980,7 +3316,15 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
         state.saveRecoveryRequired=true;
         notice('SAVE OUTCOME UNKNOWN: DEV journal recovery is required before retry. Error: '+code,'error');
       }else{
-        notice('Save step '+savePhase+' failed: '+errorText(e),'error');
+        if(savePhase==='preview_save'){
+          var validationMessage=saveValidationText(e);
+          if(/^style_code_(invalid|too_long|duplicate)$/.test(String(e&&e.reason||''))){
+            showStyleCodeProblem(validationMessage);revealEditorField('styleCode');
+          }
+          notice(validationMessage,'error');
+        }else{
+          notice(errorText(e),'error');
+        }
       }
     }
     finally{setBusy(false);}
@@ -3089,6 +3433,13 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
   });
   $('categoryFilter').addEventListener('change',function(){state.categoryFilter=this.value;renderList();});
   $('clearFilters').addEventListener('click',function(){$('search').value='';$('categoryFilter').value='';state.categoryFilter='';setListFilter('ALL');$('search').focus();});
+  $('productBulkToggle').addEventListener('click',productBulkToggle);
+  $('productBulkAll').addEventListener('click',productBulkAll);
+  $('productBulkCancel').addEventListener('click',productBulkCancel);
+  $('productBulkReview').addEventListener('click',productBulkReview);
+  $('productBulkClose').addEventListener('click',function(){if(!state.busy){state.productBulk.preview=null;$('productBulkDialog').close();}});
+  $('productBulkConfirm').addEventListener('click',productBulkConfirm);
+  $('productBulkDialog').addEventListener('cancel',function(e){if(state.busy)e.preventDefault();else state.productBulk.preview=null;});
   $('addProduct').addEventListener('click',newProduct);
   ['productName','description','shortDescription','category','styleCode','orderDisplayName'].forEach(function(id){
     if(!$(id))return;
@@ -3098,6 +3449,8 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     });
     if(id==='category')$(id).addEventListener('change',function(){state.dirty=true;state.metaDirty=true;});
   });
+  $('styleCode').addEventListener('blur',validateStyleCodeField);
+  $('styleCode').addEventListener('input',function(){if(this.getAttribute('aria-invalid')==='true')validateStyleCodeField();});
   $('btnAddCategory').addEventListener('click',function(){openCategories(this,true);});
   $('btnManageCategories').addEventListener('click',function(){openCategories(this,false);});
   $('btnCloseCategoryManage').addEventListener('click',function(){if(!state.categoryPending)$('categoryManagePanel').close();});
