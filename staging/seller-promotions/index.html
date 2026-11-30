@@ -48,13 +48,29 @@ var SUPABASE_URL="https://atgztdsfvjqkerteljpb.supabase.co";
 var SESSION_KEY="arabista-v256-staff-session";
 var LOGIN_URL=ASSET_BASE+"seller-promotions/login.html";
 var state={session:null,anonKey:null};
+// Only public connection configuration; never a staff authorization decision or token.
+var PUBLIC_CONFIG_TTL_MS=30*60*1000;
+function publicConfigCacheKey_(){return SESSION_KEY+":public-config:v1:"+ASSET_BASE+"|"+SUPABASE_URL+"|"+FACADE}
+function readPublicConfig_(){
+  try{
+    var r=JSON.parse(sessionStorage.getItem(publicConfigCacheKey_())||"null");
+    if(!r||typeof r.anonKey!=="string"||!r.anonKey||!Number.isFinite(r.savedAt)||Date.now()<r.savedAt||Date.now()-r.savedAt>=PUBLIC_CONFIG_TTL_MS)return null;
+    return r.anonKey;
+  }catch(e){return null}
+}
+function cachePublicConfig_(key){
+  if(typeof key!=="string"||!key)return;
+  try{sessionStorage.setItem(publicConfigCacheKey_(),JSON.stringify({anonKey:key,savedAt:Date.now()}))}catch(e){}
+}
+function clearPublicConfig_(){try{sessionStorage.removeItem(publicConfigCacheKey_())}catch(e){}}
+
 function requireSupabase_(){
   if(typeof supabase==="undefined"||!supabase||typeof supabase.createClient!=="function"){
     throw new Error("Sign-in library failed to load. Check your connection and try again.");
   }
 }
 function loadSession(){try{return JSON.parse(sessionStorage.getItem(SESSION_KEY)||"null")}catch(e){return null}}
-function clearSession(){try{sessionStorage.removeItem(SESSION_KEY)}catch(e){} state.session=null}
+function clearSession(){try{sessionStorage.removeItem(SESSION_KEY)}catch(e){} state.session=null;state.anonKey=null;clearPublicConfig_()}
 function jsonp(name,args){
   return new Promise(function(resolve,reject){
     var cb="arabistaV256Cb_"+Date.now()+"_"+Math.floor(Math.random()*1e6);
@@ -73,9 +89,11 @@ function jsonp(name,args){
 }
 async function ensureAnon(){
   if(state.anonKey)return state.anonKey;
+  var cached=readPublicConfig_();
+  if(cached){state.anonKey=cached;return cached;}
   var caps=await jsonp("arabistaDevCustomerIdentityCapabilitiesV244",{});
   if(!caps||!caps.ok||!caps.supabase_anon_key)throw new Error((caps&&caps.reason)||"supabase_anon_unavailable");
-  state.anonKey=caps.supabase_anon_key; return state.anonKey;
+  state.anonKey=caps.supabase_anon_key; cachePublicConfig_(state.anonKey); return state.anonKey;
 }
 async function staffRpc(rpc,args){
   if(!state.session||!state.session.access_token)throw new Error("staff_sign_in_required");

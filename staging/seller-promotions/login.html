@@ -36,8 +36,24 @@ button{margin-top:16px;width:100%;height:50px;border:0;border-radius:12px;backgr
 var FACADE="https://script.google.com/macros/s/AKfycbzd7yF5b5ZdCAuZGh2DQzn1__MpDSG2zbveeGjZ584bx6NMxRFFq2n4IngjsDeMiNHD/exec";
 var SUPABASE_URL="https://atgztdsfvjqkerteljpb.supabase.co";
 var GATEWAY="https://atgztdsfvjqkerteljpb.supabase.co/functions/v1/staff-reviews-gateway";
-var ASSET_BASE=(location.pathname.match(/^(\/(?:staging|v258-staging)\/)seller-promotions(?:\/|$)/)||[0,"/staging/"])[1];
+var ASSET_BASE=(location.pathname.match(/^(\/(?:staging|v259-staging)\/)seller-promotions(?:\/|$)/)||[0,"/staging/"])[1];
 var SESSION_KEY="arabista-v256-staff-session";
+// Only public connection configuration; never a staff authorization decision or token.
+var PUBLIC_CONFIG_TTL_MS=30*60*1000;
+function publicConfigCacheKey_(){return SESSION_KEY+":public-config:v1:"+ASSET_BASE+"|"+SUPABASE_URL+"|"+FACADE}
+function readPublicConfig_(){
+  try{
+    var r=JSON.parse(sessionStorage.getItem(publicConfigCacheKey_())||"null");
+    if(!r||typeof r.anonKey!=="string"||!r.anonKey||!Number.isFinite(r.savedAt)||Date.now()<r.savedAt||Date.now()-r.savedAt>=PUBLIC_CONFIG_TTL_MS)return null;
+    return r.anonKey;
+  }catch(e){return null}
+}
+function cachePublicConfig_(key){
+  if(typeof key!=="string"||!key)return;
+  try{sessionStorage.setItem(publicConfigCacheKey_(),JSON.stringify({anonKey:key,savedAt:Date.now()}))}catch(e){}
+}
+function clearPublicConfig_(){try{sessionStorage.removeItem(publicConfigCacheKey_())}catch(e){}}
+
 var params=new URLSearchParams(location.search);
 if(params.get("err")) document.getElementById("err").textContent=params.get("err").replaceAll("_"," ");
 function digits(v){var d=String(v||"").replace(/\D/g,""); if(d.indexOf("60")===0)return d; if(d.indexOf("0")===0)return "6"+d; return d}
@@ -92,6 +108,7 @@ document.getElementById("loginForm").addEventListener("submit",async function(ev
       expires_at:signed.data.session.expires_at||null,
       phone:phone
     }));
+    cachePublicConfig_(caps.supabase_anon_key);
     location.replace(ASSET_BASE+"seller-promotions/");
   }catch(e){
     err.textContent=e&&e.message?e.message:String(e);
