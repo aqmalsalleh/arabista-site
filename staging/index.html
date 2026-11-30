@@ -13111,7 +13111,7 @@ function closeShopDetail() {
     var app=x.shadow.querySelector('.app');
     if(app)app.classList.toggle('is-product-peek',prod);
     // Returning from options or basket must preserve expanded height and scroll.
-    if(prod)v248X('product-sheet').focus({preventScroll:true});
+    if(prod){v248X('product-sheet').focus({preventScroll:true});v259ApplyVisualGallerySelection();}
     if(view==='variant'){v248XPaintVariant();v248X('commerce-close').focus({preventScroll:true});}
     if(view==='basket'){v248XRenderBasket();v248X('commerce-close').focus({preventScroll:true});}
     if(checkout){v248XRenderCheckout();var b=x.shadow.querySelector('#checkout-screen .checkout-header button');if(b)b.focus({preventScroll:true});}
@@ -13287,7 +13287,8 @@ function closeShopDetail() {
           return v248XSetCode(o.label)===chosenSet;
         })[0];
         if(!lengthOption)return;
-        v248Exact.selected[si]=option.key;v248Exact.selected[li]=lengthOption.key;
+        var changed=[];if(v248Exact.selected[si]!==option.key)changed.push(si);if(v248Exact.selected[li]!==lengthOption.key)changed.push(li);
+        v248Exact.selected[si]=option.key;v248Exact.selected[li]=lengthOption.key;v259UpdateVisualGallery(changed);
         v248Exact.guideSelectionTouched=true;v248Exact.quantity=1;
         if(v248Exact.current==='variant')v248XPaintVariant();
         v248XRefreshTables();
@@ -13493,10 +13494,12 @@ function closeShopDetail() {
     var rec=v248Exact.fitRecommendation,ctx=v248Exact.ctx;
     if(!rec||!ctx||rec.autoApply!==true||
        !rec.optionKeys.size||!rec.optionKeys.length)return;
+    var beforeVisual=v248Exact.selected.slice();
     ctx.groups.forEach(function(g,i){
       if(/^size$/i.test(g.label))v248Exact.selected[i]=rec.optionKeys.size;
       if(/^length$/i.test(g.label))v248Exact.selected[i]=rec.optionKeys.length;
     });
+    v259UpdateVisualGallery(ctx.groups.map(function(g,i){return beforeVisual[i]!==v248Exact.selected[i]?i:-1;}).filter(function(i){return i>=0;}));
     v248Exact.quantity=1;
     v248XPaintVariant();v248XRefreshTables();
     v248XFitStatus('Suggested Size and Length selected. Confirm your color, price and availability before adding to bag.');
@@ -13580,9 +13583,111 @@ function closeShopDetail() {
       'Enter height and weight, then press the arrow to find your Size and Length.':
       'This Size Finder requires verified W06 measurements.');
   }
+  // v259 variation image resolution: local selected options, independent of SKU matching.
+  function v259VariationPhotoForOption(groups,media,index,key,unavailable){
+    var group=groups[index],option=group&&group.options.find(function(o){return o.key===key;});
+    if(!option)return null;
+    var matched=(media||[]).filter(function(m){
+      if(m.option_id&&String(key).indexOf('id:')===0)return String(key)==='id:'+String(m.option_id);
+      try{var parts=JSON.parse(String(m.option_key||'[]'));return Array.isArray(parts)&&parts.length===2&&String(parts[0])===group.label&&String(parts[1])===option.label;}catch(e){return false;}
+    });
+    var urls=Array.from(new Set(matched.map(function(m){return String(m.delivery_url||m.delivery_ref||'');}).filter(function(u){return /^https:\/\/[^<>\s]+$/i.test(u)&&!(unavailable&&unavailable.has(u));})));
+    if(urls.length!==1)return null;
+    return {delivery_ref:urls[0],media_kind:'IMAGE'};
+  }
+  function v259ResolveVariationPhoto(groups,selected,history,media,unavailable){
+    var seen=new Set(),order=[];
+    (history||[]).slice().reverse().forEach(function(entry){
+      if(selected[entry.index]===entry.key&&!seen.has(entry.index)){seen.add(entry.index);order.push(entry.index);}
+    });
+    groups.forEach(function(g,i){if(!seen.has(i))order.push(i);});
+    for(var i=0;i<order.length;i++){
+      var index=order[i],photo=v259VariationPhotoForOption(groups,media,index,selected[index],unavailable);
+      if(photo)return photo;
+    }
+    return null;
+  }
+  function v259VariationHistory(groups,selected,history,changed,media){
+    var out=(history||[]).filter(function(entry){return selected[entry.index]===entry.key;});
+    (changed||[]).forEach(function(index){
+      if(v259VariationPhotoForOption(groups,media,index,selected[index])){
+        out=out.filter(function(entry){return entry.index!==index;});out.push({index:index,key:selected[index]});
+      }
+    });
+    return out;
+  }
+  function v259GallerySlide(ctx,m,index,failed){
+    var slide=v248XElement('div','product-gallery-slide'),opener=v248XElement('button','vp-photo-open');
+    opener.type='button';opener.setAttribute('aria-label','View product image '+(index+1)+' full screen');
+    var img=v248XElement('img'),url=ctx.safeMediaUrl(m);img.alt=m.alt_text||ctx.product.title||'Product photo';img.loading='lazy';img.decoding='async';
+    img.addEventListener('load',function(){slide.classList.add('is-ready');},{once:true});
+    if(failed)img.addEventListener('error',function(){failed(url);},{once:true});
+    slide.appendChild(img);slide.appendChild(opener);img.src=url;
+    if(img.complete&&img.naturalWidth>0)slide.classList.add('is-ready');
+    return slide;
+  }
+  function v259ApplyVisualGallerySelection(){
+    var gallery=v248X('product-gallery-track'),count=v248Exact.galleryMedia.length;
+    if(!gallery||v248Exact.current!=='product')return;
+    var index=v248Exact.visualScrollTarget;
+    if(index==null)return;
+    v248Exact.visualScrollTarget=null;
+    index=Math.max(0,Math.min(Math.max(0,count-1),index));
+    gallery.scrollLeft=index*(gallery.clientWidth||1);
+    v248XText('product-gallery-count',count?(index+1)+'/'+count:'No photos');
+    if(typeof v258!=='undefined'&&v258){v258.galleryAccess(index);v258.galleryChanged();}
+  }
+  function v259UpdateVisualGallery(changed){
+    var x=v248Exact,c=x.ctx;if(!c)return;
+    if(changed&&changed.length){
+      x.visualEngaged=true;x.visualHistory=v259VariationHistory(c.groups,x.selected,x.visualHistory,changed,c.product.variant_media);
+    }
+    if(!x.visualEngaged)return;
+    var resolved=v259ResolveVariationPhoto(c.groups,x.selected,x.visualHistory,c.product.variant_media,x.visualUnavailable);
+    var url=resolved?c.safeMediaUrl(resolved):'',previous=x.visualPhotoUrl||'';
+    if(url===previous)return;
+    x.visualPhotoUrl=url;
+    var gallery=v248X('product-gallery-track'),base=x.visualBaseGallery||[],photos=base.slice();
+    if(!gallery)return;
+    // Keep all unchanged general image DOM nodes (and the promotion slots they own).
+    if(x.visualExtraSlide){x.visualExtraSlide.remove();x.visualExtraSlide=null;}
+    var index=photos.findIndex(function(m){return m.url===url;});
+    if(url&&index<0){
+      index=photos.length;photos.push({url:url,alt:c.product.title||'Product photo'});
+      if(!base.length){var placeholder=gallery.querySelector('.v248-reference-empty');if(placeholder)placeholder.remove();}
+      var slide=v259GallerySlide(c,resolved,index,function(failedUrl){
+        if(x.ctx!==c||x.visualPhotoUrl!==failedUrl)return;
+        x.visualUnavailable.add(failedUrl);v259UpdateVisualGallery([]);
+        if(x.current==='variant')v259SetPickerPhoto();
+      });
+      x.visualExtraSlide=slide;gallery.appendChild(slide);
+    }
+    if(!photos.length&&!gallery.querySelector('.v248-reference-empty'))gallery.appendChild(v248XElement('p','v248-reference-empty','Product photos are unavailable.'));
+    x.galleryMedia=photos;
+    var fallbackIndex=photos.findIndex(function(m){return !x.visualUnavailable.has(m.url);});
+    x.visualScrollTarget=index<0?Math.max(0,fallbackIndex):index;
+    v259ApplyVisualGallerySelection();
+  }
+  function v259SetPickerPhoto(){
+    var x=v248Exact,c=x.ctx;if(!c)return;
+    var photo=x.shadow.querySelector('#commerce-variant .commerce-photo img');
+    if(!photo)return;
+    var base=(x.visualBaseGallery||[]).find(function(m){return !x.visualUnavailable.has(m.url);});
+    var url=x.visualPhotoUrl||(base&&base.url)||'';
+    photo.hidden=!url;photo.alt=c.product.title||'Product';
+    if(url&&photo.getAttribute('src')!==url)photo.src=url;
+    if(!url)photo.removeAttribute('src');
+    photo.onerror=function(){
+      if(x.ctx!==c||photo.getAttribute('src')!==url||!url)return;
+      if(x.visualPhotoUrl===url){
+        x.visualUnavailable.add(url);v259UpdateVisualGallery([]);v259SetPickerPhoto();
+      }else{x.visualUnavailable.add(url);v259SetPickerPhoto();}
+    };
+  }
   function v248XOpenProduct(ctx){
     if(!v248XInit())return;
     v248Exact.ctx=ctx;v248Exact.basketReturn=null;
+    v248Exact.visualHistory=[];v248Exact.visualEngaged=false;v248Exact.visualUnavailable=new Set();v248Exact.visualPhotoUrl='';v248Exact.visualExtraSlide=null;v248Exact.visualScrollTarget=null;
     v248Exact.quantity=1;
     v248Exact.fitRecommendation=null;v248Exact.chartSet='S1';
     v248Exact.guideSelectionTouched=false;
@@ -13651,7 +13756,7 @@ function closeShopDetail() {
     // Prevent the reference D06 imagery or marketing from leaking to customers.
     var gallery=v248X('product-gallery-track');v248XEmpty(gallery);gallery.scrollLeft=0;
     var seen={};
-    var media=ctx.effectiveGallery(first).filter(function(m){
+    var media=ctx.baseGallery().filter(function(m){
       var u=ctx.safeMediaUrl(m);
       if(!v248XValidImage(u)||seen[u])return false;
       seen[u]=true;return String(m.media_kind||m.kind||'IMAGE').toUpperCase()!=='VIDEO';
@@ -13659,6 +13764,7 @@ function closeShopDetail() {
     v248Exact.galleryMedia=media.map(function(m){
       return {url:ctx.safeMediaUrl(m),alt:m.alt_text||p.title||'Product photo'};
     });
+    v248Exact.visualBaseGallery=v248Exact.galleryMedia.slice();
     media.forEach(function(m,index){
       var slide=v248XElement('div','product-gallery-slide'),opener=v248XElement('button','vp-photo-open');
       opener.type='button';
@@ -13666,6 +13772,7 @@ function closeShopDetail() {
       var img=v248XElement('img');img.alt=m.alt_text||p.title||'Product photo';
       img.loading='lazy';img.decoding='async';
       img.addEventListener('load',function(){slide.classList.add('is-ready');},{once:true});
+      img.addEventListener('error',function(){if(v248Exact.ctx!==ctx)return;var failed=ctx.safeMediaUrl(m);v248Exact.visualUnavailable.add(failed);if(v248Exact.visualPhotoUrl===failed){v259UpdateVisualGallery([]);if(v248Exact.current==='variant')v259SetPickerPhoto();}},{once:true});
       img.src=ctx.safeMediaUrl(m);slide.appendChild(img);slide.appendChild(opener);gallery.appendChild(slide);
       if(img.complete&&img.naturalWidth>0)slide.classList.add('is-ready');
     });
@@ -13697,11 +13804,7 @@ function closeShopDetail() {
   function v248XPaintVariant(){
     var c=v248Exact.ctx;if(!c)return;
     var p=c.product,sku=v248XChosenSku();
-    var photo=v248Exact.shadow.querySelector('#commerce-variant .commerce-photo img');
-    var media=c.effectiveGallery(sku||c.skus[0]||null).filter(function(m){
-      return v248XValidImage(c.safeMediaUrl(m))&&String(m.media_kind||m.kind||'IMAGE').toUpperCase()!=='VIDEO';
-    })[0];
-    if(photo){photo.hidden=!media;if(media)photo.src=c.safeMediaUrl(media);photo.alt=p.title||'Product';}
+    v259SetPickerPhoto();
     v248XText('commerce-price-value',sku?c.skuPrice(sku):'Choose options');
     var priceNode=v248X('commerce-price-value');if(priceNode)priceNode.classList.remove('is-status');
     var compare=v248X('commerce-price-compare');if(compare)compare.hidden=true;
@@ -13737,7 +13840,8 @@ function closeShopDetail() {
             n.title='Suggested by Size Finder';
           }
           n.addEventListener('click',function(){
-            v248Exact.selected[i]=o.key;
+            var changed=v248Exact.selected[i]!==o.key;v248Exact.selected[i]=o.key;
+            if(changed||!v248Exact.visualEngaged)v259UpdateVisualGallery([i]);
             if(/^size$|^length$/i.test(String(g.label||'').trim()))v248Exact.guideSelectionTouched=true;
             v248Exact.quantity=1;v248XPaintVariant();
           });
@@ -14145,7 +14249,7 @@ function closeShopDetail() {
     var pickerQty = null, pickerMinus = null, pickerPlus = null, pickerConfirm = null;
     var amount = null, stock = null, selectedCopy = null, footerStatus = null;
     var galleryTrack = null, galleryCount = null;
-    var galleryItems = [], currentGallery = [], activeIndex = 0, variantWasChosen = false;
+    var galleryItems = [], currentGallery = [], activeIndex = 0, variantWasChosen = false,visualHistory=[],gallerySignature='';
     var regular = [];
     // Seller-set cover/ordered gallery is always the initial image; variants never usurp it.
     var cover = product.primary_image || null;
@@ -14262,37 +14366,22 @@ function closeShopDetail() {
     }
     if (skus.length) chosen = optionKeys(skus[0]).slice(0, groups.length);
     function variantImage(sku) {
-      var ids = sku && Array.isArray(sku.option_ids) ? sku.option_ids.map(String) : [];
-      var media = null;
-      (Array.isArray(product.variant_media) ? product.variant_media : []).forEach(function (vm) {
-        var optionId = String(vm.option_id || '');
-        try {
-          if (!optionId) {
-            var parts = JSON.parse(String(vm.option_key || '[]'));
-            if (Array.isArray(parts)) optionId = String(parts[1] || '');
-          }
-        } catch (ignored) { return; }
-        if (optionId && ids.indexOf(optionId) >= 0 && /^https:\/\//i.test(String(vm.delivery_url || ''))) {
-          media = { delivery_ref: vm.delivery_url, media_kind: 'IMAGE', alt_text: product.title };
-        }
-      });
-      return media;
+      var selection=sku?optionKeys(sku):chosen;
+      return v259ResolveVariationPhoto(groups,selection,visualHistory,product.variant_media);
     }
     function effectiveGallery(sku) {
-      // The original gallery order must stay stable and start with Seller Products cover.
-      // Add a variant photo only as an extra, inspectable slide (never replace cover).
-      var out = regular.slice();
-      var vm = variantImage(sku);
-      if (vm && !out.some(function (m) { return safeMediaUrl(m) === safeMediaUrl(vm); })) out.push(vm);
+      var out=regular.slice(),vm=variantImage(sku);
+      if(vm&&!out.some(function(m){return safeMediaUrl(m)===safeMediaUrl(vm);}))out.push(vm);
       return out;
     }
-    function variantGalleryIndex(sku, list) {
-      var vm = variantImage(sku);
-      if (!vm) return 0;
-      for (var i = 0; i < list.length; i++) {
-        if (safeMediaUrl(list[i]) === safeMediaUrl(vm)) return i;
-      }
+    function variantGalleryIndex(sku,list){
+      var vm=variantImage(sku);if(!vm)return 0;
+      for(var i=0;i<list.length;i++)if(safeMediaUrl(list[i])===safeMediaUrl(vm))return i;
       return 0;
+    }
+    function resolvedChoiceImage(sku){
+      var vm=variantWasChosen?variantImage(sku):null;
+      return vm||regular.find(function(m){return safeMediaUrl(m)&&String(m.media_kind||m.kind||'IMAGE').toUpperCase()!=='VIDEO';})||null;
     }
     function showLightbox(imageUrl) {
       if (!currentGallery.length) return;
@@ -14371,11 +14460,15 @@ function closeShopDetail() {
     }
     function paintGallery(sku) {
       if (!galleryTrack) return;
-      var list = effectiveGallery(sku);
-      currentGallery = list.filter(function (m) { return !!safeMediaUrl(m); });
-      clear(galleryTrack);
-      galleryItems = [];
+      var list = variantWasChosen?effectiveGallery(sku):regular.slice();
+      var valid=list.filter(function(m){return !!safeMediaUrl(m);}),signature=JSON.stringify(valid.map(function(m){return [safeMediaUrl(m),m.media_kind||m.kind,m.embed_ref];}));
+      if(signature===gallerySignature){var next=variantWasChosen?variantGalleryIndex(sku,currentGallery):0;if(next!==activeIndex){activeIndex=next;galleryTrack.scrollLeft=next*(galleryTrack.clientWidth||1);if(galleryCount)galleryCount.textContent=(next+1)+' / '+currentGallery.length;}return;}
+      var reusable=new Map();
+      currentGallery.forEach(function(m,i){var key=JSON.stringify([safeMediaUrl(m),m.media_kind||m.kind,m.embed_ref]);var queue=reusable.get(key)||[];queue.push(galleryItems[i]);reusable.set(key,queue);});
+      gallerySignature=signature;currentGallery=valid;galleryItems=[];
       currentGallery.forEach(function (m) {
+        var key=JSON.stringify([safeMediaUrl(m),m.media_kind||m.kind,m.embed_ref]),queue=reusable.get(key);
+        if(queue&&queue.length){galleryItems.push(queue.shift());return;}
         var slide = el('div', null, 'ab-slide');
         var url = safeMediaUrl(m);
         var kind = String(m.media_kind || m.kind || 'IMAGE').toUpperCase();
@@ -14422,9 +14515,10 @@ function closeShopDetail() {
           img.src = url;
           if(img.complete)done(img.naturalWidth > 0);
         }
-        galleryTrack.appendChild(slide);
         galleryItems.push(slide);
       });
+      Array.from(galleryTrack.children).forEach(function(slide){if(galleryItems.indexOf(slide)<0)slide.remove();});
+      galleryItems.forEach(function(slide,i){if(galleryTrack.children[i]!==slide)galleryTrack.insertBefore(slide,galleryTrack.children[i]||null);});
       if (!galleryItems.length) galleryTrack.appendChild(el('div','No product photos available.','ab-slide'));
       // Default show owner-set cover; after explicit variant selection show corresponding photo.
       var desired = variantWasChosen ? variantGalleryIndex(sku,currentGallery) : 0;
@@ -14911,10 +15005,8 @@ function closeShopDetail() {
       var sku = matchingSku(), canBuy = purchasable(sku);
       if (pickerPrice) pickerPrice.textContent = skuPrice(sku);
       if (pickerImage) {
-        var image = effectiveGallery(sku).filter(function (m) {
-          return safeMediaUrl(m) && String(m.media_kind || m.kind || 'IMAGE').toUpperCase() !== 'VIDEO';
-        })[0];
-        if (image) { pickerImage.src = safeMediaUrl(image); pickerImage.hidden = false; }
+        var image=resolvedChoiceImage(sku);
+        if (image) { if(pickerImage.getAttribute('src')!==safeMediaUrl(image))pickerImage.src=safeMediaUrl(image);pickerImage.hidden = false; }
         else pickerImage.hidden = true;
       }
       if (pickerStatus) pickerStatus.textContent = !sku ? 'This combination is not available.' :
@@ -14934,9 +15026,7 @@ function closeShopDetail() {
         if (pickerStatus) pickerStatus.textContent = 'Please choose a quantity within verified available stock.';
         return false;
       }
-      var choiceImage = effectiveGallery(sku).filter(function (m) {
-        return safeMediaUrl(m) && String(m.media_kind || m.kind || 'IMAGE').toUpperCase() !== 'VIDEO';
-      })[0];
+      var choiceImage=v248Exact.ctx&&v248Exact.ctx.product===product?(v248Exact.visualPhotoUrl?{delivery_ref:v248Exact.visualPhotoUrl}:regular.find(function(m){return safeMediaUrl(m)&&String(m.media_kind||m.kind||'IMAGE').toUpperCase()!=='VIDEO';})):resolvedChoiceImage(sku);
       addToBasket(sku.sku_id, quantity, {
         title: product.title,
         code: sku.sku_code,
@@ -15055,7 +15145,7 @@ function closeShopDetail() {
             var exists = skus.some(function (s) { return optionKeys(s)[i] === o.key; });
             chip.disabled = !exists;
             chip.addEventListener('click', function () {
-              chosen[i] = o.key;
+              chosen[i] = o.key;visualHistory=v259VariationHistory(groups,chosen,visualHistory,[i],product.variant_media);
               variantWasChosen = true;
               quantity = 1;
               paintGroups();
@@ -15098,11 +15188,12 @@ function closeShopDetail() {
     v248XOpenProduct({
       product:product,skus:skus,groups:groups,
       skuPrice:skuPrice,skuAts:skuAts,purchasable:purchasable,
-      optionKeys:optionKeys,effectiveGallery:effectiveGallery,
+      optionKeys:optionKeys,effectiveGallery:effectiveGallery,baseGallery:function(){return regular.slice();},
       safeMediaUrl:safeMediaUrl,
       submit:function(keys,qty){
         chosen=keys.slice(0,groups.length);
         quantity=qty;
+        visualHistory=(v248Exact.visualHistory||[]).slice();
         variantWasChosen=true;
         refreshSelected();
         return addSelected();
