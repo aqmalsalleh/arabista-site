@@ -781,6 +781,7 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
     <span class="spacer" aria-hidden="true"></span>
   </header>
   <div id="message" class="notice" role="status" hidden></div>
+  <button id="checkPreviousSave" type="button" class="outline-btn sc-btn sc-btn--outline" hidden>Check previous save</button>
 
   <main id="listView">
     <div class="products-head sc-page-head">
@@ -1141,6 +1142,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     $('editorView').setAttribute('aria-busy',String(state.busy));
     if(state.editor)updateEditorSummary();
     if(state.view==='price'&&state.skuSelected)updateSkuWorkbench();
+    syncRecoveryButton();
   }
   function text(node, value) {node.textContent=value==null?'':String(value);}
   function node(tag, cls, value) {
@@ -2741,13 +2743,146 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     params.set('args',JSON.stringify(envelope));
     return params.toString().length+200; // Includes a conservative facade URL allowance.
   }
+  // Only operation digests and identifiers are retained; never persist the token,
+  // credentials, or the product's draft payload. One key per operation protects
+  // against one tab overwriting another tab's unresolved save.
+  function recoveryKeyPrefix(){
+    return 'arabista:products:pending-save:v1:'+window.location.pathname.replace(/index\.html$/,'')+':';
+  }
+  function readPendingSave(){
+    if(!window.__ARABISTA_SELLER_PRODUCTS_PAGES__)return state.pendingSave||null;
+    var prefix=recoveryKeyPrefix(), store=window.localStorage;
+    for(var i=0;i<store.length;i++){
+      var key=store.key(i);
+      if(!key||key.indexOf(prefix)!==0)continue;
+      var record=JSON.parse(store.getItem(key)||'null');
+      if(!record||!/^[a-f0-9]{32}$/.test(String(record.op_id))||key!==prefix+record.op_id)
+        throw new Error('Previous save record is unreadable. Staff reconciliation is required.');
+      return record;
+    }
+    return null;
+  }
+  function syncRecoveryButton(){
+    var b=$('checkPreviousSave');
+    if(!b)return;
+    b.hidden=!state.saveRecoveryRequired;
+    b.disabled=state.busy;
+    b.textContent=state.recoveryReview?'Acknowledge checked save':'Check previous save';
+  }
+  function pendingSaveGuard(){
+    try{
+      if(readPendingSave())state.saveRecoveryRequired=true;
+    }catch(e){state.saveRecoveryRequired=true;}
+    syncRecoveryButton();
+    return !state.saveRecoveryRequired;
+  }
+  async function beginSaveRecovery(token,kind,productId){
+    if(!pendingSaveGuard())throw new Error('A previous save requires verification before continuing.');
+    var opId=(await sha256Hex(token)).slice(0,32);
+    var record={op_id:opId,kind:kind,product_id:String(productId||'')};
+    // Recheck after asynchronous digest computation before writing a new marker.
+    if(!pendingSaveGuard())throw new Error('A previous save requires verification before continuing.');
+    if(window.__ARABISTA_SELLER_PRODUCTS_PAGES__){
+      var key=recoveryKeyPrefix()+opId,raw=JSON.stringify(record);
+      try{
+        window.localStorage.setItem(key,raw);
+        if(window.localStorage.getItem(key)!==raw)throw new Error('storage readback mismatch');
+      }catch(e){
+        state.saveRecoveryRequired=true;syncRecoveryButton();
+        throw new Error('Save verification storage is unavailable. No confirmation was sent.');
+      }
+    }
+    state.pendingSave=record;
+    return record;
+  }
+  function finishSaveRecovery(record){
+    if(!record)return;
+    if(window.__ARABISTA_SELLER_PRODUCTS_PAGES__){
+      var key=recoveryKeyPrefix()+record.op_id;
+      try{
+        window.localStorage.removeItem(key);
+        if(window.localStorage.getItem(key)!==null)throw new Error('storage removal failed');
+      }catch(e){
+        state.saveRecoveryRequired=true;syncRecoveryButton();
+        throw new Error('Save was checked but the recovery record could not be cleared.');
+      }
+    }
+    if(state.pendingSave&&state.pendingSave.op_id===record.op_id)state.pendingSave=null;
+    state.recoveryReview=null;
+    state.saveRecoveryRequired=false;
+    pendingSaveGuard(); // Another tab's pending save must remain protected.
+  }
+  function knownSaveRefusal(reason){
+    return ['REVISION_CONFLICT','revision_conflict','confirmation_token_invalid','lock_unavailable','stock_conflict_reserved_committed','physical_below_reserved_committed'].includes(String(reason||''));
+  }
+  async function checkPreviousSave(){
+    if(state.busy)return;
+    setBusy(true);
+    try{
+      var pending=readPendingSave()||state.pendingSave;
+      if(state.recoveryReview&&pending&&state.recoveryReview.op_id===pending.op_id){
+        if(!window.confirm('The server recorded this save as committed. Have you reviewed the current product? Acknowledge it and discard any unsaved edits.'))return;
+        var checked=state.recoveryReview.read;
+        finishSaveRecovery(pending);
+        state.selected=String(checked.product.product_id);state.editor=checked.product;
+        state.skus=checked.skus;state.remoteRevision=checked.product.revision;
+        state.dirty=false;state.metaDirty=false;renderEditor();show('editor');
+        notice(state.saveRecoveryRequired?'Another save still needs verification.':'Previous save acknowledged. You can now edit the current product.','success');
+        return;
+      }
+      var audit=await rpc('arabistaDevSellerProductsV247InspectWriteJournal',pending?{op_id:pending.op_id}:{});
+      if(audit.classification!=='SAFE'||audit.recovery_policy_allows_new_write!==true){
+        notice('A save is incomplete or unverified. Do not retry. Staff must reconcile the recorded operation.','error');return;
+      }
+      var outcome=audit.matched_outcome;
+      if(!pending||!outcome||outcome.status!=='COMMITTED'||String(outcome.op_id)!==pending.op_id||
+         String(outcome.kind)!==pending.kind||!outcome.product_id||
+         (pending.product_id&&String(outcome.product_id)!==pending.product_id)){
+        notice('No matching committed outcome is available. Do not retry. Staff reconciliation is required.','error');return;
+      }
+      var fresh=await rpc('arabistaDevSellerProductsV247Read',{product_id:outcome.product_id});
+      if(!fresh.product||String(fresh.product.product_id)!==String(outcome.product_id)||!Array.isArray(fresh.skus)||
+         outcome.product_revision==null||!Number.isSafeInteger(Number(outcome.product_revision))||
+         fresh.product.revision==null||!Number.isSafeInteger(Number(fresh.product.revision))||
+         Number(fresh.product.revision)<Number(outcome.product_revision)){
+        throw new Error('Authoritative product readback did not match the recorded save.');
+      }
+      state.recoveryReview={op_id:pending.op_id,read:JSON.parse(JSON.stringify(fresh))};
+      state.selected=String(fresh.product.product_id);state.editor=fresh.product;
+      state.skus=fresh.skus;state.remoteRevision=fresh.product.revision;
+      state.dirty=false;state.metaDirty=false;renderEditor();show('editor');
+      notice('The previous save committed. Review the current product and prices, then select Acknowledge checked save. Do not resubmit the original save.','success');
+    }catch(e){notice('Previous save could not be verified. Do not retry. '+errorText(e),'error');}
+    finally{setBusy(false);}
+  }
+  // Reuse the server's exact list projection from the verified detail read.
+  // Missing/older contracts, stale catalogs or in-flight refreshes retain the
+  // existing authoritative bootstrap fallback.
+  function applyVerifiedListSummary(read){
+    var p=read&&read.product, summary=read&&read.list_summary;
+    if(!state.listLoaded||state.listStale||state.listPending||!p||!summary||
+       String(summary.product_id)!==String(p.product_id)||!p.product_id||
+       p.revision==null||summary.revision==null||Number(summary.revision)!==Number(p.revision)||
+       typeof summary.title!=='string'||typeof summary.publication_status!=='string'||
+       typeof summary.product_code!=='string'||typeof summary.category_id!=='string'||
+       typeof summary.primary_media_url!=='string'||
+       !Object.prototype.hasOwnProperty.call(summary,'min_price_sen')||
+       (summary.min_price_sen!=null&&(!Number.isSafeInteger(Number(summary.min_price_sen))||Number(summary.min_price_sen)<0))||
+       !['available_qty','sold_out_sku_count','low_stock_sku_count'].every(function(k){
+         return summary[k]!=null&&summary[k]!==''&&Number.isSafeInteger(Number(summary[k]))&&Number(summary[k])>=0;
+       }))return false;
+    var i=state.products.findIndex(function(row){return String(row.product_id)===String(p.product_id);});
+    if(i<0)state.products.push(summary);else state.products[i]=summary;
+    syncCategoryFilter();renderList();
+    return true;
+  }
   async function persistProduct(status) {
     if(state.busy)return;
-    if(state.saveRecoveryRequired){
+    if(!pendingSaveGuard()){
       notice('Previous save outcome needs staff reconciliation. Do not submit Save again or create a duplicate until the DEV record and write journal are checked.','error');
       return;
     }
-    var request,savePhase='validate_input',previewUrlCharacters=null,confirmedId=null;
+    var request,savePhase='validate_input',previewUrlCharacters=null,confirmedId=null,pending=null;
     try{
       request=collectEditor();
       if(skuChanges(state.skus).some(function(c){return c.invalid;}))throw new Error('Correct invalid SKU values before saving.');
@@ -2793,23 +2928,40 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
       var prev=await previewSaveIntent(intent);
       if(prev && prev._preview_url_characters!=null) previewUrlCharacters=prev._preview_url_characters;
       if(!prev.confirmation_token)throw new Error('Server confirmation is unavailable. Nothing was saved.');
+      pending=await beginSaveRecovery(prev.confirmation_token,'save',intent.product_id);
       savePhase='confirm_save';notice('Saving product…');
       var conf=await rpc('arabistaDevSellerProductsV247ConfirmSave',{confirmation_token:prev.confirmation_token});
-      if(!conf.product_id)throw new Error('The save response was incomplete. Refresh to check before retrying.');
+      if(!conf.product_id||conf.google_writes_performed!==true||
+         !['DEV_SELLER_PRODUCTS_V247_CREATED','DEV_SELLER_PRODUCTS_V247_UPDATED'].includes(conf.outcome)||
+         (intent.product_id&&String(conf.product_id)!==String(intent.product_id))||
+         (pending&&conf.op_id!==pending.op_id))
+        throw new Error('The save response was incomplete. Refresh to check before retrying.');
       confirmedId=String(conf.product_id);
       savePhase='readback';notice('Verifying saved product…');
       var fresh=await rpc('arabistaDevSellerProductsV247Read',{product_id:conf.product_id});
       if(!fresh.product || !Array.isArray(fresh.skus))throw new Error('Save response received, but readback is unavailable. Do not retry until the result is checked.');
+      if(String(fresh.product.product_id)!==confirmedId||fresh.product.revision==null||
+         !Number.isSafeInteger(Number(fresh.product.revision))||
+         conf.revision==null||Number(fresh.product.revision)!==Number(conf.revision))
+        throw new Error('Saved product identity or revision did not match confirmation.');
       verifyReadback(intent,fresh);
+      finishSaveRecovery(pending);pending=null;savePhase='verified';
       state.selected=String(conf.product_id);state.remoteRevision=fresh.product.revision;state.editor=fresh.product;
       state.skus=fresh.skus;state.uploadedRefs=new WeakMap();state.dirty=false;state.metaDirty=false;renderEditor();
       notice(status==='DRAFT'?'Draft saved and verified.':'Product saved and verified.','success');
-      await refreshAfterMutation();notice(status==='DRAFT'?'Draft saved and verified.':'Product saved and verified.','success');show('list');
+      if(!applyVerifiedListSummary(fresh))await refreshAfterMutation();
+      notice(status==='DRAFT'?'Draft saved and verified.':'Product saved and verified.','success');show('list');
     }catch(e){
       var code=String((e&&((e.reason||e.message)||e.outcome))||e||'');
       var transportLost=/jsonp_transport_failed|rpc_timeout/i.test(code);
       var ambiguous=/save_recovery_required|SAVE_AMBIGUOUS|save may be incomplete/i.test(code);
-      if(transportLost && savePhase==='preview_save'){
+      if(savePhase==='confirm_save'&&pending&&(knownSaveRefusal(e&&e.reason)||
+         (e&&e.reason==='save_recovery_required'&&e.current_request_writes_performed===false))){
+        try{finishSaveRecovery(pending);pending=null;}catch(markerErr){state.saveRecoveryRequired=true;}
+      }
+      if(savePhase==='verified'){
+        notice('Product was saved and verified. Refresh the product list; do not save again.','error');
+      }else if(transportLost && savePhase==='preview_save'){
         notice('Save validation could not be delivered via the JSONP connection. No product save was confirmed. Uploaded media may exist, but do not retry until the transport is repaired. Estimated save GET URL: '+previewUrlCharacters+' characters. Error: '+code,'error');
       }else if(savePhase==='confirm_save' && (transportLost||ambiguous||!['REVISION_CONFLICT','revision_conflict','confirmation_token_invalid','lock_unavailable','stock_conflict_reserved_committed','physical_below_reserved_committed'].includes(String(e&&e.reason||'')))){
         state.saveRecoveryRequired=true;
@@ -2835,8 +2987,8 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
   }
   async function persistPrices() {
     if(state.busy)return;
-    if(state.saveRecoveryRequired){notice('Previous save needs verification. Do not save again until staff reconciliation.','error');return;}
-    var phase='validate';
+    if(!pendingSaveGuard()){notice('Previous save needs verification. Do not save again until staff reconciliation.','error');return;}
+    var phase='validate',pending=null;
     try{
       var changes=skuChanges(state.skus);
       if(changes.some(function(c){return c.invalid;}))throw new Error('Correct invalid SKU values before saving.');
@@ -2850,26 +3002,36 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
       setBusy(true);notice('Checking SKU prices and stock…');phase='preview';
       var prev=await previewSaveIntent(intent,'price_stock');
       if(!prev.confirmation_token)throw new Error('Price/stock confirmation is unavailable. No changes were saved.');
+      pending=await beginSaveRecovery(prev.confirmation_token,'price_stock',intent.product_id);
       phase='confirm';notice('Saving prices and stock…');
       var committed=await rpc('arabistaDevSellerProductsV247ConfirmPriceStock',{confirmation_token:prev.confirmation_token});
-      if(committed.outcome!=='DEV_SELLER_PRODUCTS_V247_PRICE_STOCK_SAVED'||committed.google_writes_performed!==true||String(committed.product_id)!==String(intent.product_id))throw new Error('Save acknowledgment did not match the requested product.');
+      if(committed.outcome!=='DEV_SELLER_PRODUCTS_V247_PRICE_STOCK_SAVED'||committed.google_writes_performed!==true||String(committed.product_id)!==String(intent.product_id)||(pending&&committed.op_id!==pending.op_id))throw new Error('Save acknowledgment did not match the requested product.');
       var shopCacheBusted=committed.customer_catalog_cache_invalidated===true;
       phase='readback';notice('Verifying saved prices and stock…');
       var read=await rpc('arabistaDevSellerProductsV247Read',{product_id:state.selected});
       verifyPriceStockReadback(intent,read);
-      state.editor=read.product;state.skus=read.skus;state.remoteRevision=read.product.revision;state.dirty=false;state.metaDirty=false;resetSkuWorkbench();phase='verified';
+      if(committed.product_revision==null||Number(read.product.revision)!==Number(committed.product_revision))
+        throw new Error('The saved product revision did not match confirmation.');
+      finishSaveRecovery(pending);pending=null;phase='verified';
+      state.editor=read.product;state.skus=read.skus;state.remoteRevision=read.product.revision;state.dirty=false;state.metaDirty=false;resetSkuWorkbench();
       var confirmedNotice=shopCacheBusted?'Prices and stock saved and verified. Customer Shop cache refreshed.':'Prices and stock saved and verified. Customer Shop cache refresh is unverified; allow up to 45 seconds and refresh. Do NOT Save again.';
       renderSkuCards();notice(confirmedNotice,shopCacheBusted?'success':'error');
-      await refreshAfterMutation();notice(confirmedNotice,shopCacheBusted?'success':'error');show('list');
+      if(!applyVerifiedListSummary(read))await refreshAfterMutation();
+      notice(confirmedNotice,shopCacheBusted?'success':'error');show('list');
     }catch(e){
       var reason=String(e&&e.reason||'');
-      if(phase==='readback'||(phase==='confirm'&&!['REVISION_CONFLICT','revision_conflict','confirmation_token_invalid','lock_unavailable','stock_conflict_reserved_committed','physical_below_reserved_committed'].includes(reason))){
+      if(phase==='confirm'&&pending&&(knownSaveRefusal(reason)||
+         (reason==='save_recovery_required'&&e.current_request_writes_performed===false))){
+        try{finishSaveRecovery(pending);pending=null;}catch(markerErr){state.saveRecoveryRequired=true;}
+      }
+      if(reason==='save_recovery_required'||phase==='readback'||(phase==='confirm'&&!knownSaveRefusal(reason))){
         state.saveRecoveryRequired=true;notice('Price/stock save needs verification. Do not retry until staff check the product and stock records.','error');
       }else if(phase==='verified'){notice('Prices and stock were saved and verified. Refresh the product list; do not save again.','error');}
       else notice(errorText(e),'error');
     }finally{setBusy(false);if(state.view==='price')updateSkuWorkbench();}
   }
   // Wired controls
+  $('checkPreviousSave').addEventListener('click',checkPreviousSave);
   $('menu').addEventListener('click',function(){
     syncModuleMenu($('moduleMenu').hidden);
   });
@@ -3120,7 +3282,10 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
   show('list');
   if (window.__ARABISTA_SELLER_PRODUCTS_PAGES__) {
     function startPagesList_() {
-      loadList().catch(function () { /* loadList already surfaces errors */ });
+      pendingSaveGuard();
+      loadList().then(function(){
+        if(!pendingSaveGuard())notice('A previous save needs verification. Select Check previous save before making another save.','error');
+      }).catch(function () { /* loadList already surfaces errors */ });
     }
     if (window.__ARABISTA_V247_PAGES_READY__) {
       startPagesList_();
