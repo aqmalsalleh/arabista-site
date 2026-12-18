@@ -10585,6 +10585,7 @@ body.is-discover .site-tabs{z-index:45!important}
     var total = s.total_sen == null || s.total_sen === '' ? null : Number(s.total_sen);
     return {
       detail: false,
+      simulated: ooUpper_(s.evidence_class) === 'TEST_ONLY_SIMULATED',
       ref: ooText_(s.invoice_no || s.order_number).trim(),
       createdAt: ooText_(created),
       date: ooDate_(created),
@@ -10690,6 +10691,7 @@ body.is-discover .site-tabs{z-index:45!important}
     } : null;
     return {
       detail: true,
+      simulated: ooUpper_(pay.evidence_class) === 'TEST_ONLY_SIMULATED',
       ref: ooText_(order.invoice_no || order.order_number || (prior && prior.ref)).trim(),
       createdAt: createdIso,
       date: ooDate_(createdIso),
@@ -10802,7 +10804,7 @@ body.is-discover .site-tabs{z-index:45!important}
       ? '<div class="orders-shipment-inline">' + ooIcon_('truck') + '<span>' + ooEscape_(parcel.courier) + '</span></div>' : '';
     var cta = (status === 'shipped' || status === 'completed') && parcel
       ? '<button class="orders-button soft" type="button" data-order-action="track" data-order-id="' + key + '">Track Parcel</button>'
-      : (status === 'to-pay'
+      : (status === 'to-pay' && !v.simulated
         ? '<button class="orders-button gold" type="button" data-order-action="pay" data-order-id="' + key + '">Pay Now</button>'
         : (status === 'cancelled' || status === 'refunded'
           ? '<button class="orders-button soft" type="button" data-order-action="again" data-order-id="' + key + '">Buy Again</button>' : ''));
@@ -10865,7 +10867,7 @@ body.is-discover .site-tabs{z-index:45!important}
       + '<p class="orders-payment-method">' + ooEscape_(v.paymentMethod || 'Payment') + ' \u00b7 ' + ooEscape_(v.paymentState || '\u2014') + '</p></section>'
       + '<section class="orders-panel orders-contact-panel"><div class="orders-contact-top"><div><strong>Need Help?</strong><p>Contact us about this order.</p></div>'
       + '<button type="button" class="orders-button primary" data-order-action="contact" data-order-id="' + key + '">' + ooIcon_('chat') + 'Contact Us</button></div></section>'
-      + (status === 'to-pay' ? '<button type="button" class="orders-button gold" style="width:100%;min-height:45px" data-order-action="pay" data-order-id="' + key + '">Pay Now</button>' : '')
+      + (status === 'to-pay' && !v.simulated ? '<button type="button" class="orders-button gold" style="width:100%;min-height:45px" data-order-action="pay" data-order-id="' + key + '">Pay Now</button>' : '')
       + (status === 'completed' || cancelled ? '<button type="button" class="orders-button soft" style="width:100%;min-height:45px;margin-top:8px" data-order-action="again" data-order-id="' + key + '">Buy Again</button>' : '');
   }
 
@@ -11086,7 +11088,7 @@ body.is-discover .site-tabs{z-index:45!important}
   /* Pay Now only reuses the existing sandbox DOKU create button (same user-click path as checkout). */
   function ooPayEligible_(vm) {
     var v = ooView_(vm), btn = $('btnDokuCreate');
-    return !!(v && v.detail && v.status === 'to-pay' && !v.paySettled
+    return !!(v && v.detail && v.status === 'to-pay' && !v.simulated && !v.paySettled
       && window.__ARABISTA_V251_SANDBOX_CHECKOUT__ === true
       && btn && !btn.disabled && state.last && state.last.order_id === vm.orderId);
   }
