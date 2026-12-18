@@ -662,16 +662,45 @@ function createOperation(){
     $('writesBanner').hidden = state.writes;
     var d = state.dispatch || {};
     var waiting = (d.to_dispatch || 0) + (d.to_return || 0);
-    $('dispatchBanner').hidden = !waiting;
-    if (waiting) {
+    var stuck = !!(d.recovery && d.recovery.open);
+    $('dispatchBanner').hidden = !waiting && !stuck;
+    if (stuck) {
+      $('dispatchTitle').textContent = 'A shipment stock update was interrupted';
+      $('dispatchBody').textContent = 'AWB ' + (d.recovery.awb || '—') + ': stock cannot prove whether the update landed. Shipment updates and stock edits are paused until you resolve it.';
+      $('btnDispatch').textContent = 'Resolve…';
+      $('btnDispatch').disabled = !state.writes;
+    } else if (waiting) {
       $('dispatchTitle').textContent = d.to_dispatch ? 'Booked shipments still hold stock' : 'Cancelled AWBs to return to stock';
       $('dispatchBody').textContent = [
         d.to_dispatch ? n(d.to_dispatch) + ' shipment' + (d.to_dispatch === 1 ? '' : 's') + ' with a J&T AWB still count as committed' : '',
         d.to_return ? n(d.to_return) + ' cancelled AWB' + (d.to_return === 1 ? '' : 's') + ' to put back' : ''
-      ].filter(Boolean).join(' · ') + ' (' + n(d.units) + ' unit' + (d.units === 1 ? '' : 's') + ').';
+      ].filter(Boolean).join(' · ') + ' (' + n(d.units) + ' unit' + (d.units === 1 ? '' : 's') + ').'
+        + (d.blocked ? ' ' + n(d.blocked) + ' cannot be applied until the order’s stock commitment is complete: '
+          + (d.unresolved || []).slice(0, 3).map(function (u) { return 'AWB ' + u.awb + ' (' + issueText(u.issues && u.issues[0]) + ')'; }).join(', ') + '.' : '');
+      $('btnDispatch').textContent = 'Update stock';
       $('btnDispatch').disabled = !state.writes;
     }
   }
+  function issueText(i) {
+    var map = {
+      commitment_missing: 'a line has no stock commitment', commitment_not_open: 'a commitment is not open',
+      commitment_ambiguous: 'a line has several commitments', commitment_sku_mismatch: 'a commitment is for a different variant',
+      commitment_qty_mismatch: 'a commitment quantity differs from the order', commitment_location_missing: 'a commitment has no location',
+      order_item_invalid: 'an order line is invalid', order_items_missing: 'the order has no lines',
+      reservation_not_committed: 'the reservation is not committed', reservation_ambiguous: 'several committed reservations',
+      reservation_qty_mismatch: 'reserved quantity differs from the order', reservation_line_missing: 'a line was never reserved',
+      reservation_line_unmatched: 'a reserved variant is not on the order', settlement_movement_missing: 'a line has no settlement record',
+      reservation_location_ambiguous: 'a variant is reserved at several locations', reservation_evidence_unavailable: 'reservations could not be read'
+    };
+    return (i && map[i.issue]) || 'stock commitment incomplete';
+  }
+  var DISPATCH_FAIL_TEXT = {
+    dispatch_evidence_incomplete: 'the order’s stock commitment is incomplete',
+    dispatch_balance_mismatch: 'stock no longer matches the order',
+    dispatch_recovery_required: 'an interrupted shipment update must be resolved first',
+    stock_recovery_required: 'an interrupted stock save must be resolved first',
+    products_recovery_required: 'an interrupted Products save must be resolved first'
+  };
   function sorted(list) {
     var by = {
       name: function (a, b) { return a.p.title.localeCompare(b.p.title); },
@@ -1297,6 +1326,7 @@ function createOperation(){
   async function openRecovery(trigger) {
     var body = $('recoveryBody');
     var foot = $('recoveryFoot');
+    $('recoveryTitle').textContent = 'Interrupted stock save';
     body.replaceChildren(el('p', { class: 'sc-message', text: 'Checking the interrupted save…' }));
     foot.replaceChildren(button('Close', 'sc-btn--outline', function () { $('recoveryDialog').close(); }));
     openDialog($('recoveryDialog'), trigger);
@@ -1346,9 +1376,54 @@ function createOperation(){
   }
   $('btnRecovery').addEventListener('click', function (e) { openRecovery(e.currentTarget); });
 
+  /* ------------------------------ dispatch recovery ------------------------------ */
+  function openDispatchRecovery(trigger) {
+    var r = (state.dispatch && state.dispatch.recovery) || {};
+    var body = $('recoveryBody');
+    var foot = $('recoveryFoot');
+    $('recoveryTitle').textContent = 'Interrupted shipment stock update';
+    var msg = el('p', { class: 'sc-message', role: 'status', 'aria-live': 'polite', hidden: true });
+    body.replaceChildren(
+      el('dl', { class: 'st-kv' }, [
+        el('dt', { text: 'AWB' }), el('dd', { text: r.awb || '—' }),
+        el('dt', { text: 'Order' }), el('dd', { text: r.order_id || '—' }),
+        el('dt', { text: 'Update' }), el('dd', { text: r.dir === 'BACK' ? 'Return units (AWB cancelled)' : 'Take units out (AWB booked)' }),
+        el('dt', { text: 'Started' }), el('dd', { text: r.at ? when(r.at) : '—' })
+      ]),
+      el('p', { text: 'Stock has changed in a way that matches neither the before nor the after state of this update, so it cannot be completed or retried automatically. Count the variants below, then choose what happened.' }),
+      el('ul', { class: 'st-review' }, (r.lines || []).slice(0, 50).map(function (l) {
+        return el('li', {}, [el('span', { text: l.sku_id }), el('span', { class: 'st-delta', text: 'now ' + (l.current_physical == null ? '—' : n(l.current_physical)) }),
+          el('small', { text: 'Expected ' + n(l.expected_before) + ' before or ' + n(l.expected_after) + ' after' })]);
+      })),
+      el('p', { class: 'st-explain', text: '“Already applied” records the shipment history without changing stock. “Not applied” clears it so Update stock applies it again. Either way, correct the physical count afterwards with a Stocktake if needed.' }),
+      el('div', { class: 'sh-field' }, [el('label', { class: 'sc-label', for: 'dispAccept', text: 'Type ACCEPT to confirm' }),
+        el('input', { id: 'dispAccept', class: 'sc-field', autocomplete: 'off' })]),
+      msg
+    );
+    var resolve = function (mode) {
+      return async function (b) {
+        setButtonBusy(b, true, 'Resolving…');
+        try {
+          var out = await rpc('dispatch_resolve', { confirm: true, mode: mode, confirm_text: $('dispAccept').value.trim() });
+          if (!out || !out.ok) { say(msg, refusal(out, 'Could not resolve.'), 'danger'); return; }
+          $('recoveryDialog').close();
+          await loadOverview(true);
+          say($('listMsg'), mode === 'COMPLETE' ? 'Shipment history recorded. Stock was not changed.' : 'Cleared. Use Update stock to apply the shipment again.', 'good');
+        } catch (e) {
+          if (!e.sessionExpired) say(msg, errorText(e) + ' Check again before retrying.', 'danger');
+        } finally { if (b.isConnected) setButtonBusy(b, false); }
+      };
+    };
+    foot.replaceChildren(button('Close', 'sc-btn--outline', function () { $('recoveryDialog').close(); }),
+      button('Not applied — retry', 'sc-btn--outline', resolve('DISCARD')),
+      button('Already applied', '', resolve('COMPLETE')));
+    openDialog($('recoveryDialog'), trigger);
+  }
+
   /* ------------------------------ dispatch sync ------------------------------ */
   $('btnDispatch').addEventListener('click', async function (e) {
     var b = e.currentTarget;
+    if (state.dispatch && state.dispatch.recovery && state.dispatch.recovery.open) { openDispatchRecovery(b); return; }
     var ok = await askConfirm('Update stock for shipments?',
       'Units on orders with a booked J&T AWB leave stock: physical and committed both go down, so available stays the same. Units from cancelled AWBs go back. Each shipment is applied once.',
       'Update stock');
@@ -1360,7 +1435,9 @@ function createOperation(){
       var failed = (res.results || []).filter(function (r) { return !r.ok; });
       await loadOverview(true);
       say($('listMsg'), failed.length
-        ? 'Updated ' + n(res.applied) + ' shipment(s). ' + n(failed.length) + ' could not be applied because stock no longer matches the order (' + failed.slice(0, 3).map(function (r) { return 'AWB ' + r.awb; }).join(', ') + '). Check those variants, then try again.'
+        ? 'Updated ' + n(res.applied) + ' shipment(s). ' + n(failed.length) + ' could not be applied: '
+          + failed.slice(0, 3).map(function (r) { return 'AWB ' + r.awb + ' — ' + (DISPATCH_FAIL_TEXT[r.reason] || 'it could not be applied'); }).join('; ')
+          + '. Nothing was changed for those; fix the cause, then try again.'
         : 'Updated stock for ' + n(res.applied) + ' shipment(s).' + (res.remaining ? ' ' + n(res.remaining) + ' still waiting; run it again.' : ''),
         failed.length ? 'danger' : 'good');
     } catch (err) {
