@@ -12650,6 +12650,11 @@ function closeShopDetail() {
     // announcements off-screen, without duplicating recommendations under inputs.
     var premiumStyle=document.createElement('style');
     premiumStyle.textContent=[
+      '#product-sheet .product-size-table-wrap,#commerce-size-guide .product-size-table-wrap{max-width:100%;overflow-x:auto;}',
+      '#product-sheet .product-size-table,#commerce-size-guide .product-size-table{min-width:430px;width:100%;table-layout:auto;white-space:nowrap;font-size:11px;}',
+      '#product-sheet .product-size-table :is(th,td):first-child,#commerce-size-guide .product-size-table :is(th,td):first-child{position:sticky;left:0;z-index:1;background-color:#fff;}',
+      '#product-fit[aria-disabled=true] .fit-result,#commerce-fit[aria-disabled=true] .fit-result{position:static!important;width:auto!important;height:auto!important;overflow:visible!important;white-space:normal!important;margin:8px 0 0!important;}',
+      '#product-fit .v250-fit-arrow:disabled,#commerce-fit .v250-fit-arrow:disabled{opacity:.45;}',
       '#product-fit .fit-result,#commerce-fit .fit-result{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;padding:0!important;margin:-1px!important;border:0!important;}',
       '#product-fit .fit-fields,#commerce-fit .fit-fields{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px!important;gap:8px!important;align-items:end;}',
       '#product-fit .fit-fields>label,#commerce-fit .fit-fields>label{min-width:0;}',
@@ -13174,36 +13179,57 @@ function closeShopDetail() {
 
   function v248XSizeCode(value){return String(value||'').trim().split(/[\s(]/)[0].toUpperCase();}
   function v248XSetCode(value){
-    var match=String(value||'').match(/\bSet\s*([123])\b/i);
+    var match=String(value||'').trim().match(/^(?:Set\s*|S)([123])\b/i);
     return match?'S'+match[1]:'';
   }
-  function v248XGroup(label){
-    var ctx=v248Exact.ctx;
-    return ctx&&ctx.groups.filter(function(g){
-      return String(g.label||'').trim().toLowerCase()===label;
-    })[0]||null;
+  function v259Group(ctx,label){
+    var pattern=label==='size'?/^(size|saiz)$/i:/^(length|set)$/i;
+    var matches=ctx&&ctx.groups.filter(function(g){return pattern.test(g.label);});
+    return matches&&matches.length===1?matches[0]:null;
+  }
+  function v248XGroup(label){return v259Group(v248Exact.ctx,label);}
+  // Only a linked, currently offered length may supply a recommendation.
+  // Canonical option identity wins over a stale display label.
+  function v259BoundSet(ctx,length,option){
+    var guide=ctx.product.size_guide,sets=guide&&Array.isArray(guide.sets)?guide.sets:[];
+    var matches=sets.filter(function(set){
+      if(!set||!Array.isArray(set.rows))return false;
+      if(set.option_id)return option.key==='id:'+set.option_id;
+      if(set.option_key)return set.option_key===JSON.stringify([length.label,option.label]);
+      return set.group_label===length.label&&set.option_label===option.label;
+    });
+    return matches.length===1?matches[0]:null;
   }
   function v248XVerifiedSet(code){
-    var ctx=v248Exact.ctx,p=ctx&&ctx.product;
-    var stored=p&&p.size_guide&&Array.isArray(p.size_guide.sets)?p.size_guide.sets:[];
-    var found=stored.filter(function(set){
-      return v248XSetCode(set.option_label||set.name||'')===code&&Array.isArray(set.rows);
-    })[0];
-    if(found)return found;
-    // The owner now supplies all seven S3 rows explicitly. Do not derive
-    // their different height intervals from Set 2 in the storefront.
-    return null;
+    var length=v248XGroup('length');
+    var options=length.options.filter(function(o){return v248XSetCode(o.label)===code;});
+    return options.length===1?v259BoundSet(v248Exact.ctx,length,options[0]):null;
+  }
+  var v259ChartHeaders=['Size','Shoulder','Bust','Sleeve','Length','Height (cm)','Weight (kg)'];
+  var v259ChartNote='Garment measurements are in inches. Height and weight are guides.';
+  function v259ChartValues(label,row){
+    row=row||{};
+    function pair(lo,hi,otherwise){
+      return lo!=null&&lo!==''&&hi!=null&&hi!==''?lo+'–'+hi:otherwise;
+    }
+    var height=pair(row.height_min_cm,row.height_max_cm,row.height_cm);
+    var weight=pair(row.weight_min_kg,row.weight_max_kg,
+      row.weight_min_kg===null&&row.weight_max_kg>0?'<'+row.weight_max_kg:null);
+    var bust=row.bust_in;
+    if((bust==null||bust==='')&&Number(row.bust_cm)>0)bust=Math.round(row.bust_cm/2.54*100)/100;
+    return [label,row.shoulder_in,bust,row.sleeve_in,row.length_in,height,weight]
+      .map(function(v){return v==null||v===''?'—':String(v);});
   }
   function v248XOptionKeysForFit(rec){
     var result={},ctx=v248Exact.ctx;
     if(!ctx||!rec)return result;
     ctx.groups.forEach(function(g){
       var found;
-      if(/^size$/i.test(g.label)){
+      if(/^(size|saiz)$/i.test(g.label)){
         found=g.options.filter(function(o){return v248XSizeCode(o.label)===rec.size;})[0];
         if(found)result.size=found.key;
       }
-      if(/^length$/i.test(g.label)){
+      if(/^(length|set)$/i.test(g.label)){
         found=g.options.filter(function(o){return v248XSetCode(o.label)===rec.set;})[0];
         if(found)result.length=found.key;
       }
@@ -13239,13 +13265,12 @@ function closeShopDetail() {
     var outer=v248XElement('div','product-size-table-wrap');
     var table=v248XElement('table','product-size-table');
     var thead=v248XElement('thead'),heads=v248XElement('tr');
-    ['Size','Shoulder (in)','Bust (in)','Sleeve (in)','Length (in)','Height (cm)']
+    v259ChartHeaders
       .forEach(function(label){
         var th=v248XElement('th','',label);th.scope='col';heads.appendChild(th);
       });
     thead.appendChild(heads);table.appendChild(thead);
     var tbody=v248XElement('tbody'),availableRows=0;
-    function show(value){return value===null||value===undefined||value===''?'—':String(value);}
     size.options.forEach(function(option){
       var code=v248XSizeCode(option.label);
       var row=sourceRows.filter(function(r){return v248XSizeCode(r.size)===code;})[0];
@@ -13274,13 +13299,8 @@ function closeShopDetail() {
         return o.key===v248Exact.selected[li];})[0];
       if(v248Exact.guideSelectionTouched&&v248Exact.selected[si]===option.key&&currentLength&&
         v248XSetCode(currentLength.label)===chosenSet)tr.classList.add('is-size-selected');
-      var height=row&&row.height_min_cm!==null&&row.height_min_cm!==undefined&&
-        row.height_min_cm!==''&&row.height_max_cm!==null&&
-        row.height_max_cm!==undefined&&row.height_max_cm!==''?
-        row.height_min_cm+'–'+row.height_max_cm:'—';
-      [option.label,row&&row.shoulder_in,row&&row.bust_in,row&&row.sleeve_in,
-        row&&row.length_in,height].forEach(function(value){
-        tr.appendChild(v248XElement('td','',show(value)));
+      v259ChartValues(option.label,row).forEach(function(value){
+        tr.appendChild(v248XElement('td','',value));
       });
       function selectRow(){
         var lengthOption=length.options.filter(function(o){
@@ -13300,6 +13320,7 @@ function closeShopDetail() {
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);outer.appendChild(table);host.appendChild(outer);
+    host.appendChild(v248XElement('p','product-reference-note',v259ChartNote));
     if(v248Exact.manualHeight!==null&&v248Exact.manualBaseSize){
       var guideNote=v248XElement('p','product-reference-note v250-manual-fit-note',
         'Your calculated Size '+v248Exact.manualBaseSize+
@@ -13318,53 +13339,64 @@ function closeShopDetail() {
     var modal=v248X('commerce-size-guide');
     if(modal&&!modal.hidden)v248XRenderGuideInto(v248X('commerce-size-guide-body'));
   }
-  function v248XW06Rules(ctx){
-    var p=ctx&&ctx.product,C=window.ArabistaProductConfig;
-    if(!p||v248XProductCode(p)!=='W06'||
-       String(p.product_id||'')!=='syn-v247-prod-1b7d12427fc0'||
-       !C||typeof C.withSixtyInchSet3!=='function'||
-       typeof C.recommendByChartW06!=='function')return null;
-    var size=ctx.groups.filter(function(g){return /^size$/i.test(g.label);})[0];
-    var length=ctx.groups.filter(function(g){return /^length$/i.test(g.label);})[0];
-    if(!size||!length||size.options.length!==7||length.options.length!==3)return null;
-    var required=['XS','S','M','L','XL','XXL','XXXL'];
-    if(required.some(function(code){
-      return !size.options.some(function(o){return v248XSizeCode(o.label)===code;});
-    })||['S1','S2','S3'].some(function(code){
-      return !length.options.some(function(o){return v248XSetCode(o.label)===code;});
-    }))return null;
-    // Activate only after all approved rows are persisted/read back through
-    // Seller Products. Never use a D06 source or fabricate missing chart data.
-    var stored=p.size_guide&&Array.isArray(p.size_guide.sets)?p.size_guide.sets:[];
-    if(stored.length!==3)return null;
-    var profiles=[],valid=true;
-    function measured(value){
-      return value!==''&&value!==null&&value!==undefined&&
-        Number.isFinite(Number(value))&&Number(value)>0?Number(value):NaN;
+  // Keep the Live Host weight/BMI algorithm independent of the reference
+  // columns. A single envelope obtains its base size without old D06 floors.
+  // Only a unique saved row for that size can then supply a real length.
+  function v259FitRules(ctx){
+    var C=window.ArabistaProductConfig;
+    if(!ctx||!ctx.product||!C||typeof C.rulesOnlyW06!=='function'||typeof C.recommend!=='function')return null;
+    var size=v259Group(ctx,'size'),length=v259Group(ctx,'length');
+    if(!size||!length||!size.options.length||!length.options.length||length.options.length>3)return null;
+    var base=C.rulesOnlyW06(),order=base.fit.rows.map(function(r){return r.size;});
+    var codes=size.options.map(function(o){return v248XSizeCode(o.label);});
+    if(codes.some(function(s,i){return order.indexOf(s)<0||codes.indexOf(s)!==i;}))return null;
+    var rows=[],seen=[],min=Infinity,max=0;
+    for(var i=0;i<length.options.length;i++){
+      var option=length.options[i],code=v248XSetCode(option.label),set=v259BoundSet(ctx,length,option);
+      if(!set||!code||seen.indexOf(code)>=0)return null;
+      seen.push(code);
+      for(var j=0;j<codes.length;j++){
+        var matches=set.rows.filter(function(r){return r&&v248XSizeCode(r.size)===codes[j];});
+        if(matches.length!==1)return null;
+        var row=matches[0],low=Number(row.height_min_cm),high=Number(row.height_max_cm),inches=Number(row.length_in);
+        if(!Number.isInteger(low)||low<100||!Number.isInteger(high)||high>500||low>high||
+           !Number.isFinite(inches)||inches<=0||inches>500)return null;
+        rows.push({size:codes[j],sizeLabel:size.options[j].label,set:code,setLabel:option.label,
+          heightMinCm:low,heightMaxCm:high,lengthIn:inches,bustIn:row.bust_in});
+        min=Math.min(min,low);max=Math.max(max,high);
+      }
     }
-    ['S1','S2','S3'].forEach(function(code){
-      var matches=stored.filter(function(set){
-        return v248XSetCode(set.option_label||set.name||'')===code;
-      });
-      if(matches.length!==1||!Array.isArray(matches[0].rows)||
-         matches[0].rows.length!==7){valid=false;return;}
-      var set=matches[0],mapped=[];
-      required.forEach(function(s){
-        var source=set.rows.filter(function(r){return v248XSizeCode(r.size)===s;});
-        if(source.length!==1){valid=false;return;}
-        var row=source[0];
-        mapped.push({size:s,shoulderIn:measured(row.shoulder_in),
-          bustIn:measured(row.bust_in),sleeveIn:measured(row.sleeve_in),
-          lengthIn:measured(row.length_in),
-          heightMinCm:measured(row.height_min_cm),
-          heightMaxCm:measured(row.height_max_cm)});
-      });
-      profiles.push({setCode:code,label:String(set.option_label||set.name),
-        sizes:mapped});
+    base.fit.heightFloors=[];
+    base.profiles=[{setCode:'S1',recommend:true,sizes:order.map(function(s){
+      return {size:s,fitMinCm:min,fitMaxCm:max};
+    })}];
+    return {base:base,order:order,rows:rows,min:min,max:max};
+  }
+  function v259Recommend(fit,heightValue,weightValue){
+    if(!fit)return {ok:false,reason:'unconfigured'};
+    var h=String(heightValue).trim(),w=String(weightValue).trim().replace(',','.');
+    if(!/^\d{3}$/.test(h))return {ok:false,reason:'height-whole-cm-required'};
+    var height=Number(h),weight=Number(w);
+    if(height<fit.min||height>fit.max)return {ok:false,reason:'height-out-of-range',min:fit.min,max:fit.max};
+    if(!/^(?:\d+|\d*\.\d+)$/.test(w)||!Number.isFinite(weight)||weight<=0)return {ok:false,reason:'weight-invalid'};
+    if(weight>95)return {ok:false,reason:'weight-out-of-range'};
+    var initial=window.ArabistaProductConfig.recommend(fit.base,height,weight);
+    if(!initial.ok)return initial;
+    var eligible=fit.rows.filter(function(r){return height>=r.heightMinCm&&height<=r.heightMaxCm;});
+    var direct=eligible.filter(function(r){return r.size===initial.size;});
+    if(direct.length===1)return Object.assign({},direct[0],{ok:true,baseSize:initial.size,
+      heightGuideMatched:true,autoApply:true,colorRequiresSelection:true,skuAutoSelected:false});
+    var target=fit.order.indexOf(initial.size),options=[],candidate=null;
+    if(!direct.length)eligible.forEach(function(row){
+      var group=options.find(function(g){return g.set===row.set;});
+      if(!group){group={set:row.set,setLabel:row.setLabel,sizes:[]};options.push(group);}
+      group.sizes.push(row.size);
+      var delta=fit.order.indexOf(row.size)-target;
+      if(Math.abs(delta)===1&&(!candidate||delta>0))candidate=row;
     });
-    if(!valid||profiles.length!==3)return null;
-    try{return C.withSixtyInchSet3('W06',profiles);}
-    catch(e){return null;}
+    return {ok:false,reason:direct.length?'chart-ambiguous':'base-size-not-height-eligible',
+      baseSize:initial.size,size:initial.size,chartOptions:options,manualCandidate:candidate,
+      needsReview:true,autoApply:false,skuAutoSelected:false};
   }
 
   // Product visual feedback lives on the measurement table, not under inputs.
@@ -13404,12 +13436,14 @@ function closeShopDetail() {
     var weight=form.querySelector('[data-fit="weight"]');
     var reason=result&&result.reason||'';
     if(reason==='base-size-not-height-eligible')return;
-    var field=reason.indexOf('height')>=0?height:weight;
+    var field=reason.indexOf('height')>=0||reason==='chart-ambiguous'?height:weight;
     if(!field)return;
-    var message=reason==='height-whole-cm-required'?
+    var message=reason==='chart-ambiguous'?
+      'More than one length fits this height. Compare the chart and choose manually.':
+      reason==='height-whole-cm-required'?
       'Enter height as a whole number in centimetres.':
       reason==='height-out-of-range'?
-      'Height must be between 150 and 175 cm.':
+      'Height must be between '+result.min+' and '+result.max+' cm.':
       reason==='weight-out-of-range'?
       'Weight must be 95 kg or below.':
       reason==='weight-invalid'?
@@ -13451,13 +13485,13 @@ function closeShopDetail() {
       v248XFitStatus('Enter height and weight to see suggested Size and Length.');
       v248XRefreshTables();return null;
     }
-    var result=window.ArabistaProductConfig.recommendByChartW06(fit,height,weight);
+    var result=v259Recommend(fit,height,weight);
     if(!result.ok){
       var message=result.reason==='base-size-not-height-eligible'?
         'Your weight and BMI suggest Size '+result.baseSize+
         ', but its length chart does not cover '+height+' cm.':
         result.reason==='height-out-of-range'?
-        'Size guidance covers heights from 150 to 175 cm.':
+        'Size guidance covers heights from '+fit.min+' to '+fit.max+' cm.':
         result.reason==='height-whole-cm-required'?
         'Enter your height as a whole number of centimetres, such as 165.':
         result.reason==='weight-out-of-range'?
@@ -13470,7 +13504,7 @@ function closeShopDetail() {
         v248Exact.manualCandidate=result.manualCandidate||null;
         v248Exact.manualBaseSize=result.baseSize||null;
         v248Exact.chartSet=result.manualCandidate&&result.manualCandidate.set||
-          result.chartOptions[0]&&result.chartOptions[0].set||'S1';
+          result.chartOptions[0]&&result.chartOptions[0].set||v248Exact.chartSet;
         var choices=result.chartOptions.map(function(group){
           return group.setLabel+' — '+group.sizes.join(', ');
         });
@@ -13496,8 +13530,8 @@ function closeShopDetail() {
        !rec.optionKeys.size||!rec.optionKeys.length)return;
     var beforeVisual=v248Exact.selected.slice();
     ctx.groups.forEach(function(g,i){
-      if(/^size$/i.test(g.label))v248Exact.selected[i]=rec.optionKeys.size;
-      if(/^length$/i.test(g.label))v248Exact.selected[i]=rec.optionKeys.length;
+      if(/^(size|saiz)$/i.test(g.label))v248Exact.selected[i]=rec.optionKeys.size;
+      if(/^(length|set)$/i.test(g.label))v248Exact.selected[i]=rec.optionKeys.length;
     });
     v259UpdateVisualGallery(ctx.groups.map(function(g,i){return beforeVisual[i]!==v248Exact.selected[i]?i:-1;}).filter(function(i){return i>=0;}));
     v248Exact.quantity=1;
@@ -13542,6 +13576,8 @@ function closeShopDetail() {
         // Same row as Height and Weight, after the second input.
         (fields||form).appendChild(actions);
       }
+      var arrow=form.querySelector('.v250-fit-arrow');
+      if(arrow)arrow.disabled=!v248Exact.fitRules;
       if(!form.dataset.connected){
         // Input changes invalidate previous suggestions; only explicit
         // submit performs the calculator and scrolls the relevant panel.
@@ -13581,7 +13617,7 @@ function closeShopDetail() {
     });
     v248XFitStatus(v248Exact.fitRules?
       'Enter height and weight, then press the arrow to find your Size and Length.':
-      'This Size Finder requires verified W06 measurements.');
+      'Choose manually until a complete size chart is available.');
   }
   // v259 variation image resolution: local selected options, independent of SKU matching.
   function v259VariationPhotoForOption(groups,media,index,key,unavailable){
@@ -13696,7 +13732,9 @@ function closeShopDetail() {
     if(freshScroll)freshScroll.scrollTop=0;
     v248Exact.manualHeight=null;v248Exact.manualCandidate=null;
     v248Exact.manualBaseSize=null;v250HideFloatingFit();
-    v248Exact.fitRules=v248XW06Rules(ctx);
+    v248Exact.fitRules=v259FitRules(ctx);
+    var lengths=v248XGroup('length');
+    if(lengths&&lengths.options.length)v248Exact.chartSet=v248XSetCode(lengths.options[0].label);
     // Never preselect Color: real SKU stock cannot be resolved until the
     // shopper explicitly chooses that independent variant.
     v248Exact.selected=ctx.groups.map(function(g){
@@ -13834,15 +13872,15 @@ function closeShopDetail() {
           n.disabled=values.indexOf(o.key)<0;
           n.setAttribute('aria-pressed',String(v248Exact.selected[i]===o.key));
           var rec=v248Exact.fitRecommendation;
-          if(rec&&((/^size$/i.test(g.label)&&rec.optionKeys.size===o.key)||
-              (/^length$/i.test(g.label)&&rec.optionKeys.length===o.key))){
+          if(rec&&((/^(size|saiz)$/i.test(g.label)&&rec.optionKeys.size===o.key)||
+              (/^(length|set)$/i.test(g.label)&&rec.optionKeys.length===o.key))){
             n.classList.add('is-fit');
             n.title='Suggested by Size Finder';
           }
           n.addEventListener('click',function(){
             var changed=v248Exact.selected[i]!==o.key;v248Exact.selected[i]=o.key;
             if(changed||!v248Exact.visualEngaged)v259UpdateVisualGallery([i]);
-            if(/^size$|^length$/i.test(String(g.label||'').trim()))v248Exact.guideSelectionTouched=true;
+            if(/^(size|saiz|length|set)$/i.test(String(g.label||'').trim()))v248Exact.guideSelectionTouched=true;
             v248Exact.quantity=1;v248XPaintVariant();
           });
           options.appendChild(n);
@@ -13896,8 +13934,8 @@ function closeShopDetail() {
         var keys=row.sku&&context&&context.optionKeys(row.sku);
         if(keys&&context){
           var same=context.groups.every(function(g,i){
-            return /^size$/i.test(g.label)?keys[i]===rec.optionKeys.size:
-              /^length$/i.test(g.label)?keys[i]===rec.optionKeys.length:true;
+            return /^(size|saiz)$/i.test(g.label)?keys[i]===rec.optionKeys.size:
+              /^(length|set)$/i.test(g.label)?keys[i]===rec.optionKeys.length:true;
           });
           note+=same?' · Matches your suggested options':' · Your chosen options differ';
         }
@@ -14777,17 +14815,17 @@ function closeShopDetail() {
       size.appendChild(el('p', 'Size chart is not available for this product.', 'ab-empty-size'));
     }
     // v2.48: exact reference-style, source-backed table and height/weight finder.
-    // Measurement values originate only from Seller-confirmed size_guide.sets.
-    // Do not expose the reference's hardcoded D06 measurements on W06.
-    var managedSets=product.size_guide&&Array.isArray(product.size_guide.sets)
-      ? product.size_guide.sets.slice(0,3):[];
+    // Use the same option links as the Product Sheet. Keep unlinked legacy
+    // tables visible for reference only when there is no length variation.
+    var fitContext={product:product,groups:groups},lengthGroup=v259Group(fitContext,'length');
+    var managedSets=lengthGroup?lengthGroup.options.map(function(o){return v259BoundSet(fitContext,lengthGroup,o);}).filter(Boolean):
+      product.size_guide&&Array.isArray(product.size_guide.sets)?product.size_guide.sets.slice(0,3):[];
     if(managedSets.length){
       var tableTabs=el('div',null,'modern-length-tabs');
       tableTabs.setAttribute('role','tablist');tableTabs.setAttribute('aria-label','Abaya length set');
       var chartContent=el('div',null,'ab-v248-chart-content');
       var currentSetIndex=0,tabButtons=[];
       function simpleSize(value){return String(value||'').replace(/\s*\(.*/,'').trim().toUpperCase();}
-      function tableDisplay(value){return value==null||value===''?'—':String(value);}
       function drawSizeTable(){
         clear(chartContent);
         tabButtons.forEach(function(btn,index){
@@ -14798,23 +14836,20 @@ function closeShopDetail() {
         var outer=el('div',null,'product-size-table-wrap');
         var table=el('table',null,'product-size-table');
         var head=document.createElement('thead'),headRow=document.createElement('tr');
-        ['Size','Shoulder (in)','Bust (in)','Sleeve (in)','Length (in)','Height (cm)'].forEach(function(label){
+        v259ChartHeaders.forEach(function(label){
           var th=document.createElement('th');th.textContent=label;th.scope='col';headRow.appendChild(th);
         });
         head.appendChild(headRow);table.appendChild(head);
         var tbody=document.createElement('tbody');
         (set.rows||[]).forEach(function(data){
           var tr=document.createElement('tr');
-          var h=(data.height_min_cm!==''&&data.height_min_cm!=null&&data.height_max_cm!==''&&data.height_max_cm!=null)
-            ?data.height_min_cm+'–'+data.height_max_cm:'—';
-          [data.size,data.shoulder_in,data.bust_in,data.sleeve_in,data.length_in,h].forEach(function(value){
-            var cell=document.createElement('td');cell.textContent=tableDisplay(value);tr.appendChild(cell);
+          v259ChartValues(data.size,data).forEach(function(value){
+            var cell=document.createElement('td');cell.textContent=value;tr.appendChild(cell);
           });tbody.appendChild(tr);
         });
         table.appendChild(tbody);outer.appendChild(table);chartContent.appendChild(outer);
-        if(/\bSet\s*3\b/i.test(String(set.option_label||set.name||''))){
-          chartContent.appendChild(el('p','60-inch Set 3 is suggested above 167 cm and up to 175 cm (maximum). Set 1/Set 2 retain their original rules; check garment measurements.','ab-v248-fit-note'));
-        }
+        outer.style.overflowX='auto';table.style.minWidth='430px';
+        chartContent.appendChild(el('p',v259ChartNote,'ab-v248-fit-note'));
       }
       managedSets.forEach(function(set,index){
         var tab=button(String(set.option_label||set.name||'Length '+(index+1)),'modern-length-tab');
@@ -14837,7 +14872,7 @@ function closeShopDetail() {
         entry.autocomplete='off';entry.placeholder=unit;entry.setAttribute('aria-label',label+' in '+unit);
         wrap.appendChild(entry);fitFields.appendChild(wrap);return entry;
       }
-      var weightInput=fitInput('Weight','kg','decimal'),heightInput=fitInput('Height','cm','numeric');
+      var heightInput=fitInput('Height','cm','numeric'),weightInput=fitInput('Weight','kg','decimal');
       finder.appendChild(fitFields);
       var fitResult=el('p','Enter height and weight to see a garment-size suggestion.','fit-result');
       fitResult.setAttribute('role','status');fitResult.setAttribute('aria-live','polite');
@@ -14846,75 +14881,45 @@ function closeShopDetail() {
       useSuggestion.hidden=true;finder.appendChild(useSuggestion);
       var sizeAdvice=el('p','Guide only. Check the garment measurements before selecting.','ab-v248-fit-note');
       finder.appendChild(sizeAdvice);
-      // Reference source retained; only product-specific imported source tables
-      // and the approved 60-inch Set 3 length extension may activate the finder.
-      var fitConfiguration=null,latestSuggestion=null;
-      try{
-        if(!globalThis.ArabistaProductConfig||
-           typeof globalThis.ArabistaProductConfig.withSixtyInchSet3!=='function'){
-          throw new Error('size calculator unavailable');
-        }
-        var profileList=managedSets.map(function(set,index){
-          var code=String(set.option_label||set.name||'').match(/\bSet\s*([123])\b/i);
-          return {
-            setCode:code?'S'+code[1]:'S'+(index+1),
-            label:String(set.option_label||set.name||'Set '+(index+1)),
-            sizes:(set.rows||[]).map(function(row){
-              function measure(key){var v=row[key];if(v===''||v==null)return NaN;return Number(v);}
-              return {size:simpleSize(row.size),shoulderIn:measure('shoulder_in'),
-                bustIn:measure('bust_in'),sleeveIn:measure('sleeve_in'),
-                lengthIn:measure('length_in'),heightMinCm:measure('height_min_cm'),
-                heightMaxCm:measure('height_max_cm')};
-            })
-          };
-        });
-        // Only the owner-authorized W06 garment gets these exact fit thresholds.
-        // Other products require their own approved recommendations, never D06 defaults.
-        if(String(product.product_id||'')!=='syn-v247-prod-1b7d12427fc0'){
-          throw new Error('fit rules not configured for this product');
-        }
-        fitConfiguration=globalThis.ArabistaProductConfig.withSixtyInchSet3('W06',profileList);
-      }catch(e){
-        fitResult.textContent='The size finder needs a complete, verified measurement table. You can still choose any available Size, Length and Color.';
+      var fitConfiguration=v259FitRules(fitContext),latestSuggestion=null;
+      var findSize=button('Find my size','ab-v248-use-fit');findSize.type='submit';
+      finder.insertBefore(findSize,fitResult);
+      if(!fitConfiguration){
+        heightInput.disabled=weightInput.disabled=findSize.disabled=true;
+        fitResult.textContent='The size finder needs a complete, verified measurement table. Choose your options manually.';
       }
       function fitForCustomer(){
         latestSuggestion=null;useSuggestion.hidden=true;
         if(!fitConfiguration)return;
         var h=heightInput.value.trim(),w=weightInput.value.trim();
         if(!h||!w){fitResult.textContent='Enter height and weight to see a garment-size suggestion.';return;}
-        var result=globalThis.ArabistaProductConfig.recommend(fitConfiguration,h,w);
+        var result=v259Recommend(fitConfiguration,h,w);
         if(!result.ok){
-          fitResult.textContent=result.reason==='height-high'
-            ?'Above the configured 175 cm maximum recommendation height. Compare the chart and select your length manually.'
-            :result.reason==='height-low'
-            ?'Below the reference length-guidance range. Compare the chart and select manually.'
-            :result.reason==='unconfigured' && Number(h)>175
-            ?'No automatic length recommendation above 175 cm: the original Set 1/Set 2 rules remain unchanged. Choose length manually after checking the chart.'
-            :'No definite suggestion for these measurements. Please compare the chart.';
+          fitResult.textContent=result.baseSize?'Check the chart and choose manually. No unique length matches Size '+result.baseSize+' at '+h+' cm.':
+            'Enter a whole height from '+fitConfiguration.min+' to '+fitConfiguration.max+' cm and a positive weight up to 95 kg.';
           return;
         }
         latestSuggestion=result;
         fitResult.textContent='Suggested: '+result.size+' · '+result.setLabel+
           '. Color remains your choice. This is garment guidance, not a guaranteed fit.';
         useSuggestion.hidden=false;
-        var at=managedSets.findIndex(function(set){
-          return new RegExp('Set\\s*'+String(result.set).slice(1)+'\\b','i').test(String(set.option_label||set.name||''));
-        });
+        var at=lengthGroup.options.findIndex(function(o){return v248XSetCode(o.label)===result.set;});
         if(at>=0){currentSetIndex=at;drawSizeTable();}
       }
-      heightInput.addEventListener('input',fitForCustomer);
-      weightInput.addEventListener('input',fitForCustomer);
+      finder.addEventListener('input',function(){
+        latestSuggestion=null;useSuggestion.hidden=true;fitResult.textContent='';
+      });
       finder.addEventListener('submit',function(e){e.preventDefault();fitForCustomer();});
       useSuggestion.addEventListener('click',function(){
         if(!latestSuggestion)return;
         groups.forEach(function(group,gi){
-          var wanted=/^size$/i.test(group.label)?latestSuggestion.size:
-            /^length$/i.test(group.label)?latestSuggestion.set:null;
+          var wanted=/^(size|saiz)$/i.test(group.label)?latestSuggestion.size:
+            /^(length|set)$/i.test(group.label)?latestSuggestion.set:null;
           if(!wanted)return;
           var selected=group.options.filter(function(option){
-            return /^size$/i.test(group.label)
+            return /^(size|saiz)$/i.test(group.label)
               ?simpleSize(option.label)===wanted
-              :new RegExp('^Set\\s*'+wanted.slice(1)+'\\b','i').test(option.label);
+              :v248XSetCode(option.label)===wanted;
           })[0];
           if(selected)chosen[gi]=selected.key;
         });
@@ -15117,22 +15122,16 @@ function closeShopDetail() {
       top.appendChild(overviewRow);
       panel.appendChild(top);
       pickerScroll = el('div', null, 'ab-picker-scroll');
-      if (/\bW06\b/i.test(String(product.product_code || product.code || '') + ' ' + String(product.title || ''))) {
-        var fitPreview = el('div', null, 'v248-reference-picker-guide');
-        fitPreview.appendChild(el('strong', 'Find my size'));
-        fitPreview.appendChild(el('p', 'Size suggestions are available after verified measurements are saved. Select Size, Length and Color manually for now.'));
-      }
       function paintGroups() {
         var offset = pickerScroll.scrollTop;
         clear(pickerScroll);
-        if (fitPreview) pickerScroll.appendChild(fitPreview);
         if (!groups.length) {
           pickerScroll.appendChild(el('p', 'Standard product · No variation choices.', 'ab-picker-copy'));
         }
         groups.forEach(function (g, i) {
           var group = el('section', null, 'ab-picker-group' +
-            (/^size$/i.test(g.label) ? ' ab-picker-size' :
-             /^length$/i.test(g.label) ? ' ab-picker-length' : ' ab-picker-color'));
+            (/^(size|saiz)$/i.test(g.label) ? ' ab-picker-size' :
+             /^(length|set)$/i.test(g.label) ? ' ab-picker-length' : ' ab-picker-color'));
           var heading = el('h4');
           heading.appendChild(el('span', g.label));
           var current = g.options.filter(function (o) { return o.key === chosen[i]; })[0];

@@ -215,7 +215,23 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
     .group-card:not(.photos-enabled) .option-photo,.group-card:not(.photos-enabled) .option-photo-clear{display:none}
     .variation-photo-toggle{display:flex;align-items:center;gap:10px;min-height:44px;font-size:13px;font-weight:650;margin-top:8px}
     .variation-photo-toggle input{width:19px;height:19px;accent-color:#702A40}
-    .measure-table,.option-measure-panel .measure-table{min-width:850px!important}
+    .measure-table,.option-measure-panel .measure-table{min-width:704px!important}
+    .measure-table th{white-space:nowrap}
+    .measure-table td:first-child,.measure-table th:first-child{position:sticky;left:0;z-index:1;background:var(--surface,#fffdf9)}
+    .measure-table .measure-pair{display:flex;align-items:center;gap:4px;min-width:133px}
+    .measure-table .measure-pair input{min-width:51px}
+    .measure-table .measure-size{display:flex;align-items:center;width:115px}
+    .measure-table .measure-size input{min-width:63px}
+    .measure-size .measure-remove{flex:0 0 44px;height:44px;font-size:20px}
+    .measure-table input{font-size:16px}
+    .chart-import-preview .measure-table{min-width:526px!important}
+    .chart-import-preview td,.chart-import-preview th{white-space:nowrap}
+    #chartImportBox{margin:8px 0 16px;padding:12px;background:#faf6ef;border:1px solid var(--line);border-radius:12px}
+    #chartImportBox summary{padding:6px 0;min-height:36px}
+    #sizeChartUpload{padding:10px;max-width:100%;height:auto}
+    #sizeChartJson{min-height:100px;font:14px/1.45 ui-monospace,monospace}
+    #sizeChartImportStatus:not(:empty){padding:9px 0}
+    #applySizeChartJson:disabled{opacity:.5}
     .chart-import-preview{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:280px;overflow:auto;border:1px solid var(--line);padding:12px;border-radius:10px}
     .variation-option-row .field{min-width:0;padding:10px;height:47px}
     .option-drag{height:42px;font-size:20px;color:var(--muted);touch-action:none;cursor:grab;font-weight:700}
@@ -929,13 +945,27 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
     <details class="form-section editor-section" id="sectionMeasurements">
       <summary><span class="editor-section-text"><span class="editor-section-title">Measurements & Size Finder</span><span class="editor-section-summary" id="summaryMeasurements"></span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
       <div class="editor-section-body">
-      <p class="helper">Keep the original chart as a reference and manage verified measurement tables separately. Size Finder rules remain unchanged.</p>
+      <p class="helper">Garment measurements are in inches. Height and weight are customer guides. Size Finder uses the standard Arabista weight and BMI rules, then checks height against the saved chart.</p>
       <label class="form-label" for="sizeChartFile">Size-chart image (optional)</label>
       <input class="field" id="sizeChartFile" type="file" accept="image/jpeg,image/png,image/webp">
       <img id="sizeChartPreview" class="upload-preview" hidden alt="Selected size-chart image">
       <button id="removeSizeChart" class="mini-action" type="button">Remove size-chart image</button>
+      <details class="legacy-measurements" id="chartImportBox"><summary>Import structured size chart (JSON)</summary>
+        <p class="helper">Choose a version 1 JSON file or paste its contents. Use the same product or Style Code. A new product with no variations can take Size and Length from the chart. Existing options must match.</p>
+        <label class="form-label" for="sizeChartUpload">Size chart file</label>
+        <input class="field" type="file" id="sizeChartUpload" accept=".json,application/json">
+        <label class="form-label" for="chartSizeGroup">Size variation</label><select class="field" id="chartSizeGroup"></select>
+        <label class="form-label" for="chartSetGroup">Set / length variation</label><select class="field" id="chartSetGroup"></select>
+        <label class="form-label" for="sizeChartJson">Size-chart JSON</label>
+        <textarea class="field" id="sizeChartJson" rows="5" maxlength="42000" spellcheck="false" placeholder='{"schema_version":1,"product_code":"W06","length_sets":[...],"uncertainties":[]}'></textarea>
+        <button id="importSizeChartJson" class="mini-action" type="button">Preview chart import</button>
+        <div id="sizeChartImportPreview" class="chart-import-preview" hidden></div>
+        <p id="sizeChartImportStatus" class="helper" role="status"></p>
+        <button id="applySizeChartJson" class="mini-action" type="button" disabled>Apply reviewed measurements</button>
+        <button id="clearSizeChartJson" class="mini-action" type="button">Clear import preview</button>
+      </details>
       <div id="legacyMeasurements" class="legacy-measurements">
-      <p class="helper">Manage linked and unlinked measurement sets. Link them to specific options in Variations.</p>
+      <p class="helper">Link each chart to its length option in Variations. Garment measurements are in inches. Enter height and weight as minimum and maximum. Leave the lower weight blank for “under”, such as XS under 50 kg.</p>
       <label class="form-label" for="sizeGuideSet">Measurement set</label>
       <select id="sizeGuideSet" class="field"></select>
       <label class="form-label" for="sizeGuideSetName">Set name</label>
@@ -945,21 +975,10 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
         <button id="removeSizeSet" class="mini-action" type="button">Remove set</button>
       </div>
       <div class="measure-scroll"><table class="measure-table" aria-label="Editable size measurements">
-        <thead><tr><th>Size</th><th>Height cm</th><th>Length in</th><th>Bust cm</th><th>Shoulder in</th><th>Bust in</th><th>Sleeve in</th><th>Min height cm</th><th>Max height cm</th><th>Remove</th></tr></thead>
+        <thead><tr><th>Size</th><th>Shoulder</th><th>Bust</th><th>Sleeve</th><th>Length</th><th>Height (cm)</th><th>Weight (kg)</th></tr></thead>
         <tbody id="sizeMeasureRows"></tbody>
       </table></div>
       <button id="addSizeRow" class="mini-action" type="button">+ Add size row</button>
-      <details class="legacy-measurements"><summary>Import structured size chart (JSON)</summary>
-        <p class="helper">Use v2.48 schema version 1. Select the size and set variations. Supply explicit values for all sets; omitted historical values are retained.</p>
-        <label class="form-label" for="chartSizeGroup">Size variation</label><select class="field" id="chartSizeGroup"></select>
-        <label class="form-label" for="chartSetGroup">Set / length variation</label><select class="field" id="chartSetGroup"></select>
-        <label class="form-label" for="sizeChartJson">Size-chart JSON</label>
-        <textarea class="field" id="sizeChartJson" rows="5" maxlength="42000" spellcheck="false" placeholder='{"schema_version":1,"product_code":"W06","length_sets":[...],"uncertainties":[]}'></textarea>
-        <button id="importSizeChartJson" class="mini-action" type="button">Preview chart import</button>
-        <div id="sizeChartImportPreview" class="chart-import-preview" hidden></div>
-        <p id="sizeChartImportStatus" class="helper" role="status"></p>
-        <button id="applySizeChartJson" class="mini-action" type="button" disabled>Apply reviewed measurements</button>
-      </details>
       </div>
       </div>
     </details>
@@ -1155,6 +1174,8 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
       "size_guide_too_many_rows": "Use no more than 30 rows in each measurement set.",
       "size_guide_row_invalid": "Enter a size label of up to 20 characters in every measurement row.",
       "size_guide_measure_invalid": "Enter valid measurements from 0 to 500.",
+      "size_guide_weight_range_invalid": "Check the weight range in kilograms. Leave the minimum blank only for an upper limit.",
+      "size_guide_weight_range_conflict": "Use the same weight range for a size across all length sets.",
       "size_guide_height_range_invalid": "Minimum height must not exceed maximum height.",
       "size_guide_unit_mismatch": "Check that bust measurements in inches and centimetres match.",
       "size_guide_option_mismatch": "Link the measurement set to a current variation option.",
@@ -1824,6 +1845,57 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
       return {size:value,height_cm:'',length_in:'',bust_cm:''};
     });
   }
+  // One set of columns for the variation editor, central editor and JSON preview.
+  var chartColumns=[
+    ['Size','size'],['Shoulder','shoulder_in'],['Bust','bust_in'],['Sleeve','sleeve_in'],['Length','length_in'],
+    ['Height (cm)','height_min_cm','height_max_cm'],['Weight (kg)','weight_min_kg','weight_max_kg']
+  ];
+  function measurementValue(row,k){
+    var v=row[k];
+    if(k==='bust_in'&&(v==null||v==='')&&Number(row.bust_cm)>0)return Math.round(row.bust_cm/2.54*100)/100;
+    return v==null?'':String(v);
+  }
+  function chartCellText(row,col){
+    var lo=measurementValue(row,col[1]),hi=col[2]?measurementValue(row,col[2]):'';
+    if(!col[2])return lo||'—';
+    if(!lo&&!hi)return col[1]==='height_min_cm'?measurementValue(row,'height_cm')||'—':'—';
+    if(!lo&&hi&&col[1]==='weight_min_kg')return '<'+hi;
+    return (lo||'—')+'–'+(hi||'—');
+  }
+  function editableMeasurementRow(data,index,label,remove,mirror,inline){
+    var tr=node('tr');
+    chartColumns.forEach(function(col){
+      var td=node('td'),group=node('div',col[2]?'measure-pair':col[1]==='size'?'measure-size':'');
+      col.slice(1).forEach(function(k,pos){
+        if(pos)group.appendChild(node('span','','–'));
+        var input=node('input');input.type='text';input.inputMode=k==='size'?'text':col[2]?'numeric':'decimal';
+        if(k==='size')input.maxLength=20;
+        if(col[2])input.placeholder=pos?'Max':'Min';
+        input.value=measurementValue(data,k);
+        if(k==='height_min_cm'&&!input.value&&data.height_cm)input.placeholder=String(data.height_cm);
+        input.setAttribute('aria-label',col[0]+(col[2]?(pos?' maximum':' minimum'):'')+' for '+label+' row '+(index+1));
+        input.addEventListener('input',function(){
+          data[k]=input.value.trim();
+          if(k==='bust_in')data.bust_cm=data[k]&&Number.isFinite(Number(data[k]))?Math.round(Number(data[k])*254)/100:'';
+          state.dirty=true;state.metaDirty=true;resetChartImport();
+          if(inline)mirror();
+        });
+        if(!inline)input.addEventListener('change',mirror);
+        group.appendChild(input);
+      });
+      if(col[1]==='size'){
+        var del=node('button','measure-remove','×');del.type='button';
+        del.setAttribute('aria-label','Remove measurement row '+(index+1));
+        del.addEventListener('click',function(){
+          if(!window.confirm('Remove this measurement row from the draft?'))return;
+          state.dirty=true;state.metaDirty=true;resetChartImport();remove();
+        });
+        group.appendChild(del);
+      }
+      td.appendChild(group);tr.appendChild(td);
+    });
+    return tr;
+  }
   function renderOptionMeasurements(card,row) {
     var panel=row.querySelector('.option-measure-panel');
     if(!panel||panel.hidden)return;
@@ -1868,27 +1940,18 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
       if(state.sizeGuideIndex===idx)$('sizeGuideSetName').value=name.value;
     });
     nameLabel.appendChild(name);panel.appendChild(nameLabel);
-    panel.appendChild(node('p','helper','Edit size measurements for this specific option. Values appear in the customer Size guide when this option is selected.'));
+    panel.appendChild(node('p','helper','Garment measurements are in inches. Enter both limits for height and weight. Leave the lower weight blank for “under”.'));
     var scroll=node('div','measure-scroll'),table=node('table','measure-table');
     table.setAttribute('aria-label','Measurements for '+label);
     var thead=node('thead'),headRow=node('tr');
-    ["Size","Height cm","Length in","Bust cm","Shoulder in","Bust in","Sleeve in","Min height cm","Max height cm","Remove"].forEach(function(title){headRow.appendChild(node('th','',title));});
+    chartColumns.forEach(function(col){headRow.appendChild(node('th','',col[0]));});
     thead.appendChild(headRow);table.appendChild(thead);
     var tbody=node('tbody');
     if(!Array.isArray(set.rows))set.rows=[];
     set.rows.forEach(function(data,index){
-      var tr=node('tr');
-      [{"field":"size","label":"Size"},{"field":"height_cm","label":"Height cm"},{"field":"length_in","label":"Length in"},{"field":"bust_cm","label":"Bust cm"},{"field":"shoulder_in","label":"Shoulder in"},{"field":"bust_in","label":"Bust in"},{"field":"sleeve_in","label":"Sleeve in"},{"field":"height_min_cm","label":"Min height cm"},{"field":"height_max_cm","label":"Max height cm"}].forEach(function(column){
-        var td=node('td'),input=node('input');input.type='text';input.inputMode=column.field==='size'?'text':'decimal';
-        if(column.field==='size')input.maxLength=20;
-        input.value=data[column.field]==null?'':String(data[column.field]);
-        input.setAttribute('aria-label',column.label+' for '+label+' row '+(index+1));
-        input.addEventListener('input',function(){data[column.field]=input.value;state.dirty=true;state.metaDirty=true;renderSizeRows();});
-        td.appendChild(input);tr.appendChild(td);
-      });
-      var td=node('td'),del=node('button','measure-remove','×');del.type='button';del.setAttribute('aria-label','Remove measurement row '+(index+1));
-      del.addEventListener('click',function(){if(!window.confirm('Remove this measurement row from the draft?'))return;set.rows.splice(index,1);state.dirty=true;state.metaDirty=true;renderSizeRows();renderOptionMeasurements(card,row);syncLinkedMeasurementOption(card,row);});
-      td.appendChild(del);tr.appendChild(td);tbody.appendChild(tr);
+      tbody.appendChild(editableMeasurementRow(data,index,label,function(){
+        set.rows.splice(index,1);renderSizeRows();syncLinkedMeasurementOption(card,row);
+      },renderSizeRows,true));
     });
     table.appendChild(tbody);scroll.appendChild(table);panel.appendChild(scroll);
     if(!set.rows.length)panel.appendChild(node('p','helper','No measurement rows yet. Add a size or import sizes from the Size variation.'));
@@ -2158,7 +2221,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if(!Array.isArray(state.editor.size_guide.sets))state.editor.size_guide.sets=[];
     return state.editor.size_guide;
   }
-  // BEGIN v259 chart parser (historical v248 contract, no inferred S3).
+  // BEGIN v259 chart parser (version 1, optional kg extension, no inferred sets).
 /*
  * Arabista V2 seller-owned size-chart JSON import: pure, source-preserving parser.
  * No image OCR, provider calls, writes, SKU generation or inferred values.
@@ -2190,7 +2253,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if(expectedProductCode){
       var approved=String(expectedProductCode).trim().toUpperCase();
       var supplied=String(input.product_code||'').trim().toUpperCase();
-      if(!/^[A-Z0-9_-]{2,20}$/.test(approved)||supplied!==approved)
+      if(!/^[A-Z0-9][A-Z0-9._-]{0,31}$/.test(approved)||supplied!==approved)
         fail('The size-chart product_code must match the selected '+approved+' product.');
     }
     var length=(groups||[]).filter(function(g){return g.label===setGroup;})[0];
@@ -2198,24 +2261,34 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if(!length||!size||length===size)fail('Select two distinct variations for size and set.');
     var sizeMap=Object.create(null),charts=Object.create(null),allowed=size.options||[];
     allowed.forEach(function(v){if(sizeMap[key(v)])fail('Ambiguous size labels.');sizeMap[key(v)]=v;});
+    function has(o,k){return o!=null&&Object.prototype.hasOwnProperty.call(o,k);}
+    var weights=Object.create(null),heights=Object.create(null);
+    var weighted=input.length_sets.some(function(c){
+      return c&&(has(c.units,'weight')||(Array.isArray(c.rows)&&c.rows.some(function(r){
+        return has(r,'weight_min')||has(r,'weight_max');
+      })));
+    });
     input.length_sets.forEach(function(chart){
       var code=String(chart&&chart.set_code||'').toUpperCase();
       if(!/^S[123]$/.test(code)||charts[code])fail('Chart set codes must be unique S1, S2 or S3.');
-      var labels=(length.options||[]).filter(function(v){return new RegExp('^Set\\s*'+code.slice(1)+'\\b','i').test(v);});
+      var labels=(length.options||[]).filter(function(v){return new RegExp('^(?:Set\\s*|S)'+code.slice(1)+'\\b','i').test(v);});
       if(labels.length!==1)fail('Set code must match exactly one existing option: '+code+'.');var label=labels[0];
       var rows=chart.rows||[],units=chart.units||{},seen=Object.create(null);
       if(!Array.isArray(rows)||!rows.length||rows.length>30)fail('Invalid measurement rows for '+code+'.');
+      if(weighted&&(units.weight!=='kg'||units.height!=='cm'))fail('Use kg for weight and cm for height in every set.');
       charts[code]={
         name:label,group_label:length.label,option_label:label,
         option_key:JSON.stringify([length.label,label]),
         rows:rows.map(function(r){
+          if(!r||typeof r!=='object')fail('Invalid size row in '+code+'.');
           var short=key(r.size_code||r.size_label);
+          if(r.size_label&&key(r.size_label)!==short)fail('Size label and code disagree in '+code+'.');
           if(!sizeMap[short]||seen[short])fail('Invalid or duplicate size '+short+'.');
           seen[short]=true;
           var bust=convert(r.bust,units.bust,'in');
           var min=convert(r.height_min,units.height,'cm'),max=convert(r.height_max,units.height,'cm');
           if(min!==''&&max!==''&&min>max)fail('Height ranges are reversed for '+short+'.');
-          return {
+          var row={
             size:sizeMap[short],height_cm:'',
             length_in:convert(r.length,units.length,'in'),
             bust_cm:bust===''?'':Math.round(bust*2.54*100)/100,
@@ -2224,6 +2297,22 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
             sleeve_in:convert(r.sleeve,units.sleeve,'in'),
             height_min_cm:min,height_max_cm:max
           };
+          if(weighted){
+            var lo=r.weight_min,hi=r.weight_max;
+            if(!has(r,'weight_min')||!Number.isInteger(hi)||hi<=0||hi>500||
+              (lo!==null&&(!Number.isInteger(lo)||lo<=0||lo>hi)))
+              fail('Use whole kg ranges for '+code+' '+short+'. Use null as the minimum for an under limit.');
+            if(weights[short]&&weights[short]!==JSON.stringify([lo,hi]))fail('Keep the same weight range for '+short+' in each set.');
+            weights[short]=JSON.stringify([lo,hi]);
+            if(!Number.isInteger(r.height_min)||!Number.isInteger(r.height_max)||
+              !row.length_in||!row.shoulder_in||!row.bust_in||!row.sleeve_in)
+              fail('Complete the garment measurements and whole cm height range for '+code+' '+short+'.');
+            var prior=heights[short]||(heights[short]=[]);
+            if(prior.some(function(h){return h[0]<=max&&min<=h[1];}))fail('Overlapping height ranges for '+short+'.');
+            prior.push([min,max]);
+            row.weight_min_kg=lo;row.weight_max_kg=hi;
+          }
+          return row;
         })
       };
     });
@@ -2237,7 +2326,9 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
   root.ArabistaSizeChartImportV259={parse:parse};
 })(typeof globalThis!=='undefined'?globalThis:this);
   // END v259 chart parser.
+  var chartReadVersion=0;
   function resetChartImport(){
+    chartReadVersion++;
     state.chartImportCandidate=null;$('applySizeChartJson').disabled=true;$('sizeChartImportPreview').hidden=true;$('sizeChartImportStatus').textContent='';
   }
   function refreshChartGroups(){
@@ -2258,7 +2349,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
           var hits=rows.map(function(r,i){return String(r.size).toLowerCase()===String(row.size).toLowerCase()?i:-1;}).filter(function(i){return i>=0;});
           if(hits.length>1)throw new Error('Duplicate historical sizes. Reconcile before importing.');
           if(!hits.length)rows.push(Object.assign({},row));
-          else Object.keys(row).forEach(function(k){if(row[k]!==''&&row[k]!=null)rows[hits[0]][k]=row[k];});
+          else Object.keys(row).forEach(function(k){if(row[k]!==''&&(row[k]!=null||k==='weight_min_kg'&&row[k]===null))rows[hits[0]][k]=row[k];});
         });
         if(rows.length>30)throw new Error('Combined chart exceeds 30 rows.');
         out[matches[0]]=Object.assign({},old,{rows:rows,option_key:set.option_key,group_label:set.group_label||old.group_label,option_label:set.option_label||old.option_label});replacements++;
@@ -2267,37 +2358,69 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if(out.length>4)throw new Error('Import would exceed four sets. Review historical sets first.');
     return {sets:out,replacements:replacements};
   }
-  function chartImportSnapshot(){return JSON.stringify({groups:readGroups(),sets:ensureGuide().sets,code:$('styleCode').value,raw:$('sizeChartJson').value,size:$('chartSizeGroup').value,set:$('chartSetGroup').value});}
+  function chartImportSnapshot(){
+    return JSON.stringify({id:state.selected,groups:readGroups(),sets:ensureGuide().sets,code:$('styleCode').value,
+      raw:$('sizeChartJson').value,size:$('chartSizeGroup').value,set:$('chartSetGroup').value});
+  }
+  function chartDraftGroups(input){
+    function label(v,max){
+      if(typeof v!=='string'||!v.trim()||v.trim().length>max||/[,\r\n]/.test(v))throw new Error('Use short, comma-free variation labels.');
+      return v.trim();
+    }
+    var sets=input.length_sets;
+    if(!Array.isArray(sets)||!sets.length||sets.length>3||!sets[0]||!Array.isArray(sets[0].rows)||sets[0].rows.length>30)
+      throw new Error('Provide one to three length sets with size rows.');
+    return [{label:'Size',options:sets[0].rows.map(function(r){return label(r&&(r.size_label||r.size_code),20);})},
+      {label:'Length',options:sets.map(function(c){
+        if(!c||!/^S[123]$/i.test(c.set_code))throw new Error('Use S1, S2 or S3 for each set code.');
+        var name=label(c.set_label||'Set '+c.set_code.slice(1),40);
+        if(!new RegExp('^(?:Set\\s*|S)'+c.set_code.slice(1)+'\\b','i').test(name))throw new Error('Match the length label to '+c.set_code+'.');
+        return name;
+      })}];
+  }
   function previewChartImport(){
-    resetChartImport();var existing=state.products.find(function(p){return String(p.product_id)===String(state.selected);})||{};
-    var knownCodes=[state.editor.product_code,existing.product_code,state.editor.style_code,existing.style_code,$('styleCode').value].map(function(v){return String(v||'').trim().toUpperCase();}).filter(function(v){return /^[A-Z0-9_-]{2,20}$/.test(v);});
-    var raw=$('sizeChartJson').value,supplied;
-    try{supplied=String(JSON.parse(raw).product_code||'').trim().toUpperCase();}catch(e){throw new Error('Invalid JSON.');}
-    if(!knownCodes.length||knownCodes.indexOf(supplied)<0)throw new Error('The chart product_code must match the active product code or Style Code.');
-    var code=supplied;
+    resetChartImport();
+    var existing=state.products.find(function(p){return String(p.product_id)===String(state.selected);})||{};
+    var knownCodes=[state.editor.product_code,existing.product_code,$('styleCode').value].map(function(v){
+      return String(v||'').trim().toUpperCase();
+    }).filter(function(v){return /^[A-Z0-9][A-Z0-9._-]{0,31}$/.test(v);});
+    var raw=$('sizeChartJson').value,input;
+    try{input=JSON.parse(raw);}catch(e){throw new Error('Invalid JSON.');}
+    var code=String(input&&input.product_code||'').trim().toUpperCase();
+    if(knownCodes.indexOf(code)<0)throw new Error('The chart product_code must match the active product code or Style Code.');
     if(state.measurementLinkConflict)throw new Error('Resolve duplicate existing links first.');
-    combinations(readGroups());
-    var imported=globalThis.ArabistaSizeChartImportV259.parse($('sizeChartJson').value,readGroups(),code,$('chartSizeGroup').value,$('chartSetGroup').value);
+    var groups=readGroups(),create=!state.selected&&!state.skus.length&&!ensureGuide().sets.length&&
+      !$('variationGroups').querySelector('.group-card');
+    if(create)groups=chartDraftGroups(input);
+    var count=combinations(groups).length;
+    var imported=globalThis.ArabistaSizeChartImportV259.parse(raw,groups,code,create?'Size':$('chartSizeGroup').value,create?'Length':$('chartSetGroup').value);
     var existingSets=ensureGuide().sets,links=existingSets.map(function(set){var row=optionRows().find(function(r){return r.__measureSet===set;});return row?optionKey(row.closest('.group-card'),row):null;});
     var plan=chartImportPlan(existingSets,imported,links),previous=state.editor.size_guide;
     try{state.editor.size_guide=Object.assign({},previous,{sets:plan.sets});validateSizeGuide();}finally{state.editor.size_guide=previous;}
-    state.chartImportCandidate={plan:plan,importedKeys:imported.map(function(set){return set.option_key;}),snapshot:chartImportSnapshot()};
+    state.chartImportCandidate={plan:plan,addGroups:create?groups:null,importedKeys:imported.map(function(set){return set.option_key;}),snapshot:chartImportSnapshot()};
     var preview=$('sizeChartImportPreview');preview.replaceChildren();
-    var cols=[['size','Size'],['height_cm','Height cm'],['length_in','Length in'],['bust_cm','Bust cm'],['shoulder_in','Shoulder in'],['bust_in','Bust in'],['sleeve_in','Sleeve in'],['height_min_cm','Min height cm'],['height_max_cm','Max height cm']];
+    var cols=chartColumns;
     plan.sets.forEach(function(set){
       preview.appendChild(node('h4','',(set.name||'Unnamed set')+(hasMeasurementLink(set)?' · Linked':' · Unlinked')));
       var scroll=node('div','measure-scroll'),table=node('table','measure-table'),thead=node('thead'),head=node('tr'),body=node('tbody');
-      cols.forEach(function(col){head.appendChild(node('th','',col[1]));});thead.appendChild(head);table.appendChild(thead);
-      (set.rows||[]).forEach(function(row){var tr=node('tr');cols.forEach(function(col){var value=row[col[0]];tr.appendChild(node('td','',value==null||value===''?'—':String(value)));});body.appendChild(tr);});
+      cols.forEach(function(col){head.appendChild(node('th','',col[0]));});thead.appendChild(head);table.appendChild(thead);
+      (set.rows||[]).forEach(function(row){var tr=node('tr');cols.forEach(function(col){tr.appendChild(node('td','',chartCellText(row,col)));});body.appendChild(tr);});
       table.appendChild(body);scroll.appendChild(table);preview.appendChild(scroll);
     });
     preview.hidden=false;
-    $('sizeChartImportStatus').textContent=imported.length+' imported sets · '+plan.replacements+' matching sets updated · omitted historical values retained. Review before applying.';
+    var includesWeight=Object.prototype.hasOwnProperty.call(imported[0].rows[0],'weight_max_kg');
+    $('sizeChartImportStatus').textContent=(create?'Apply will create Size and Length with '+count+' SKU combinations. ':'')+imported.length+' imported sets · '+plan.replacements+' matching sets to update. '+
+      (includesWeight?'':'No weights supplied. Saved weight guides will be retained. ')+
+      'Review the measurements and tap Apply to update the draft.';
     $('applySizeChartJson').disabled=false;
   }
   function applyChartImport(){
     var c=state.chartImportCandidate;if(!c||c.snapshot!==chartImportSnapshot()){resetChartImport();throw new Error('Draft changed. Preview import again.');}
-    if(!window.confirm('Apply reviewed measurements? Matching supplied values will be updated; omitted values and other sets remain.'))return;
+    if(!window.confirm(c.addGroups?'Create Size and Length variations and apply the reviewed measurements to this draft?':'Update the reviewed measurements? Omitted values and other sets will remain.'))return;
+    if(c.addGroups){
+      if(state.selected||state.skus.length||$('variationGroups').querySelector('.group-card'))throw new Error('Variations changed. Preview again.');
+      c.addGroups.forEach(addGroup);newSkusFromGroups();
+    }
     var prior=ensureGuide().sets;ensureGuide().sets=c.plan.sets;
     optionRows().forEach(function(row){
       var oldIndex=prior.indexOf(row.__measureSet),card=row.closest('.group-card'),key=optionKey(card,row);
@@ -2325,16 +2448,9 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if(!set)return;
     if(!Array.isArray(set.rows))set.rows=[];
     set.rows.forEach(function(r,i){
-      var tr=node('tr');
-      [{"field":"size","label":"Size"},{"field":"height_cm","label":"Height cm"},{"field":"length_in","label":"Length in"},{"field":"bust_cm","label":"Bust cm"},{"field":"shoulder_in","label":"Shoulder in"},{"field":"bust_in","label":"Bust in"},{"field":"sleeve_in","label":"Sleeve in"},{"field":"height_min_cm","label":"Min height cm"},{"field":"height_max_cm","label":"Max height cm"}].forEach(function(c){
-        var td=node('td'),input=node('input');input.type='text';input.inputMode=c.field==='size'?'text':'decimal';if(c.field==='size')input.maxLength=20;input.value=r[c.field]==null?'':String(r[c.field]);
-        input.setAttribute('aria-label',c.label+' for row '+(i+1));
-        input.addEventListener('input',function(){r[c.field]=input.value;state.dirty=true;state.metaDirty=true;});input.addEventListener('change',refreshMeasurementControls);
-        td.appendChild(input);tr.appendChild(td);
-      });
-      var td=node('td'),remove=node('button','measure-remove','×');remove.type='button';remove.setAttribute('aria-label','Remove size row '+(i+1));
-      remove.addEventListener('click',function(){if(!window.confirm('Remove this measurement row from the draft?'))return;set.rows.splice(i,1);state.dirty=true;state.metaDirty=true;renderSizeRows();refreshMeasurementControls();});
-      td.appendChild(remove);tr.appendChild(td);host.appendChild(tr);
+      host.appendChild(editableMeasurementRow(r,i,set.name||'chart',function(){
+        set.rows.splice(i,1);renderSizeRows();refreshMeasurementControls();
+      },refreshMeasurementControls,false));
     });
   }
   function renderChartMedia() {
@@ -2382,6 +2498,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     // Input fields are strings; Sheets stores validated measures as numbers.
     // Preserve optional variation-option association fields for ChatGPT Measurements wiring.
     var normalized=JSON.parse(JSON.stringify(g));
+    var ranges=Object.create(null);
     normalized.sets=normalized.sets.map(function(set){
       var next={
         name:String(set.name||'').trim(),
@@ -2398,6 +2515,17 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
               measure[k]=value===''?'':Number(value);
             }
           });
+          var lo=String(row.weight_min_kg==null?'':row.weight_min_kg).trim(),hi=String(row.weight_max_kg==null?'':row.weight_max_kg).trim();
+          if(lo||hi){
+            if(!/^[1-9]\d*$/.test(hi)||Number(hi)>500||lo&&(!/^[1-9]\d*$/.test(lo)||Number(lo)>Number(hi)))
+              throw new Error('Enter whole kg ranges up to 500. Leave the minimum blank only for an under limit.');
+            measure.weight_min_kg=lo?Number(lo):null;measure.weight_max_kg=Number(hi);
+            if(set.option_key||set.option_id){
+              var key=measure.size.toUpperCase(),range=JSON.stringify([measure.weight_min_kg,measure.weight_max_kg]);
+              if(ranges[key]&&ranges[key]!==range)throw new Error('Keep the same weight range for '+key+' in each length set.');
+              ranges[key]=range;
+            }
+          }
           return measure;
         })
       };
@@ -2643,7 +2771,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     state.imageFiles=[];state.videoFile=null;state.variantFiles={};state.sizeChartFile=null;state.sizeGuideIndex=0;state.variationDirty=false;
     $('variationGroups').replaceChildren();
     state.unmatchedVariantPhotos=(d.variant_media||[]).slice();state.measurementLinkConflict=false;
-    (d.variation_groups||[]).forEach(addGroup);updateVariationButton();$('sizeChartJson').value='';resetChartImport();refreshChartGroups();
+    (d.variation_groups||[]).forEach(addGroup);updateVariationButton();$('sizeChartJson').value='';$('sizeChartUpload').value='';resetChartImport();refreshChartGroups();
     state.mediaOrder=(d.media||[]).filter(function(m){return String(m.kind||m.media_kind||'').toLowerCase()!=='video';}).map(function(m){return {type:'saved',media:m};});
     renderMedia();
     $('customerPreviewLink').hidden=true;
@@ -2688,6 +2816,10 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     var d=state.editor, title=$('productName').value.trim(),category=$('category').value,description=$('description').value.trim();
     if(state.selected&&['style_code','order_display_name','product_highlights','variant_media','size_guide','parcel'].some(function(k){return !Object.prototype.hasOwnProperty.call(d,k);})){throw new Error('Product details are incomplete. Refresh before saving to preserve existing information.');}
     if(state.selected&&state.stage3dDetailComplete===false)throw new Error('Photo or measurement details are incomplete. Reload before saving.');
+    if(state.chartImportCandidate){
+      $('chartImportBox').open=true;
+      editorFieldError('applySizeChartJson','Apply the reviewed measurements or clear the import preview before saving.');
+    }
     if(!title)editorFieldError('productName','Enter a product name.');
     if(!category)editorFieldError('category','Choose a category.');
     if(!description)editorFieldError('description','Add a product description.');
@@ -2705,7 +2837,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if(highlights.some(function(x){return x.length>80;}))editorFieldError('productHighlights','Each selling point must be 80 characters or fewer.');
     d.product_highlights=highlights;
     d.variation_groups=groups;
-    try{d.size_guide=validateSizeGuide();}catch(e){editorFieldError('sizeChartFile',e.message);}
+    try{validateSizeGuide();}catch(e){editorFieldError('sizeChartFile',e.message);}
     try{d.parcel=readParcel();}catch(e){editorFieldError('parcelWeight',e.message);}
     return d;
   }
@@ -3502,6 +3634,27 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
   $('removeSizeChart').addEventListener('click',function(){
     state.sizeChartFile=null;var guide=ensureGuide();guide.image_media_id=null;guide.image_delivery_url='';
     state.dirty=true;state.metaDirty=true;renderChartMedia();
+  });
+  $('clearSizeChartJson').addEventListener('click',function(){
+    resetChartImport();$('sizeChartJson').value='';$('sizeChartUpload').value='';
+    $('sizeChartImportStatus').textContent='Import preview cleared. Your draft measurements are unchanged.';
+  });
+  $('styleCode').addEventListener('input',resetChartImport);
+  $('sizeChartUpload').addEventListener('change',async function(){
+    resetChartImport();
+    var file=this.files[0],version=chartReadVersion;
+    this.value='';
+    if(!file)return;
+    try{
+      if(file.size>42000)throw new Error('Choose a JSON file up to 42 KB.');
+      var raw=await file.text();
+    }catch(e){
+      if(version===chartReadVersion){$('sizeChartImportStatus').textContent=e.message;notice(e.message,'error');}
+      return;
+    }
+    if(version!==chartReadVersion)return;
+    $('sizeChartJson').value=raw.replace(/^\uFEFF/,'');
+    try{previewChartImport();}catch(e){$('sizeChartImportStatus').textContent=e.message;notice(e.message,'error');}
   });
   ['sizeChartJson','chartSizeGroup','chartSetGroup'].forEach(function(id){$(id).addEventListener('input',resetChartImport);$(id).addEventListener('change',resetChartImport);});
   $('importSizeChartJson').addEventListener('click',function(){try{previewChartImport();}catch(e){$('sizeChartImportStatus').textContent=e.message;notice(e.message,'error');}});
