@@ -288,6 +288,7 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
     <nav class="sc-nav" aria-label="Seller Center sections">
       <div class="sc-nav-label">Workspace</div>
       <a class="sc-nav-item" href="./" aria-current="page">Orders</a>
+      <a class="sc-nav-item" href="../seller-shipping/">Shipping</a>
       <a class="sc-nav-item" href="../seller-products/">Products</a>
       <a class="sc-nav-item" href="../seller-promotions/">Promotions</a>
       <a class="sc-nav-item" href="../seller-reviews/">Reviews</a>
@@ -395,6 +396,7 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
     <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseNav" aria-label="Close menu">×</button></div>
   <nav class="sc-dialog-body sc-nav" aria-label="Seller Center sections">
     <a class="sc-nav-item" href="./" aria-current="page">Orders</a>
+    <a class="sc-nav-item" href="../seller-shipping/">Shipping</a>
     <a class="sc-nav-item" href="../seller-products/">Products</a>
     <a class="sc-nav-item" href="../seller-promotions/">Promotions</a>
     <a class="sc-nav-item" href="../seller-reviews/">Reviews</a>
@@ -482,11 +484,11 @@ function createOperation(){
     AWAIT_PAYMENT: ['Awaiting payment', 'No action until payment is verified. Unpaid orders expire automatically and release reserved stock.'],
     RECONCILE_PAYMENT: ['Reconcile payment', 'Payment records disagree. Do not prepare or ship until payment evidence is reconciled.'],
     PREPARE_TEST_ONLY_SHIPMENT: ['Ready to prepare', 'Paid and stock committed. Internal preparation creates a shipment record only — no carrier booking, no customer message.'],
-    NON_SYNTHETIC_PREPARE_REFUSED: ['Awaiting shipping', 'Paid and confirmed. Shipping preparation for genuine orders arrives with Stage 6B.'],
+    NON_SYNTHETIC_PREPARE_REFUSED: ['Awaiting shipping', 'Paid and confirmed. Book J&T and print the AWB label in Shipping.'],
     PREPARE_NOT_ELIGIBLE: ['Check stock evidence', 'Paid, but the stock commitment evidence required for preparation is incomplete.'],
     PHASE_B_INIT_REQUIRED: ['Shipping tables not ready', 'Shipment tables are not initialised in this DEV workbook.'],
     WRITE_AUTHORITY_REQUIRED: ['Preparation disabled', 'Internal preparation is not enabled for this DEV workbook.'],
-    PREPARED_NOT_BOOKED: ['Prepared — not booked', 'A shipment record exists. Carrier booking stays disabled until Stage 6B.'],
+    PREPARED_NOT_BOOKED: ['Prepared — not booked', 'A shipment record exists. Book J&T and print the AWB label in Shipping.'],
     RECONCILE_SHIPMENT: ['Reconcile shipment', 'Shipment booking state is uncertain. Reconcile before any retry.'],
     MONITOR: ['No action needed', '']
   };
@@ -693,7 +695,7 @@ function createOperation(){
     var shipStatus = String(ship.status || '');
     var paid = d.payment_group === 'PAID';
     var prepared = ship.present;
-    var shipped = ['HANDED_OVER', 'IN_TRANSIT', 'DELIVERED'].indexOf(shipStatus) >= 0;
+    var shipped = ['HANDED_OVER', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED'].indexOf(shipStatus) >= 0;
     var delivered = shipStatus === 'DELIVERED';
     var halted = d.bucket === 'EXPIRED' || d.bucket === 'CANCELLED' || d.bucket === 'EXCEPTION';
     var defs = [['Placed', true], ['Paid', paid], ['Prepared', prepared], ['Shipped', shipped], ['Delivered', delivered]];
@@ -802,7 +804,8 @@ function createOperation(){
       ['Shipment ID', sh.shipment_id || null],
       ['Carrier', sh.carrier || null],
       ['Tracking / AWB', sh.awb || null]
-    ]), el('p', { class: 'od-note', text: 'Carrier booking, labels and tracking updates arrive with Stage 6B.' })]);
+    ]), el('p', { class: 'od-note' }, ['Carrier booking, AWB labels and tracking are managed in ',
+      el('a', { href: '../seller-shipping/', text: 'Shipping' }), '.'])]);
 
     var exceptions = (d.exceptions || []).length ? section('Exceptions', (d.exceptions || []).map(function (x) {
       return el('p', { class: 'sc-message', 'data-tone': 'danger', style: 'margin:0', text: x.label });
