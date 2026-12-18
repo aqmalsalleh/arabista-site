@@ -1233,7 +1233,7 @@ function createOperation(){
     q.offset = append ? (posts.next || 0) : 0;
     if (!append) {
       $('postList').setAttribute('aria-busy', 'true');
-      say($('postsMessage'), posts.loaded ? 'Refreshing…' : 'Loading your posts…');
+      if ($('postsMessage').dataset.keep !== 'true') say($('postsMessage'), posts.loaded ? 'Refreshing…' : 'Loading your posts…');
     }
     $('btnMorePosts').disabled = true;
     return call('posts_list', q).then(function (r) {
