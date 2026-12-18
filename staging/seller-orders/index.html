@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Arabista Seller Center · Orders</title>
+<style data-sc-foundation="tokens.css">
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&display=swap");
+:root {
+  color-scheme: light;
+  --sc-wine:#702a40; --sc-espresso:#211b19; --sc-gold:#b69763;
+  --sc-canvas:#f6f3ed; --sc-surface:#fffdf9; --sc-ink:#29221f; --sc-muted:#77695e; --sc-line:#e7ddcf;
+  --sc-soft:#eee5d7; --sc-good:#45623e; --sc-good-bg:#e6f0e1; --sc-danger:#8e3c39; --sc-danger-bg:#f3e8e5;
+  --sc-warn:#795d42; --sc-warn-bg:#f6ead9; --sc-focus:#702a40;
+  --sc-serif:"Cormorant Garamond",Georgia,serif; --sc-sans:"DM Sans",system-ui,sans-serif;
+  --sc-space-1:4px; --sc-space-2:8px; --sc-space-3:12px; --sc-space-4:16px; --sc-space-6:24px; --sc-space-8:32px;
+  --sc-radius:12px; --sc-panel-radius:16px; --sc-sheet-radius:24px;
+  --sc-touch:44px; --sc-control:48px; --sc-motion:140ms;
+}
+
+</style>
+<style data-sc-foundation="components.css">
+/* Scoped to Seller surfaces; do not apply to customer pages. */
+.sc *,.sc *::before,.sc *::after{box-sizing:border-box}
+.sc [hidden]{display:none!important}
+.sc button,.sc input,.sc select,.sc textarea{font:inherit;color:inherit}
+.sc button,.sc a{touch-action:manipulation}
+.sc button{cursor:pointer}
+.sc button:disabled{cursor:not-allowed;opacity:.48}
+.sc :focus-visible{outline:2px solid var(--sc-focus);outline-offset:3px}
+.sc .sc-sidebar :focus-visible{outline-color:#e8cda5}
+.sc a{color:inherit}
+.sc-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--sc-touch);padding:10px 16px;border:1px solid transparent;border-radius:var(--sc-radius);background:var(--sc-wine);color:white!important;font-weight:700!important;font-size:13px!important;text-decoration:none;line-height:1.25;transition:background var(--sc-motion),transform var(--sc-motion)}
+.sc-btn:active:not(:disabled){transform:translateY(1px)}
+.sc-btn--secondary{background:var(--sc-soft);color:var(--sc-wine)!important}
+.sc-btn--outline{background:var(--sc-surface);border-color:var(--sc-line);color:var(--sc-ink)!important}
+.sc-btn--danger{background:var(--sc-danger-bg);color:var(--sc-danger)!important}
+.sc-btn--icon{width:var(--sc-touch);padding:0;flex:none}
+.sc-icon{width:20px;height:20px;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+.sc-label{display:block;font-size:13px;font-weight:700;margin:0 0 6px}
+.sc-field{width:100%;min-height:var(--sc-touch);min-width:0;border:1px solid #d7c9ba;background:white;border-radius:10px;padding:10px 12px;font-size:16px!important;line-height:1.4}
+.sc textarea.sc-field{min-height:100px;resize:vertical}
+.sc-field:invalid:not(:placeholder-shown){border-color:#b98d88}
+.sc-search{position:relative;flex:1;min-width:0}
+.sc-search .sc-icon{position:absolute;left:13px;top:14px;pointer-events:none;color:var(--sc-muted)}
+.sc-search .sc-field{padding-left:42px;min-height:48px;background:var(--sc-surface)}
+.sc-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;align-items:center;padding:3px 3px 7px}
+.sc-tab{white-space:nowrap;flex:none;min-height:44px;padding:8px 14px;background:transparent;border:1px solid transparent;border-radius:999px;font-size:13px!important;font-weight:600!important;color:var(--sc-muted)!important}
+.sc-tab[aria-pressed=true]{background:var(--sc-wine);color:white!important}
+.sc-tag{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;padding:4px 9px;border-radius:999px;background:var(--sc-soft);color:var(--sc-muted);font-size:12px;font-weight:700;line-height:1.4}
+.sc-tag::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.sc-tag[data-tone=good]{background:var(--sc-good-bg);color:var(--sc-good)}
+.sc-tag[data-tone=warning]{background:var(--sc-warn-bg);color:var(--sc-warn)}
+.sc-tag[data-tone=danger]{background:var(--sc-danger-bg);color:var(--sc-danger)}
+.sc-panel{background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-panel-radius);padding:var(--sc-space-4);min-width:0}
+.sc-message{margin:12px 0;min-height:24px;color:var(--sc-muted);font-size:13px;overflow-wrap:anywhere}
+.sc-message[data-tone=good]{color:var(--sc-good)}
+.sc-message[data-tone=danger]{color:var(--sc-danger)}
+.sc-message[data-tone=warning]{color:var(--sc-warn)}
+.sc-empty{padding:32px 16px;text-align:center;border:1px dashed #d7c9ba;border-radius:var(--sc-panel-radius);background:var(--sc-surface);color:var(--sc-muted)}
+.sc-empty strong{display:block;color:var(--sc-ink);font-size:16px;margin-bottom:5px}
+.sc-check{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer}
+.sc-check input{width:19px;height:19px;accent-color:var(--sc-wine)}
+.sc-skeleton{height:14px;border-radius:6px;background:#e9e0d5;animation:sc-breathe 1.2s ease-in-out infinite alternate}
+@keyframes sc-breathe{to{opacity:.48}}
+.sc-spinner{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sc-spin .8s linear infinite;flex:none}
+@keyframes sc-spin{to{transform:rotate(360deg)}}
+.sc-dialog{padding:0;border:1px solid var(--sc-line);border-radius:var(--sc-sheet-radius);background:var(--sc-surface);color:var(--sc-ink);width:min(100% - 32px,560px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 80px #211b1930}
+.sc-dialog::backdrop{background:#211b197d}
+.sc-dialog-head{position:sticky;top:0;background:var(--sc-surface);z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--sc-line)}
+.sc-dialog-head h2{font:600 29px/1.1 var(--sc-serif);margin:0;color:var(--sc-wine)}
+.sc-dialog-body{padding:20px;display:grid;gap:16px}
+.sc-dialog-foot{position:sticky;bottom:0;background:var(--sc-surface);padding:12px 20px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--sc-line);display:flex;gap:8px;z-index:2}
+.sc-dialog-foot .sc-btn{flex:1}
+.sc-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sc-dialog:focus{outline:none}
+.sc .sc-visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:760px){.sc-dialog{margin:auto 0 0;width:100%;max-width:100%;max-height:94dvh;border-radius:24px 24px 0 0;border-bottom:0}.sc-dialog-head,.sc-dialog-body{padding-inline:16px}.sc-dialog-foot{padding-inline:16px}}
+@media(prefers-reduced-motion:reduce){.sc *,.sc *::before,.sc *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+</style>
+<style data-sc-foundation="layout.css">
+/* Shared shell conventions; Stage 7 owns real navigation integration. */
+body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 var(--sc-sans);min-height:100dvh;-webkit-text-size-adjust:100%}
+.sc-shell{min-height:100dvh;display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1560px;margin:auto}
+.sc-sidebar{background:var(--sc-espresso);color:#d9cfc0;position:sticky;top:0;height:100dvh;overflow:auto;padding:32px 18px 20px;display:flex;flex-direction:column;gap:24px}
+.sc-brand{color:#fff9ed;font:600 35px/.95 var(--sc-serif);letter-spacing:-.02em}
+.sc-brand small{display:block;margin-top:10px;font:600 10px/1.4 var(--sc-sans);letter-spacing:.19em;text-transform:uppercase;color:#c6b193}
+.sc-nav{display:grid;gap:5px}
+.sc-nav-label{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#c6b193;padding:8px 12px}
+.sc-nav-item{display:flex;align-items:center;gap:11px;min-height:44px;padding:10px 12px;border:0;border-radius:9px;background:transparent;text-align:left;font-size:14px!important;color:inherit}
+.sc-nav-item[aria-current=page]{background:#422830;box-shadow:inset 3px 0 var(--sc-gold);color:#fff0d7;font-weight:700}
+.sc-nav-item:disabled{opacity:.58}
+.sc-sidebar-note{margin-top:auto;font-size:12px;color:#c6b193;line-height:1.6}
+.sc-main{min-width:0;padding:24px clamp(20px,3.5vw,48px) 48px}
+.sc-workspace{max-width:1120px;margin:auto}
+.sc-mobile-bar{display:none}
+.sc-eyebrow{font-size:11px;letter-spacing:.13em;text-transform:uppercase;font-weight:700;color:#795d42}
+.sc-title{font:600 clamp(36px,4vw,48px)/1.05 var(--sc-serif);letter-spacing:-.02em;margin:4px 0 0}
+.sc-subtitle{margin:6px 0 0;color:var(--sc-muted);font-size:14px}
+.sc-page-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:20px 0 24px}
+.sc-toolbar{display:flex;gap:8px;align-items:center;margin:14px 0 8px}
+.sc-section-title{font:600 26px/1.15 var(--sc-serif);margin:0 0 8px}
+.sc-preview-notice{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sc-warn);border-bottom:1px solid var(--sc-line);padding:0 0 10px}
+.sc-preview-notice .sc-icon{width:16px;height:16px}
+.sc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.sc-flow{display:grid;gap:12px}
+.sc-batch{position:sticky;bottom:12px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:14px;box-shadow:0 4px 24px #211b1910;margin-top:12px}
+.sc-batch-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sc-drawer .sc-nav-item{color:var(--sc-ink)}
+.sc-drawer .sc-nav-item[aria-current=page]{color:var(--sc-wine);background:var(--sc-soft)}
+@media(max-width:760px){
+ .sc-shell{display:block}.sc-sidebar{display:none}.sc-main{padding:0 max(16px,env(safe-area-inset-right)) 32px max(16px,env(safe-area-inset-left))}
+ .sc-mobile-bar{display:flex;position:sticky;top:0;z-index:5;align-items:center;justify-content:space-between;gap:8px;margin:0 -16px 12px;padding:max(6px,env(safe-area-inset-top)) 16px 6px;background:var(--sc-canvas);border-bottom:1px solid var(--sc-line)}
+ .sc-mobile-brand{font:600 24px/1 var(--sc-serif)}.sc-mobile-brand small{display:block;text-align:center;font:600 9px/1.6 var(--sc-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--sc-muted)}
+ .sc-page-head{margin:17px 0 14px;gap:8px}.sc-title{font-size:38px}.sc-subtitle{font-size:13px}
+ .sc-grid{grid-template-columns:1fr}.sc-batch{bottom:max(8px,env(safe-area-inset-bottom));flex-wrap:wrap}.sc-batch-actions{width:100%}.sc-batch-actions .sc-btn{flex:1}
+}
+@media(max-width:360px){.sc-main{padding-inline:12px}.sc-mobile-bar{margin-inline:-12px;padding-inline:12px}.sc-page-head .sc-btn{padding-inline:12px}.sc-title{font-size:34px}}
+
+</style>
+<style data-sc-orders="v259-stage6a">
+.sc .sc-nav-item{text-decoration:none}
+.sc .od-signout{margin-top:8px;color:#d9cfc0!important;background:transparent;border:1px solid #4a3c37;width:100%}
+.sc .od-menu-btn{display:none}
+.sc .od-head-actions{display:flex;gap:8px;flex:none}
+.sc .od-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 12px;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-panel-radius);overflow:hidden}
+.sc .od-stat{min-width:0;padding:12px 14px;display:flex;flex-direction:column;gap:2px;border:0;background:transparent;text-align:left}
+.sc button.od-stat{min-height:44px}
+.sc .od-stat+.od-stat{border-left:1px solid var(--sc-line)}
+.sc .od-stat strong{font:600 26px/1.1 var(--sc-serif);font-variant-numeric:lining-nums tabular-nums;color:var(--sc-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc .od-stat span{font-size:12px;font-weight:600;color:var(--sc-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc .od-controls{display:grid;gap:12px;padding:14px;margin-bottom:12px}
+.sc .od-toolbar{display:flex;gap:8px;align-items:center;min-width:0}
+.sc .od-toolbar .sc-search{flex:1 1 auto}
+.sc .od-toolbar .sc-btn{flex:none}
+.sc .od-filter-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--sc-wine);color:#fff;font-size:11px}
+.sc .od-filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;min-width:0}
+.sc .od-field{display:grid;min-width:0;align-content:start}
+.sc select.sc-field,.sc input[type=date].sc-field{max-width:100%}
+.sc .od-filter-foot{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}
+.sc .od-tab-count{margin-left:6px;font-variant-numeric:tabular-nums;opacity:.8}
+.sc .od-resultline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--sc-muted);margin:4px 2px 10px}
+.sc .od-list{display:grid;gap:10px;list-style:none;margin:0;padding:0}
+.sc .od-card{display:flex;align-items:stretch;gap:14px;width:100%;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-panel-radius);padding:14px 16px;min-width:0;text-align:left;cursor:pointer;transition:border-color var(--sc-motion)}
+.sc .od-card:hover{border-color:#d7c9ba}
+.sc .od-card.is-current{border-color:var(--sc-wine)}
+.sc .od-thumb{flex:none;width:56px;height:70px;border-radius:10px;overflow:hidden;background:var(--sc-soft);display:grid;place-items:center;color:var(--sc-muted);font-size:11px;font-weight:700}
+.sc .od-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.sc .od-main{flex:1 1 auto;min-width:0;display:grid;gap:6px;align-content:start}
+.sc .od-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;min-width:0}
+.sc .od-inv{font-weight:700;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sc .od-total{flex:none;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.sc .od-sub{font-size:13px;color:var(--sc-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc .od-items{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc .od-tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sc .od-next{font-size:12px;font-weight:700;color:var(--sc-wine);white-space:nowrap}
+.sc .od-foot{flex-wrap:wrap;align-items:center}
+.sc .od-foot .od-sub{flex:1 1 auto;white-space:normal}
+.sc .od-pager{display:flex;justify-content:center;align-items:center;gap:8px;margin:16px 0 0}
+.sc .od-pager span{font-size:13px;color:var(--sc-muted);min-width:96px;text-align:center}
+.sc .od-skel{display:grid;gap:10px}
+.sc .od-skel .sc-panel{display:grid;gap:10px}
+.sc .od-detail{width:min(100% - 32px,760px)}
+.sc .od-detail .sc-dialog-head h2{font-size:26px;font-variant-numeric:lining-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.sc .od-section{display:grid;gap:10px;min-width:0}
+.sc .od-section+.od-section{padding-top:16px;border-top:1px solid var(--sc-line)}
+.sc .od-section h3{margin:0;font:600 21px/1.2 var(--sc-serif);color:var(--sc-ink)}
+.sc .od-kv{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:6px 14px;margin:0;font-size:13px}
+.sc .od-kv dt{color:var(--sc-muted)}
+.sc .od-kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.sc .od-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.sc .od-steps li{display:grid;gap:6px;font-size:11px;font-weight:700;color:var(--sc-muted);text-align:center;min-width:0}
+.sc .od-steps li::before{content:"";height:4px;border-radius:4px;background:var(--sc-soft)}
+.sc .od-steps li.done{color:var(--sc-good)}
+.sc .od-steps li.done::before{background:var(--sc-good)}
+.sc .od-steps li.halt{color:var(--sc-danger)}
+.sc .od-steps li.halt::before{background:var(--sc-danger)}
+.sc .od-action{display:grid;gap:10px;padding:14px;border-radius:var(--sc-radius);background:var(--sc-canvas);border:1px solid var(--sc-line)}
+.sc .od-action[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3}
+.sc .od-action[data-tone=good]{background:var(--sc-good-bg);border-color:#cfe0c8}
+.sc .od-action strong{font-size:14px}
+.sc .od-action p{margin:0;font-size:13px;color:var(--sc-muted)}
+.sc .od-lines{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.sc .od-line{display:flex;gap:12px;min-width:0}
+.sc .od-line .od-thumb{width:48px;height:60px}
+.sc .od-line-main{flex:1 1 auto;min-width:0;display:grid;gap:2px;font-size:13px}
+.sc .od-line-title{font-weight:700;font-size:14px;overflow-wrap:anywhere}
+.sc .od-line-price{flex:none;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.sc .od-money{display:grid;gap:6px;margin:0;font-size:13px}
+.sc .od-money div{display:flex;justify-content:space-between;gap:12px}
+.sc .od-money dd{margin:0;font-variant-numeric:tabular-nums}
+.sc .od-money .od-grand{padding-top:8px;border-top:1px solid var(--sc-line);font-weight:700;font-size:15px}
+.sc .od-timeline{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.sc .od-timeline li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:10px;padding-bottom:12px;font-size:13px;position:relative}
+.sc .od-timeline li::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--sc-line);margin-top:4px;border:2px solid var(--sc-surface);box-shadow:0 0 0 1px var(--sc-line)}
+.sc .od-timeline li[data-tone=ok]::before{background:var(--sc-good)}
+.sc .od-timeline li[data-tone=warn]::before{background:var(--sc-gold)}
+.sc .od-timeline li[data-tone=bad]::before{background:var(--sc-danger)}
+.sc .od-timeline time{display:block;font-size:12px;color:var(--sc-muted)}
+.sc .od-note{font-size:12px;color:var(--sc-muted);margin:0}
+.sc .od-copy{border:0;background:transparent;padding:0 0 0 6px;color:var(--sc-wine);font-size:12px;font-weight:700;min-height:24px}
+@media(max-width:960px){.sc .od-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+  .sc .od-menu-btn{display:inline-flex}
+  .sc .od-toolbar{flex-wrap:wrap}
+  .sc .od-toolbar .sc-search{flex:1 1 100%}
+  .sc .od-toolbar .sc-btn{flex:1 1 0}
+  .sc .od-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sc .od-stat:nth-child(3){border-left:0}
+  .sc .od-stat:nth-child(n+3){border-top:1px solid var(--sc-line)}
+  .sc .od-card{padding:12px;gap:12px}
+  .sc .od-thumb{width:48px;height:60px}
+  .sc .od-kv{grid-template-columns:minmax(0,120px) minmax(0,1fr)}
+  .sc .od-head-actions .od-refresh-label{display:none}
+  .sc .od-detail{width:100%}
+}
+@media(max-width:380px){
+  .sc .od-stat{padding:10px}
+  .sc .od-stat strong{font-size:22px}
+  .sc .od-filters{grid-template-columns:1fr}
+  .sc .od-kv{grid-template-columns:1fr;gap:0 0}
+  .sc .od-kv dd{margin-bottom:6px}
+}
+</style>
+<script>
+(function () {
+  var GATEWAY = 'https://atgztdsfvjqkerteljpb.supabase.co/functions/v1/staff-reviews-gateway';
+  var ASSET_BASE = (location.pathname.match(/^(\/(?:staging|v259-staging)\/)seller-orders(?:\/|$)/) || [0, '/staging/'])[1];
+  var SESSION_KEY = 'arabista-v256-staff-session';
+  var LOGIN_URL = ASSET_BASE + 'seller-orders/login.html';
+
+  function readSession() {
+    try {
+      var s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+      return s && s.access_token && s.anon_key ? s : null;
+    } catch (e) { return null; }
+  }
+  function signIn(reason) {
+    try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+    location.replace(LOGIN_URL + (reason ? '?err=' + encodeURIComponent(reason) : ''));
+  }
+  var initial = readSession();
+  if (!initial) { signIn(''); return; }
+
+  window.arabistaOrdersSignOutV259 = function () { signIn(''); };
+  window.arabistaOrdersRpcV259 = async function (op, args) {
+    var session = readSession();
+    if (!session) {
+      signIn('session_expired');
+      var err0 = new Error('session_expired'); err0.sessionExpired = true; throw err0;
+    }
+    var res;
+    try {
+      res = await fetch(GATEWAY, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + session.access_token,
+          'apikey': session.anon_key
+        },
+        body: JSON.stringify({ rpc: 'arabistaDevOrdersStaffInvokeV259', args: { op: op, args: args || {} } })
+      });
+    } catch (e) {
+      var netErr = new Error('connection_failed'); netErr.uncertain = true; throw netErr;
+    }
+    var data = await res.json().catch(function () { return null; });
+    var reason = data && data.reason ? String(data.reason) : '';
+    if (res.status === 401 || reason === 'access_token_required' || reason === 'access_token_invalid'
+        || reason === 'staff_not_authorized') {
+      signIn(reason || 'session_expired');
+      var authErr = new Error(reason || 'session_expired'); authErr.sessionExpired = true; throw authErr;
+    }
+    if (!res.ok || !data) {
+      var httpErr = new Error(reason || ('http_' + res.status)); httpErr.uncertain = true; throw httpErr;
+    }
+    return data;
+  };
+})();
+</script>
+</head>
+<body class="sc">
+<div class="sc-shell">
+  <aside class="sc-sidebar" aria-label="Seller Center">
+    <div class="sc-brand">Arabista<small>Seller Center</small></div>
+    <nav class="sc-nav" aria-label="Seller Center sections">
+      <div class="sc-nav-label">Workspace</div>
+      <a class="sc-nav-item" href="./" aria-current="page">Orders</a>
+      <a class="sc-nav-item" href="../seller-products/">Products</a>
+      <a class="sc-nav-item" href="../seller-promotions/">Promotions</a>
+      <a class="sc-nav-item" href="../seller-reviews/">Reviews</a>
+      <a class="sc-nav-item" href="../seller-discover/">Discover</a>
+    </nav>
+    <div class="sc-sidebar-note">DEV sandbox orders. Payment, stock and shipping status are shown separately and are never changed from this page except TEST_ONLY preparation.
+      <button type="button" class="sc-btn od-signout" id="btnSignOut">Sign out</button>
+    </div>
+  </aside>
+
+  <div class="sc-main"><div class="sc-workspace">
+    <div class="sc-mobile-bar">
+      <button type="button" class="sc-btn sc-btn--outline sc-btn--icon od-menu-btn" id="btnMenu" aria-label="Seller Center menu" aria-haspopup="dialog">
+        <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="sc-mobile-brand">Arabista<small>Seller Center</small></div>
+      <a class="sc-btn sc-btn--outline sc-btn--icon" href="../" aria-label="Open customer website">
+        <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+      </a>
+    </div>
+
+    <header class="sc-page-head">
+      <div>
+        <div class="sc-eyebrow">Operations</div>
+        <h1 class="sc-title">Orders</h1>
+        <p class="sc-subtitle">Find, inspect and prepare customer orders.</p>
+      </div>
+      <div class="od-head-actions">
+        <button type="button" class="sc-btn sc-btn--outline" id="btnRefresh" aria-label="Refresh orders" data-focus-fallback>
+          <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+          <span class="od-refresh-label">Refresh</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="od-stats" role="group" aria-label="Order summary">
+      <button type="button" class="od-stat" data-jump="TO_PREPARE"><strong id="stPrepare">–</strong><span>To prepare</span></button>
+      <button type="button" class="od-stat" data-jump="UNPAID"><strong id="stUnpaid">–</strong><span>Awaiting payment</span></button>
+      <button type="button" class="od-stat" data-jump="EXCEPTION"><strong id="stException">–</strong><span>Exceptions</span></button>
+      <div class="od-stat"><strong id="stPaid">–</strong><span id="stPaidLbl">Paid value</span></div>
+    </div>
+
+    <div class="sc-panel od-controls">
+      <form class="od-toolbar" id="searchForm" role="search">
+        <div class="sc-search">
+          <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+          <input id="txtSearch" class="sc-field" type="search" placeholder="Invoice, name, phone or email" autocomplete="off" enterkeyhint="search" aria-label="Search orders" maxlength="80">
+        </div>
+        <button type="submit" class="sc-btn sc-btn--outline" id="btnSearch">Search</button>
+        <button type="button" class="sc-btn sc-btn--outline" id="btnFilters" aria-expanded="false" aria-controls="filters">Filters<span class="od-filter-count" id="filterCount" hidden></span></button>
+      </form>
+      <div class="od-filters" id="filters" hidden>
+        <div class="od-field"><label class="sc-label" for="selPayment">Payment</label>
+          <select id="selPayment" class="sc-field">
+            <option value="ALL">All payments</option><option value="PAID">Paid</option><option value="UNPAID">Unpaid</option>
+            <option value="VERIFY">Needs verification</option><option value="EXPIRED">Expired</option>
+          </select></div>
+        <div class="od-field"><label class="sc-label" for="selOrigin">Order type</label>
+          <select id="selOrigin" class="sc-field">
+            <option value="ALL">All orders</option><option value="GENUINE">Genuine payments</option><option value="TEST_ONLY">TEST_ONLY fixtures</option>
+          </select></div>
+        <div class="od-field"><label class="sc-label" for="dateFrom">From</label><input type="date" id="dateFrom" class="sc-field"></div>
+        <div class="od-field"><label class="sc-label" for="dateTo">To</label><input type="date" id="dateTo" class="sc-field"></div>
+        <div class="od-field"><label class="sc-label" for="selSort">Sort</label>
+          <select id="selSort" class="sc-field">
+            <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+            <option value="total_desc">Highest total</option><option value="total_asc">Lowest total</option>
+          </select></div>
+        <div class="od-filter-foot">
+          <button type="button" class="sc-btn sc-btn--outline" id="btnClearFilters">Clear</button>
+          <button type="button" class="sc-btn" id="btnApplyFilters">Apply</button>
+        </div>
+      </div>
+      <div class="sc-tabs" role="group" aria-label="Order status" id="bucketTabs">
+        <button type="button" class="sc-tab" data-bucket="ALL" aria-pressed="true">All<span class="od-tab-count" data-count="ALL"></span></button>
+        <button type="button" class="sc-tab" data-bucket="TO_PREPARE" aria-pressed="false">To prepare<span class="od-tab-count" data-count="TO_PREPARE"></span></button>
+        <button type="button" class="sc-tab" data-bucket="UNPAID" aria-pressed="false">Unpaid<span class="od-tab-count" data-count="UNPAID"></span></button>
+        <button type="button" class="sc-tab" data-bucket="PREPARED" aria-pressed="false">Prepared<span class="od-tab-count" data-count="PREPARED"></span></button>
+        <button type="button" class="sc-tab" data-bucket="SHIPPED" aria-pressed="false">Shipped<span class="od-tab-count" data-count="SHIPPED"></span></button>
+        <button type="button" class="sc-tab" data-bucket="EXCEPTION" aria-pressed="false">Exceptions<span class="od-tab-count" data-count="EXCEPTION"></span></button>
+        <button type="button" class="sc-tab" data-bucket="EXPIRED" aria-pressed="false">Expired<span class="od-tab-count" data-count="EXPIRED"></span></button>
+        <button type="button" class="sc-tab" data-bucket="CANCELLED" aria-pressed="false">Cancelled<span class="od-tab-count" data-count="CANCELLED"></span></button>
+      </div>
+    </div>
+
+    <p class="sc-message" id="listMsg" role="status" aria-live="polite" hidden></p>
+    <div class="od-resultline"><span id="resultLine" aria-live="polite"></span></div>
+    <div class="od-skel" id="skeleton" aria-hidden="true">
+      <div class="sc-panel"><div class="sc-skeleton" style="width:40%"></div><div class="sc-skeleton" style="width:70%"></div></div>
+      <div class="sc-panel"><div class="sc-skeleton" style="width:35%"></div><div class="sc-skeleton" style="width:60%"></div></div>
+      <div class="sc-panel"><div class="sc-skeleton" style="width:45%"></div><div class="sc-skeleton" style="width:65%"></div></div>
+    </div>
+    <ul class="od-list" id="orderList" aria-label="Orders"></ul>
+    <div class="sc-empty" id="emptyState" hidden><strong id="emptyTitle">No orders found</strong><span id="emptyBody">Try another search or clear the filters.</span></div>
+    <nav class="od-pager" id="pager" aria-label="Pages" hidden>
+      <button type="button" class="sc-btn sc-btn--outline" id="btnPrev">Previous</button>
+      <span id="pageLabel"></span>
+      <button type="button" class="sc-btn sc-btn--outline" id="btnNext">Next</button>
+    </nav>
+  </div></div>
+</div>
+
+<dialog class="sc-dialog sc-drawer" id="navDialog" aria-labelledby="navTitle">
+  <div class="sc-dialog-head"><h2 id="navTitle">Seller Center</h2>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseNav" aria-label="Close menu">×</button></div>
+  <nav class="sc-dialog-body sc-nav" aria-label="Seller Center sections">
+    <a class="sc-nav-item" href="./" aria-current="page">Orders</a>
+    <a class="sc-nav-item" href="../seller-products/">Products</a>
+    <a class="sc-nav-item" href="../seller-promotions/">Promotions</a>
+    <a class="sc-nav-item" href="../seller-reviews/">Reviews</a>
+    <a class="sc-nav-item" href="../seller-discover/">Discover</a>
+    <button type="button" class="sc-btn sc-btn--outline" id="btnSignOutMob">Sign out</button>
+  </nav>
+</dialog>
+
+<dialog class="sc-dialog od-detail" id="detailDialog" aria-labelledby="detailTitle">
+  <div class="sc-dialog-head"><h2 id="detailTitle">Order</h2>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseDetail" aria-label="Close order">×</button></div>
+  <div class="sc-dialog-body" id="detailBody"></div>
+</dialog>
+
+<dialog class="sc-dialog" id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmBody" style="max-width:440px">
+  <div class="sc-dialog-head"><h2 id="confirmTitle">Prepare shipment</h2></div>
+  <div class="sc-dialog-body"><p id="confirmBody" class="sc-muted" style="margin:0"></p></div>
+  <div class="sc-dialog-foot">
+    <button type="button" class="sc-btn sc-btn--outline" id="confirmCancel">Cancel</button>
+    <button type="button" class="sc-btn" id="confirmOk">Prepare</button>
+  </div>
+</dialog>
+
+<script>
+/* Small, transport-neutral UI primitives. Never decides authorization. */
+function announce(node,text,tone=""){node.textContent=text;node.dataset.tone=tone}
+function openDialog(dialog,trigger=document.activeElement){
+  if(dialog.open)return;
+  const restore=()=>{if(trigger?.isConnected&&!trigger.disabled)trigger.focus();else {const fallback=[...document.querySelectorAll("[data-focus-fallback]")].find(x=>!x.disabled&&x.getClientRects().length);fallback?.focus()}};
+  dialog.addEventListener("close",restore,{once:true});
+  dialog.showModal();
+}
+function setButtonBusy(button,busy,label="Working…"){
+  if(busy){
+    if(button.dataset.busy==="true")return;
+    button.dataset.originalLabel=button.textContent;
+    button.dataset.busy="true";button.disabled=true;button.setAttribute("aria-busy","true");
+    const spinner=document.createElement("span");spinner.className="sc-spinner";spinner.setAttribute("aria-hidden","true");
+    button.replaceChildren(spinner,document.createTextNode(label));
+  }else if(button.dataset.busy==="true"){
+    button.textContent=button.dataset.originalLabel;delete button.dataset.originalLabel;delete button.dataset.busy;
+    button.disabled=false;button.removeAttribute("aria-busy");
+  }
+}
+/* A caller must map its authoritative contract to one of these states.
+   Throwing, missing evidence, or an unfamiliar result is uncertain, not success. */
+function classifyOperation(result){
+  if(result?.confirmed===true&&result?.refused===true)return "uncertain";
+  if(result?.confirmed===true&&result?.projectionFresh===true)return "confirmed";
+  if(result?.confirmed===true)return "confirmed-stale";
+  if(result?.refused===true&&result?.confirmed!==true)return "rejected";
+  return "uncertain";
+}
+function createOperation(){
+  let pending=false,blocked=false;
+  return {
+    get pending(){return pending},get blocked(){return blocked},
+    async run(invoke){
+      if(pending||blocked)return {state:"blocked"};
+      pending=true;
+      try{
+        const result=await invoke(),state=classifyOperation(result);
+        blocked=state==="uncertain"||state==="confirmed-stale";
+        return {state,result};
+      }catch(error){blocked=true;return {state:"uncertain",error}}
+      finally{pending=false}
+    },
+    /* Call ONLY after contract-specific authoritative readback, not on timeout. */
+    reconcile(verified){if(!pending&&verified===true){blocked=false;return true}return false}
+  };
+}
+
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var rpc = function (op, args) { return window.arabistaOrdersRpcV259(op, args || {}); };
+  var STORE_KEY = 'arabista-v259-orders-view';
+  var BUCKET_LABEL = {
+    UNPAID: 'Unpaid', TO_PREPARE: 'To prepare', PREPARED: 'Prepared', SHIPPED: 'Shipped',
+    EXPIRED: 'Expired', CANCELLED: 'Cancelled', EXCEPTION: 'Exception'
+  };
+  var BUCKET_TONE = { TO_PREPARE: 'warning', PREPARED: 'good', SHIPPED: 'good', CANCELLED: 'danger', EXCEPTION: 'danger' };
+  var PAYMENT_LABEL = { PAID: 'Paid', UNPAID: 'Unpaid', VERIFY: 'Needs verification', EXPIRED: 'Expired' };
+  var PAYMENT_TONE = { PAID: 'good', VERIFY: 'danger' };
+  var NEXT = {
+    AWAIT_PAYMENT: ['Awaiting payment', 'No action until payment is verified. Unpaid orders expire automatically and release reserved stock.'],
+    RECONCILE_PAYMENT: ['Reconcile payment', 'Payment records disagree. Do not prepare or ship until payment evidence is reconciled.'],
+    PREPARE_TEST_ONLY_SHIPMENT: ['Ready to prepare', 'Paid and stock committed. Internal preparation creates a shipment record only — no carrier booking, no customer message.'],
+    NON_SYNTHETIC_PREPARE_REFUSED: ['Awaiting shipping', 'Paid and confirmed. Shipping preparation for genuine orders arrives with Stage 6B.'],
+    PREPARE_NOT_ELIGIBLE: ['Check stock evidence', 'Paid, but the stock commitment evidence required for preparation is incomplete.'],
+    PHASE_B_INIT_REQUIRED: ['Shipping tables not ready', 'Shipment tables are not initialised in this DEV workbook.'],
+    WRITE_AUTHORITY_REQUIRED: ['Preparation disabled', 'Internal preparation is not enabled for this DEV workbook.'],
+    PREPARED_NOT_BOOKED: ['Prepared — not booked', 'A shipment record exists. Carrier booking stays disabled until Stage 6B.'],
+    RECONCILE_SHIPMENT: ['Reconcile shipment', 'Shipment booking state is uncertain. Reconcile before any retry.'],
+    MONITOR: ['No action needed', '']
+  };
+
+  var saved = {};
+  try { saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  var state = {
+    q: String(saved.q || ''), bucket: String(saved.bucket || 'ALL'), payment: String(saved.payment || 'ALL'),
+    origin: String(saved.origin || 'ALL'), date_from: String(saved.date_from || ''), date_to: String(saved.date_to || ''),
+    sort: String(saved.sort || 'newest'), page: Number(saved.page) || 1,
+    listSeq: 0, detailSeq: 0, totalPages: 1, currentId: '', detail: null, preparing: false
+  };
+
+  function persist() {
+    try {
+      sessionStorage.setItem(STORE_KEY, JSON.stringify({
+        q: state.q, bucket: state.bucket, payment: state.payment, origin: state.origin,
+        date_from: state.date_from, date_to: state.date_to, sort: state.sort, page: state.page
+      }));
+    } catch (e) {}
+  }
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k === 'text') node.textContent = v;
+      else if (k === 'class') node.className = v;
+      else node.setAttribute(k, v === true ? '' : v);
+    });
+    (children || []).forEach(function (c) {
+      if (c == null || c === false) return;
+      node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return node;
+  }
+  function tag(text, tone) { return el('span', { class: 'sc-tag', 'data-tone': tone || null, text: text }); }
+  function money(sen, currency) {
+    var n = (Number(sen) || 0) / 100;
+    return (currency && currency !== 'MYR' ? currency + ' ' : 'RM') + n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  var fmt = new Intl.DateTimeFormat('en-MY', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  function when(iso) {
+    var t = Date.parse(iso || '');
+    return t ? fmt.format(new Date(t)) : '—';
+  }
+  function say(text, tone) {
+    var m = $('listMsg');
+    m.hidden = !text;
+    m.textContent = text || '';
+    m.dataset.tone = tone || '';
+  }
+  function errorText(e) {
+    var reason = e && e.message ? String(e.message) : '';
+    if (reason === 'connection_failed') return 'Connection failed. Check your network and try again.';
+    if (/^http_5/.test(reason) || reason === 'apps_script_non_json') return 'The orders service did not respond. Try again shortly.';
+    return reason ? reason.replace(/_/g, ' ') : 'Something went wrong. Try again.';
+  }
+
+  /* ------------------------------ list ------------------------------ */
+  function filterCount() {
+    var n = 0;
+    if (state.payment !== 'ALL') n += 1;
+    if (state.origin !== 'ALL') n += 1;
+    if (state.date_from) n += 1;
+    if (state.date_to) n += 1;
+    if (state.sort !== 'newest') n += 1;
+    var badge = $('filterCount');
+    badge.hidden = !n;
+    badge.textContent = String(n);
+  }
+  function syncControls() {
+    $('txtSearch').value = state.q;
+    $('selPayment').value = state.payment;
+    $('selOrigin').value = state.origin;
+    $('dateFrom').value = state.date_from;
+    $('dateTo').value = state.date_to;
+    $('selSort').value = state.sort;
+    document.querySelectorAll('#bucketTabs [data-bucket]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.bucket === state.bucket));
+    });
+    filterCount();
+  }
+
+  function renderCard(o) {
+    var thumb = el('span', { class: 'od-thumb', 'aria-hidden': 'true' },
+      [o.first_item && o.first_item.image_url
+        ? el('img', { src: o.first_item.image_url, alt: '', loading: 'lazy', decoding: 'async' })
+        : String(o.qty_total || 0) + '×']);
+    var itemText = (o.first_item && o.first_item.title) || 'Order items';
+    if (o.first_item && o.first_item.variant_label) itemText += ' · ' + o.first_item.variant_label;
+    if (o.item_count > 1) itemText += '  +' + (o.item_count - 1) + ' more';
+    var who = [o.customer_name || 'No recipient name', o.destination].filter(Boolean).join(' · ');
+    var next = NEXT[o.next_action] || NEXT.MONITOR;
+    var tags = [tag(BUCKET_LABEL[o.bucket] || o.bucket, BUCKET_TONE[o.bucket])];
+    if (o.bucket !== 'UNPAID' && o.bucket !== 'EXPIRED') tags.push(tag(PAYMENT_LABEL[o.payment_group] || o.payment_group, PAYMENT_TONE[o.payment_group]));
+    if (o.test_only) tags.push(tag('TEST_ONLY'));
+    if (o.refunded) tags.push(tag('Refund recorded', 'warning'));
+    var btn = el('button', {
+      type: 'button', class: 'od-card' + (o.order_id === state.currentId ? ' is-current' : ''),
+      'data-order': o.order_id, 'aria-label': 'Open order ' + (o.invoice_no || o.order_id)
+    }, [
+      thumb,
+      el('span', { class: 'od-main' }, [
+        el('span', { class: 'od-row' }, [
+          el('span', { class: 'od-inv', text: o.invoice_no || o.order_id }),
+          el('span', { class: 'od-total', text: money(o.total_sen, o.currency) })
+        ]),
+        el('span', { class: 'od-sub', text: who }),
+        el('span', { class: 'od-items', text: itemText }),
+        el('span', { class: 'od-tags' }, tags),
+        el('span', { class: 'od-row od-foot' }, [
+          el('span', { class: 'od-sub', text: when(o.created_at) + ' · ' + o.qty_total + (o.qty_total === 1 ? ' item' : ' items') }),
+          o.next_action !== 'MONITOR' ? el('span', { class: 'od-next', text: next[0] }) : null
+        ])
+      ])
+    ]);
+    return el('li', {}, [btn]);
+  }
+
+  function renderList(res) {
+    var list = $('orderList');
+    list.replaceChildren.apply(list, (res.orders || []).map(renderCard));
+    var c = res.counts || {};
+    document.querySelectorAll('#bucketTabs [data-count]').forEach(function (s) {
+      var n = c[s.dataset.count];
+      s.textContent = n ? String(n) : '';
+    });
+    $('stPrepare').textContent = String(c.TO_PREPARE || 0);
+    $('stUnpaid').textContent = String(c.UNPAID || 0);
+    $('stException').textContent = String(c.EXCEPTION || 0);
+    $('stPaid').textContent = money(res.summary ? res.summary.paid_value_sen : 0);
+    var filtered = state.q || state.payment !== 'ALL' || state.origin !== 'ALL' || state.date_from || state.date_to;
+    $('stPaidLbl').textContent = filtered ? 'Paid value (filtered)' : 'Paid value';
+    var total = res.total_matched || 0;
+    var start = total ? (res.page - 1) * res.page_size + 1 : 0;
+    var end = Math.min(total, res.page * res.page_size);
+    $('resultLine').textContent = total
+      ? 'Showing ' + start + '–' + end + ' of ' + total + (total === 1 ? ' order' : ' orders')
+      : '';
+    $('emptyState').hidden = total > 0;
+    if (!total) {
+      var nothingAtAll = !filtered && state.bucket === 'ALL';
+      $('emptyTitle').textContent = nothingAtAll ? 'No orders yet' : 'No orders found';
+      $('emptyBody').textContent = nothingAtAll ? 'New customer orders appear here.' : 'Try another search, status or date range.';
+    }
+    state.totalPages = res.total_pages || 1;
+    state.page = res.page || 1;
+    $('pager').hidden = state.totalPages <= 1;
+    $('pageLabel').textContent = 'Page ' + state.page + ' of ' + state.totalPages;
+    $('btnPrev').disabled = state.page <= 1;
+    $('btnNext').disabled = state.page >= state.totalPages;
+    persist();
+  }
+
+  async function loadList(opts) {
+    opts = opts || {};
+    var seq = ++state.listSeq;
+    syncControls();
+    $('skeleton').hidden = !!opts.quiet;
+    if (!opts.quiet) { $('orderList').replaceChildren(); $('emptyState').hidden = true; }
+    say('');
+    try {
+      var res = await rpc('list', {
+        q: state.q, bucket: state.bucket, payment: state.payment, origin: state.origin,
+        date_from: state.date_from, date_to: state.date_to, sort: state.sort, page: state.page, page_size: 20
+      });
+      if (seq !== state.listSeq) return;
+      if (!res || res.ok !== true) throw new Error((res && res.reason) || 'orders_unavailable');
+      renderList(res);
+    } catch (e) {
+      if (seq !== state.listSeq || (e && e.sessionExpired)) return;
+      say(errorText(e), 'danger');
+    } finally {
+      if (seq === state.listSeq) $('skeleton').hidden = true;
+    }
+  }
+
+  /* ------------------------------ detail ------------------------------ */
+  function kv(rows) {
+    var dl = el('dl', { class: 'od-kv' });
+    rows.forEach(function (r) {
+      if (r[1] == null || r[1] === '') return;
+      dl.appendChild(el('dt', { text: r[0] }));
+      dl.appendChild(el('dd', {}, [r[1]]));
+    });
+    return dl;
+  }
+  function section(title, children) {
+    return el('section', { class: 'od-section', 'aria-label': title }, [el('h3', { text: title })].concat(children));
+  }
+  function copyable(text) {
+    if (!text) return null;
+    var b = el('button', { type: 'button', class: 'od-copy', 'aria-label': 'Copy ' + text, text: 'Copy' });
+    b.addEventListener('click', function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () {});
+    });
+    return el('span', {}, [text, b]);
+  }
+
+  function steps(d) {
+    var ship = d.shipping || {};
+    var shipStatus = String(ship.status || '');
+    var paid = d.payment_group === 'PAID';
+    var prepared = ship.present;
+    var shipped = ['HANDED_OVER', 'IN_TRANSIT', 'DELIVERED'].indexOf(shipStatus) >= 0;
+    var delivered = shipStatus === 'DELIVERED';
+    var halted = d.bucket === 'EXPIRED' || d.bucket === 'CANCELLED' || d.bucket === 'EXCEPTION';
+    var defs = [['Placed', true], ['Paid', paid], ['Prepared', prepared], ['Shipped', shipped], ['Delivered', delivered]];
+    var haltIdx = halted ? defs.findIndex(function (s) { return !s[1]; }) : -1;
+    return el('ol', { class: 'od-steps', 'aria-label': 'Order progress' }, defs.map(function (s, i) {
+      return el('li', { class: s[1] ? 'done' : (i === haltIdx ? 'halt' : ''), text: i === haltIdx ? (BUCKET_LABEL[d.bucket] || s[0]) : s[0] });
+    }));
+  }
+
+  function actionBox(d) {
+    var first = (d.next_steps || [])[0] || { action: 'MONITOR' };
+    var def = NEXT[first.action] || [first.label || 'Review order', ''];
+    var tone = d.bucket === 'EXCEPTION' || d.bucket === 'CANCELLED' ? 'danger' : (d.prepare_eligible ? '' : (d.bucket === 'PREPARED' || d.bucket === 'SHIPPED' ? 'good' : ''));
+    var box = el('div', { class: 'od-action', 'data-tone': tone || null }, [
+      el('strong', { text: def[0] }),
+      def[1] ? el('p', { text: def[1] }) : null
+    ]);
+    if (d.prepare_eligible) {
+      var btn = el('button', { type: 'button', class: 'sc-btn', id: 'btnPrepare', text: 'Prepare shipment (TEST_ONLY)' });
+      btn.addEventListener('click', function () { askPrepare(d, btn); });
+      box.appendChild(btn);
+      box.appendChild(el('p', { class: 'od-note', id: 'prepareMsg', role: 'status', 'aria-live': 'polite' }));
+    }
+    return box;
+  }
+
+  function renderDetail(d) {
+    var body = $('detailBody');
+    $('detailTitle').textContent = d.invoice_no || d.order_id;
+    var pay = d.payment || {};
+    var m = d.money || {};
+    var cur = m.currency;
+    var tags = [tag(BUCKET_LABEL[d.bucket] || d.bucket, BUCKET_TONE[d.bucket]), tag(PAYMENT_LABEL[d.payment_group] || d.payment_group, PAYMENT_TONE[d.payment_group])];
+    if (pay.test_only) tags.push(tag('TEST_ONLY'));
+
+    var lines = el('ul', { class: 'od-lines' }, (d.items || []).map(function (it) {
+      return el('li', { class: 'od-line' }, [
+        el('span', { class: 'od-thumb', 'aria-hidden': 'true' }, [it.image_url ? el('img', { src: it.image_url, alt: '', loading: 'lazy' }) : '']),
+        el('span', { class: 'od-line-main' }, [
+          el('span', { class: 'od-line-title', text: it.title || it.sku }),
+          it.variant_label ? el('span', { class: 'sc-muted', text: it.variant_label }) : null,
+          el('span', { class: 'sc-muted', text: 'SKU ' + (it.sku || '—') + ' · ' + it.qty + ' × ' + money(it.unit_price_sen, cur) })
+        ]),
+        el('span', { class: 'od-line-price' }, [
+          el('div', { text: money(it.line_total_sen, cur) }),
+          it.line_discount_sen ? el('div', { class: 'sc-muted', text: '−' + money(it.line_discount_sen, cur) }) : null
+        ])
+      ]);
+    }));
+
+    var moneyRows = [['Merchandise subtotal', money(m.subtotal_sen, cur)]];
+    if (m.items_discount_sen) moneyRows.push(['Item discounts', '−' + money(m.items_discount_sen, cur)]);
+    moneyRows.push(['Shipping', money(m.shipping_sen, cur)]);
+    if (m.shipping_discount_sen) moneyRows.push(['Shipping discount', '−' + money(m.shipping_discount_sen, cur)]);
+    if (m.tax_additional_sen) moneyRows.push(['Tax', money(m.tax_additional_sen, cur)]);
+    var moneyList = el('dl', { class: 'od-money' }, moneyRows.map(function (r) {
+      return el('div', {}, [el('dt', { text: r[0] }), el('dd', { text: r[1] })]);
+    }).concat([el('div', { class: 'od-grand' }, [el('dt', { text: 'Order total' }), el('dd', { text: money(m.total_sen, cur) })])])
+      .concat(m.refunded_sen ? [el('div', {}, [el('dt', { text: 'Refund recorded' }), el('dd', { text: '−' + money(m.refunded_sen, cur) })])] : []));
+    var vouchers = (m.vouchers || []).map(function (v) {
+      return el('p', { class: 'od-note', text: 'Voucher ' + (v.code || v.title || '—') + ' · ' + v.status.toLowerCase() + ' · '
+        + money((v.items_discount_sen || 0) + (v.shipping_discount_sen || 0), cur) + ' off' });
+    });
+
+    var method = pay.channel_label ? pay.channel_label + ' via ' + pay.provider_label : pay.provider_label;
+    var paymentSection = section('Payment', [kv([
+      ['Status', PAYMENT_LABEL[d.payment_group] + ' · ' + String(pay.status || '').toLowerCase().replace(/_/g, ' ')],
+      ['Method', method + (pay.channel_recorded ? '' : ' (channel not recorded)')],
+      ['Evidence', pay.evidence_label],
+      ['Amount', money(pay.amount_sen, cur)],
+      ['Settled', pay.settled_at ? when(pay.settled_at) : null],
+      ['Transaction ref', copyable(pay.provider_payment_ref)],
+      ['Payment order ref', copyable(pay.provider_order_ref)],
+      ['Payment attempt', pay.payment_id || null],
+      ['Provider events', (pay.events || []).length ? String(pay.events.length) : null]
+    ])]);
+
+    var c = d.customer || {};
+    var a = d.delivery || {};
+    var address = [a.line1, a.line2, [a.postcode, a.city].filter(Boolean).join(' '), a.state, a.country].filter(Boolean).join(', ');
+    var customerSection = section('Customer & delivery', [kv([
+      ['Recipient', c.name || '—'],
+      ['Phone', c.phone ? el('a', { href: 'tel:' + c.phone, text: c.phone }) : null],
+      ['Email', c.email || null],
+      ['Account', c.account_linked ? 'Linked customer account' : 'Guest checkout'],
+      ['Address', address || '—'],
+      ['Customer note', c.note || null]
+    ])]);
+
+    var s = d.stock || {};
+    var stockRows = [
+      ['Reservation', (s.reservation_status || 'NONE').toLowerCase().replace(/_/g, ' ')],
+      ['Commitment', s.commitment_label || null],
+      ['Reserved lines', (s.lines || []).map(function (l) { return l.sku + ' × ' + l.qty; }).join(', ') || null],
+      ['Reserved until', d.timestamps && d.timestamps.reservation_expires_at && s.reservation_status === 'ACTIVE' ? when(d.timestamps.reservation_expires_at) : null]
+    ];
+    (s.commitments || []).forEach(function (cm) {
+      stockRows.push(['Committed ' + cm.sku, cm.status.toLowerCase() + ' · ordered ' + cm.ordered_qty + ', open ' + cm.open_qty + ', dispatched ' + cm.dispatched_qty]);
+    });
+    var stockSection = section('Stock', [kv(stockRows)]);
+
+    var sh = d.shipping || {};
+    var shipSection = section('Shipment', [kv([
+      ['Status', sh.present ? String(sh.status || '').toLowerCase().replace(/_/g, ' ') : 'No shipment record'],
+      ['Booking', sh.present ? String(sh.booking_state || '').toLowerCase().replace(/_/g, ' ') : null],
+      ['Shipment ID', sh.shipment_id || null],
+      ['Carrier', sh.carrier || null],
+      ['Tracking / AWB', sh.awb || null]
+    ]), el('p', { class: 'od-note', text: 'Carrier booking, labels and tracking updates arrive with Stage 6B.' })]);
+
+    var exceptions = (d.exceptions || []).length ? section('Exceptions', (d.exceptions || []).map(function (x) {
+      return el('p', { class: 'sc-message', 'data-tone': 'danger', style: 'margin:0', text: x.label });
+    })) : null;
+
+    var history = section('History', [el('ol', { class: 'od-timeline' }, (d.history || []).map(function (h) {
+      return el('li', { 'data-tone': h.tone || null }, [el('span'), el('div', {}, [
+        el('strong', { text: h.label }),
+        h.detail ? el('span', { class: 'sc-muted', text: ' · ' + h.detail }) : null,
+        el('time', { datetime: h.at, text: when(h.at) })
+      ])]);
+    }))]);
+
+    var ts = d.timestamps || {};
+    body.replaceChildren.apply(body, [
+      el('div', { class: 'od-section' }, [
+        el('div', { class: 'od-tags' }, tags),
+        steps(d),
+        actionBox(d),
+        kv([
+          ['Order ID', copyable(d.order_id)],
+          ['Invoice', copyable(d.invoice_no)],
+          ['Placed', when(ts.created_at)],
+          ['Paid', ts.paid_at ? when(ts.paid_at) : null],
+          ['Cancelled', ts.cancelled_at ? when(ts.cancelled_at) : null],
+          ['Customer sees', d.customer_view && d.customer_view.label]
+        ])
+      ]),
+      exceptions,
+      section('Items (' + (d.items || []).length + ')', [lines, el('p', { class: 'od-note', text: 'Names and variants are the order-time snapshot; later product edits do not change them.' })]),
+      section('Order total', [moneyList].concat(vouchers)),
+      paymentSection,
+      customerSection,
+      stockSection,
+      shipSection,
+      history
+    ].filter(Boolean));
+  }
+
+  async function openOrder(orderId, trigger) {
+    var seq = ++state.detailSeq;
+    state.currentId = orderId;
+    document.querySelectorAll('.od-card').forEach(function (c) { c.classList.toggle('is-current', c.dataset.order === orderId); });
+    $('detailTitle').textContent = 'Loading order…';
+    $('detailBody').replaceChildren(el('div', { class: 'sc-skeleton', style: 'width:60%' }), el('div', { class: 'sc-skeleton', style: 'width:85%' }), el('div', { class: 'sc-skeleton', style: 'width:40%' }));
+    if (!$('detailDialog').open) openDialog($('detailDialog'), trigger);
+    try {
+      var res = await rpc('get', { order_id: orderId });
+      if (seq !== state.detailSeq) return;
+      if (!res || res.ok !== true) throw new Error((res && res.reason) || 'order_unavailable');
+      state.detail = res.order;
+      renderDetail(res.order);
+    } catch (e) {
+      if (seq !== state.detailSeq || (e && e.sessionExpired)) return;
+      $('detailTitle').textContent = 'Order';
+      $('detailBody').replaceChildren(el('p', { class: 'sc-message', 'data-tone': 'danger', text: errorText(e) }));
+    }
+  }
+
+  /* ------------------------------ prepare ------------------------------ */
+  function askPrepare(d, btn) {
+    if (state.preparing) return;
+    $('confirmBody').textContent = 'Create an internal TEST_ONLY shipment record for ' + (d.invoice_no || d.order_id)
+      + '. This does not book a carrier, create a tracking number, change payment or stock, or message the customer.';
+    openDialog($('confirmDialog'), btn);
+  }
+  async function doPrepare() {
+    var d = state.detail;
+    var ok = $('confirmOk');
+    if (!d || state.preparing) return;
+    state.preparing = true;
+    setButtonBusy(ok, true, 'Preparing…');
+    var msg = $('prepareMsg');
+    try {
+      var res = await rpc('prepare', { order_id: d.order_id, confirm: true });
+      $('confirmDialog').close();
+      if (res && res.ok === true) {
+        if (res.order) { state.detail = res.order; renderDetail(res.order); }
+        var after = $('prepareMsg') || msg;
+        say('Shipment prepared for ' + (d.invoice_no || d.order_id) + '. Not carrier-booked.', 'good');
+        if (after) { after.textContent = ''; }
+        loadList({ quiet: true });
+      } else {
+        var text = (res && (res.message || res.reason)) || 'Preparation was refused.';
+        if (msg) { msg.textContent = text; msg.dataset.tone = 'danger'; }
+        if (res && res.reason === 'already_prepared') openOrder(d.order_id);
+      }
+    } catch (e) {
+      $('confirmDialog').close();
+      if (e && e.sessionExpired) return;
+      if (msg) {
+        msg.textContent = 'Result uncertain — reloading the order before any retry.';
+        msg.dataset.tone = 'warning';
+      }
+      openOrder(d.order_id);
+    } finally {
+      state.preparing = false;
+      setButtonBusy(ok, false);
+    }
+  }
+
+  /* ------------------------------ wiring ------------------------------ */
+  $('searchForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    state.q = $('txtSearch').value.trim();
+    state.page = 1;
+    loadList();
+  });
+  $('txtSearch').addEventListener('search', function () {
+    if (!$('txtSearch').value && state.q) { state.q = ''; state.page = 1; loadList(); }
+  });
+  $('btnFilters').addEventListener('click', function () {
+    var f = $('filters');
+    f.hidden = !f.hidden;
+    $('btnFilters').setAttribute('aria-expanded', String(!f.hidden));
+  });
+  $('btnApplyFilters').addEventListener('click', function () {
+    state.payment = $('selPayment').value;
+    state.origin = $('selOrigin').value;
+    state.date_from = $('dateFrom').value;
+    state.date_to = $('dateTo').value;
+    state.sort = $('selSort').value;
+    if (state.date_from && state.date_to && state.date_from > state.date_to) {
+      var t = state.date_from; state.date_from = state.date_to; state.date_to = t;
+    }
+    state.page = 1;
+    $('filters').hidden = true;
+    $('btnFilters').setAttribute('aria-expanded', 'false');
+    loadList();
+  });
+  $('btnClearFilters').addEventListener('click', function () {
+    state.payment = 'ALL'; state.origin = 'ALL'; state.date_from = ''; state.date_to = ''; state.sort = 'newest';
+    state.page = 1;
+    loadList();
+  });
+  $('bucketTabs').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-bucket]');
+    if (!b || b.dataset.bucket === state.bucket) return;
+    state.bucket = b.dataset.bucket;
+    state.page = 1;
+    loadList();
+  });
+  document.querySelectorAll('[data-jump]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.bucket = b.dataset.jump;
+      state.page = 1;
+      loadList();
+    });
+  });
+  $('orderList').addEventListener('click', function (ev) {
+    var card = ev.target.closest('[data-order]');
+    if (card) openOrder(card.dataset.order, card);
+  });
+  $('btnPrev').addEventListener('click', function () { if (state.page > 1) { state.page -= 1; loadList(); window.scrollTo(0, 0); } });
+  $('btnNext').addEventListener('click', function () { if (state.page < state.totalPages) { state.page += 1; loadList(); window.scrollTo(0, 0); } });
+  $('btnRefresh').addEventListener('click', function () {
+    loadList();
+    if ($('detailDialog').open && state.currentId) openOrder(state.currentId);
+  });
+  $('btnCloseDetail').addEventListener('click', function () { $('detailDialog').close(); });
+  $('detailDialog').addEventListener('close', function () { state.detailSeq += 1; });
+  $('confirmCancel').addEventListener('click', function () { if (!state.preparing) $('confirmDialog').close(); });
+  $('confirmDialog').addEventListener('cancel', function (ev) { if (state.preparing) ev.preventDefault(); });
+  $('confirmOk').addEventListener('click', doPrepare);
+  $('btnMenu').addEventListener('click', function () { openDialog($('navDialog'), $('btnMenu')); });
+  $('btnCloseNav').addEventListener('click', function () { $('navDialog').close(); });
+  function signOut() { if (window.arabistaOrdersSignOutV259) window.arabistaOrdersSignOutV259(); }
+  $('btnSignOut').addEventListener('click', signOut);
+  $('btnSignOutMob').addEventListener('click', signOut);
+
+  if (window.arabistaOrdersRpcV259) loadList();
+})();
+</script>
+</body>
+</html>
