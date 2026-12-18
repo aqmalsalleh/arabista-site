@@ -319,7 +319,7 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
       <a class="sc-nav-item" href="../seller-reviews/">Reviews</a>
       <a class="sc-nav-item" href="../seller-discover/">Discover</a>
     </nav>
-    <div class="sc-sidebar-note">DEV sandbox. J&amp;T bookings go to the J&amp;T sandbox only. Shipping never changes payment, refunds or stock.
+    <div class="sc-sidebar-note">DEV sandbox. J&amp;T bookings go to the J&amp;T sandbox only. Shipping never changes payment or refunds. Booking an AWB takes the order’s units out of stock.
       <button type="button" class="sc-btn sh-signout" id="btnSignOut">Sign out</button>
     </div>
   </aside>
@@ -869,7 +869,7 @@ function createOperation(){
       note ? el('p', { class: 'sc-message', 'data-tone': 'warning', style: 'margin:0', text: note }) : null,
       el('div', { class: 'sh-action', 'data-tone': n ? null : 'danger' }, [
         el('strong', { text: n ? n + ' ready to book · ' + kg(res.total_weight_g) + ' total' : 'Nothing in this selection can be booked' }),
-        el('p', { text: 'Each order is booked once with the J&T sandbox and gets its own AWB from J&T. Booking does not change payment, stock or the customer’s order, and printing a label does not mark it shipped.' })
+        el('p', { text: 'Each order is booked once with the J&T sandbox and gets its own AWB from J&T. Booking takes the order’s units out of stock, does not change payment or the customer’s order, and printing a label does not mark it shipped.' })
       ]),
       reasons.length ? el('div', { class: 'sh-section' }, [
         el('h3', { text: (res.ineligible || []).length + ' will be skipped' }),
@@ -1251,7 +1251,7 @@ function createOperation(){
     var cap = state.capability || {};
     var o = s.order || {};
     var titles = {
-      BOOK: ['Ready to book', 'Paid and stock committed. Booking requests an AWB from the J&T sandbox.'],
+      BOOK: ['Ready to book', 'Paid and stock committed. Booking requests an AWB from the J&T sandbox and takes the units out of stock.'],
       RETRY: ['Retry booking', 'J&T did not create this booking. Check the details, then book again.'],
       RECONCILE: ['Reconcile with J&T', 'The last booking attempt has no confirmed result. Reconcile before anything else — never book it again blindly.'],
       PRINT: ['Print the AWB label', 'The AWB is issued. Print the label and pack the parcel for J&T pickup.'],
@@ -1414,7 +1414,7 @@ function createOperation(){
     var reason = el('input', { class: 'sc-field', id: 'cancelReason', maxlength: '120', placeholder: 'Reason for J&T (optional)', 'aria-label': 'Cancellation reason' });
     askConfirm({
       title: 'Cancel J&T booking?',
-      text: 'AWB ' + s.awb + ' for ' + (o.invoice_no || o.order_id) + ' will be cancelled with J&T. The order, payment, refunds and stock are not changed. Discard any printed label.',
+      text: 'AWB ' + s.awb + ' for ' + (o.invoice_no || o.order_id) + ' will be cancelled with J&T and its units go back to stock. The order, payment and refunds are not changed. Discard any printed label.',
       extra: el('div', { style: 'margin-top:12px' }, [reason]), ok: 'Cancel booking', danger: true,
       run: async function () {
         try {

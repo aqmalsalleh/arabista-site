@@ -358,6 +358,10 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
       <div><strong>A stock save did not finish</strong><span id="recoveryBannerBody">Stock changes are paused until it is resolved.</span></div>
       <button type="button" class="sc-btn" id="btnRecovery" aria-haspopup="dialog">Resolve</button>
     </div>
+    <div class="st-banner" id="dispatchBanner" data-tone="warning" hidden>
+      <div><strong id="dispatchTitle">Booked shipments still hold stock</strong><span id="dispatchBody"></span></div>
+      <button type="button" class="sc-btn" id="btnDispatch">Update stock</button>
+    </div>
     <div class="st-banner" id="writesBanner" hidden>
       <div><strong>Stock changes are switched off</strong><span>You can still view stock and history.</span></div>
     </div>
@@ -432,6 +436,7 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
         <select id="hKind" class="sc-field">
           <option value="ALL">All movements</option><option value="ADJUST">Stock adjustments</option>
           <option value="RESERVE">Checkout holds</option><option value="COMMIT">Payment commitments</option>
+          <option value="SHIP">Shipped (J&amp;T AWB)</option>
           <option value="RELEASE">Releases</option><option value="OTHER">Other</option>
         </select></div>
       <div class="sh-field"><label class="sc-label" for="hFrom">From (Malaysia)</label><input type="date" id="hFrom" class="sc-field"></div>
@@ -539,7 +544,8 @@ function createOperation(){
     unchanged: 'No change'
   };
   var LOCK = { archived: 'Archived', multiple_locations: 'Multi-location', not_synthetic: 'Read-only' };
-  var KIND_LABEL = { ADJUST: 'Adjustment', RESERVE: 'Checkout hold', COMMIT: 'Payment commitment', RELEASE: 'Released', OTHER: 'Movement' };
+  var KIND_LABEL = { ADJUST: 'Adjustment', RESERVE: 'Checkout hold', COMMIT: 'Payment commitment', SHIP: 'Shipped', RELEASE: 'Released', OTHER: 'Movement' };
+  var EVENT_LABEL = { DISPATCH: 'Shipped (AWB booked)', DISPATCH_REVERSAL: 'Returned (AWB cancelled)' };
   var ACTION_LABEL = { ADD: 'Stock added', DEDUCT: 'Stock deducted', SET: 'Stocktake' };
 
   var saved = {};
@@ -654,6 +660,17 @@ function createOperation(){
     document.querySelectorAll('#statusTabs [data-count]').forEach(function (c) { c.textContent = n(counts[c.dataset.count] || 0); });
     $('recoveryBanner').hidden = !(state.recovery && state.recovery.open);
     $('writesBanner').hidden = state.writes;
+    var d = state.dispatch || {};
+    var waiting = (d.to_dispatch || 0) + (d.to_return || 0);
+    $('dispatchBanner').hidden = !waiting;
+    if (waiting) {
+      $('dispatchTitle').textContent = d.to_dispatch ? 'Booked shipments still hold stock' : 'Cancelled AWBs to return to stock';
+      $('dispatchBody').textContent = [
+        d.to_dispatch ? n(d.to_dispatch) + ' shipment' + (d.to_dispatch === 1 ? '' : 's') + ' with a J&T AWB still count as committed' : '',
+        d.to_return ? n(d.to_return) + ' cancelled AWB' + (d.to_return === 1 ? '' : 's') + ' to put back' : ''
+      ].filter(Boolean).join(' · ') + ' (' + n(d.units) + ' unit' + (d.units === 1 ? '' : 's') + ').';
+      $('btnDispatch').disabled = !state.writes;
+    }
   }
   function sorted(list) {
     var by = {
@@ -742,6 +759,7 @@ function createOperation(){
       state.products = res.products || [];
       state.summary = res.summary;
       state.recovery = res.recovery || { open: false };
+      state.dispatch = res.dispatch || null;
       state.writes = res.writes_enabled !== false;
       state.low = res.low_threshold;
       $('updatedAt').textContent = 'Updated ' + when(res.generated_at_utc);
@@ -810,11 +828,13 @@ function createOperation(){
   function dirty() { return !!(state.edit && Object.keys(state.edit.values).length); }
   window.addEventListener('beforeunload', function (e) { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
 
-  function askDiscard(text) {
+  function askDiscard(text) { return askConfirm('Discard changes?', text, 'Discard'); }
+  function askConfirm(title, text, okLabel) {
     return new Promise(function (resolve) {
       var dlg = $('confirmDialog');
-      $('confirmTitle').textContent = 'Discard changes?';
+      $('confirmTitle').textContent = title;
       $('confirmText').textContent = text;
+      $('confirmOk').textContent = okLabel;
       function done(v) { $('confirmOk').removeEventListener('click', ok); $('confirmCancel').removeEventListener('click', cancel); dlg.removeEventListener('cancel', cancel); if (dlg.open) dlg.close(); resolve(v); }
       function ok() { done(true); }
       function cancel(ev) { if (ev && ev.preventDefault) ev.preventDefault(); done(false); }
@@ -1230,7 +1250,7 @@ function createOperation(){
     return { product_id: $('hProduct').value, kind: $('hKind').value, date_from: $('hFrom').value, date_to: $('hTo').value };
   }
   function renderMovement(m) {
-    var title = m.action ? ACTION_LABEL[m.action] : KIND_LABEL[m.kind] || m.event_type;
+    var title = m.action ? ACTION_LABEL[m.action] : EVENT_LABEL[m.event_type] || KIND_LABEL[m.kind] || m.event_type;
     var delta = m.physical_effect ? el('span', { class: 'st-delta' + (m.qty_delta > 0 ? ' st-pos' : m.qty_delta < 0 ? ' st-neg' : ''), text: signed(m.qty_delta) })
       : el('span', { class: 'st-delta', style: 'font-weight:600;color:var(--sc-muted)', text: 'Physical unchanged' });
     var sub = [m.product_title, m.variant_label || m.sku_code].filter(Boolean).join(' · ');
@@ -1317,14 +1337,36 @@ function createOperation(){
         var out = await rpc('recover', args);
         if (!out || !out.ok) { say(msg, refusal(out, 'Could not resolve.'), 'danger'); return; }
         $('recoveryDialog').close();
+        await loadOverview(true);
         say($('listMsg'), 'Interrupted save resolved. Stock changes are available again.', 'good');
-        loadOverview(true);
       } catch (e) {
         if (!e.sessionExpired) say(msg, errorText(e) + ' Check again before retrying.', 'danger');
       } finally { if (b.isConnected) setButtonBusy(b, false); }
     }));
   }
   $('btnRecovery').addEventListener('click', function (e) { openRecovery(e.currentTarget); });
+
+  /* ------------------------------ dispatch sync ------------------------------ */
+  $('btnDispatch').addEventListener('click', async function (e) {
+    var b = e.currentTarget;
+    var ok = await askConfirm('Update stock for shipments?',
+      'Units on orders with a booked J&T AWB leave stock: physical and committed both go down, so available stays the same. Units from cancelled AWBs go back. Each shipment is applied once.',
+      'Update stock');
+    if (!ok) return;
+    setButtonBusy(b, true, 'Updating…');
+    try {
+      var res = await rpc('dispatch_sync', { confirm: true });
+      if (!res || !res.ok) { say($('listMsg'), refusal(res, 'Stock could not be updated for shipments.'), 'danger'); return; }
+      var failed = (res.results || []).filter(function (r) { return !r.ok; });
+      await loadOverview(true);
+      say($('listMsg'), failed.length
+        ? 'Updated ' + n(res.applied) + ' shipment(s). ' + n(failed.length) + ' could not be applied because stock no longer matches the order (' + failed.slice(0, 3).map(function (r) { return 'AWB ' + r.awb; }).join(', ') + '). Check those variants, then try again.'
+        : 'Updated stock for ' + n(res.applied) + ' shipment(s).' + (res.remaining ? ' ' + n(res.remaining) + ' still waiting; run it again.' : ''),
+        failed.length ? 'danger' : 'good');
+    } catch (err) {
+      if (!err.sessionExpired) say($('listMsg'), errorText(err) + ' Refresh before trying again; each shipment is only applied once.', 'danger');
+    } finally { if (b.isConnected) setButtonBusy(b, false); }
+  });
   $('btnCloseRecovery').addEventListener('click', function () { $('recoveryDialog').close(); });
 
   /* ------------------------------ shell ------------------------------ */
