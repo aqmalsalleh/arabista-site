@@ -10570,8 +10570,9 @@ body.is-discover .site-tabs{z-index:45!important}
     var pay = ooUpper_(s.payment_status);
     var ord = ooUpper_(s.order_status);
     var shipStatus = ooUpper_(s.shipping_status);
-    var recordedSettled = s.payment_recorded_settled === true
-      || ooSettled_(pay) || ord === 'PAID';
+    var recordedSettled = (s.payment_recorded_settled === true
+      || ooSettled_(pay) || ord === 'PAID')
+      && ooUpper_(s.evidence_class) !== 'TEST_ONLY_SIMULATED';
     var tracked = s.carrier_tracking_available === true && s.awb_present === true;
     var status = (ord === 'CANCELLED' || pay === 'CANCELLED') ? 'cancelled'
       : ((ord === 'REFUNDED' || pay === 'REFUNDED') ? 'refunded'
