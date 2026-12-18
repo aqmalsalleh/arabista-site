@@ -376,6 +376,7 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
         <div class="sc-batch-actions">
           <button type="button" class="sc-btn sc-btn--outline" id="btnSelectLoaded">Select shown</button>
           <button type="button" class="sc-btn sc-btn--outline" id="btnSelectAllMatching">Select all matching</button>
+          <button type="button" class="sc-btn" id="btnBulkPublish" disabled>Publish selected</button>
           <button type="button" class="sc-btn sc-btn--danger" id="btnBulkDelete" disabled>Delete selected</button>
           <button type="button" class="sc-btn sc-btn--outline" id="btnBulkCancel">Cancel</button>
         </div>
@@ -1390,7 +1391,9 @@ function calculateAverage(rows) {
     $('btnSelectMode').textContent = state.selecting ? 'Done' : 'Select';
     var n = state.selectAllMatching ? ('All ' + state.totalCount + ' matching') : (state.selectedIds.size + ' selected');
     $('bulkCount').textContent = n;
-    $('btnBulkDelete').disabled = !state.selectAllMatching && state.selectedIds.size === 0;
+    var none = !state.selectAllMatching && state.selectedIds.size === 0;
+    $('btnBulkPublish').disabled = none;
+    $('btnBulkDelete').disabled = none;
   }
   $('btnSelectMode').addEventListener('click', function () {
     state.selecting = !state.selecting;
@@ -1409,6 +1412,49 @@ function calculateAverage(rows) {
   $('btnSelectAllMatching').addEventListener('click', function () {
     state.selectAllMatching = true;
     renderReviews();
+  });
+  $('btnBulkPublish').addEventListener('click', async function () {
+    var countLabel = state.selectAllMatching ? ('all ' + state.totalCount + ' matching review(s)') : (state.selectedIds.size + ' selected review(s)');
+    var ok = await askConfirm('Publish ' + countLabel + '?', 'Selected reviews will be published to the DEV preview.', 'Publish');
+    if (!ok) return;
+    $('btnBulkPublish').disabled = true;
+    say($('manageMsg'), 'Publishing selected reviews…');
+    try {
+      var args = state.selectAllMatching
+        ? {
+            product_id: state.productId,
+            status: 'PUBLISHED',
+            selection_mode: 'FILTER',
+            sku_id: state.skuId || undefined,
+            filter_status: state.status === 'ALL' ? 'ALL' : state.status,
+            search: state.search || undefined,
+            expected_total_count: state.totalCount,
+            expected_revision: state.listRevision
+          }
+        : {
+            product_id: state.productId,
+            status: 'PUBLISHED',
+            selection_mode: 'IDS',
+            items: state.items
+              .filter(function (it) { return state.selectedIds.has(it.content_id); })
+              .map(function (it) { return { content_id: it.content_id, expected_revision: Number(it.revision) }; })
+          };
+      var r = await rpc('arabistaDevSellerReviewsBatchV259', { op: 'bulk_status', args: args });
+      if (!r || !r.ok) {
+        say($('manageMsg'), (r && r.reason) || 'Could not publish selected reviews.', 'danger');
+        return;
+      }
+      state.selecting = false; state.selectedIds.clear(); state.selectAllMatching = false;
+      await loadPage(false);
+      var msg = (r.updated_count || 0) + ' review(s) published.';
+      if (r.already_count) msg += ' ' + r.already_count + ' already published.';
+      if (r.failed_count) msg += ' ' + r.failed_count + ' could not be published.';
+      say($('manageMsg'), msg, r.failed_count ? 'warning' : 'good');
+    } catch (e) {
+      if (!(e && e.sessionExpired)) say($('manageMsg'), String(e && e.message || e), 'danger');
+    } finally {
+      renderBulkBar();
+    }
   });
   $('btnBulkDelete').addEventListener('click', async function () {
     say($('manageMsg'), 'Preparing deletion…');
