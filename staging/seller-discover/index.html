@@ -2,519 +2,848 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <title>Arabista — Create post</title>
-  <style>
-    :root{
-      --ink:#161411;--muted:#8a8278;--line:#ebe7e1;--bg:#fff;--soft:#f6f4f0;
-      --accent:#1c1915;--good:#166534;--bad:#b42318;--dock-h:76px;--pad:16px;--tap:48px;
-    }
-    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-    html,body{margin:0;width:100%;background:var(--bg);color:var(--ink)}
-    body{
-      min-height:100dvh;padding:0 0 calc(var(--dock-h) + env(safe-area-inset-bottom));
-      font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-      -webkit-text-size-adjust:100%;
-    }
-    /* iOS: never zoom on focus — keep controls at ≥16px */
-    button,input,textarea,select{font:16px/1.45 inherit;color:inherit}
-    button{appearance:none;-webkit-appearance:none;border:0;background:none;cursor:pointer}
-    button:disabled{opacity:.38}
-    input,textarea,select{width:100%;border:0;outline:0;background:transparent;border-radius:0;font-size:16px!important}
-    .topbar{
-      position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;
-      min-height:52px;padding:8px var(--pad);padding-top:max(8px,env(safe-area-inset-top));
-      background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-    }
-    .top-title{flex:1;text-align:center;font:700 17px/1.2 -apple-system,sans-serif}
-    .top-link{min-height:var(--tap);padding:0 8px;font:600 15px/1 -apple-system,sans-serif;color:var(--ink)}
-    .top-products{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
-    .media-row{display:flex;gap:10px;overflow-x:auto;padding:8px var(--pad);scrollbar-width:none;-webkit-overflow-scrolling:touch}
-    .media-row::-webkit-scrollbar{display:none}
-    .add-tile,.tile{position:relative;flex:none;width:92px;height:122px;border-radius:12px;overflow:hidden;background:var(--soft)}
-    .add-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px dashed #cfc7bb;color:#6f675e}
-    .add-tile strong{font:400 28px/1 Arial,sans-serif}
-    .add-tile span{font:600 11px/1 -apple-system,sans-serif}
-    .add-tile input{position:absolute;inset:0;opacity:0}
-    .tile img,.tile video{width:100%;height:100%;object-fit:cover;display:block;background:#111}
-    .tile .ord{position:absolute;left:6px;top:6px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:700 11px/20px sans-serif;text-align:center}
-    .progress-wrap{padding:10px var(--pad) 0}
-    .progress-track{height:3px;border-radius:99px;background:#eee9e2;overflow:hidden}
-    .progress-bar{height:100%;width:0;background:var(--accent);transition:width .18s ease}
-    .progress-label{margin-top:8px;font:600 13px/1.35 -apple-system,sans-serif;color:var(--muted)}
-    .caption-block{padding:18px var(--pad) 8px}
-    #caption{min-height:120px;resize:none;font:400 17px/1.45 -apple-system,sans-serif!important}
-    #caption::placeholder{color:#b0a89e}
-    .caption-meta{display:flex;justify-content:flex-end;margin-top:6px;font:500 12px/1 sans-serif;color:#b0a89e}
-    .rows{margin-top:8px;border-top:1px solid var(--line)}
-    .row{width:100%;display:flex;align-items:center;gap:14px;min-height:56px;padding:14px var(--pad);border-bottom:1px solid var(--line);text-align:left}
-    .row-title{display:block;font:600 15px/1.25 -apple-system,sans-serif}
-    .row-sub{display:block;margin-top:3px;font:400 13px/1.3 -apple-system,sans-serif;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .chev{margin-left:auto;color:#b3aaa0;font:500 22px/1 Georgia,serif}
-    .panel{display:none;padding:0 var(--pad) 16px;border-bottom:1px solid var(--line)}
-    .panel.open{display:block}
-    .panel label{display:block;margin-top:12px;font:600 13px/1.3 -apple-system,sans-serif;color:#6a635a}
-    .panel input[type=search]{margin-top:8px;min-height:48px;padding:12px 14px;border-radius:12px;background:var(--soft)}
-    .picker{list-style:none;margin:10px 0 0;padding:0;max-height:42vh;overflow:auto;-webkit-overflow-scrolling:touch}
-    .picker li{border-bottom:1px solid var(--line)}
-    .picker label{
-      display:flex;align-items:center;gap:12px;min-height:52px;margin:0;padding:10px 0;font:500 15px/1.3 -apple-system,sans-serif;color:var(--ink);cursor:pointer;
-    }
-    .picker input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--accent)}
-    .picker .meta{margin-left:auto;font:600 12px/1 -apple-system,sans-serif;color:var(--muted)}
-    .selected-wrap{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-    .chip{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;border-radius:999px;background:var(--soft);font:600 13px/1 -apple-system,sans-serif}
-    .chip button{min-width:28px;min-height:28px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:14px}
-    #statusLine{min-height:18px;margin:0;padding:10px var(--pad) 0;font:600 13px/1.4 -apple-system,sans-serif}
-    #statusLine.bad{color:var(--bad)}#statusLine.good{color:var(--good)}
-    .dock{
-      position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:1fr 1.2fr;gap:10px;
-      padding:10px var(--pad) calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid var(--line);
-    }
-    .dock button{min-height:48px;border-radius:12px;font:700 16px/1 -apple-system,sans-serif}
-    #btnDraft{background:var(--soft)}
-    #btnPublish{background:var(--accent);color:#fff}
-    .sheet-head{display:flex;align-items:center;justify-content:space-between;padding-top:14px}
-    .sheet-head h2{margin:0;font:700 16px/1.2 -apple-system,sans-serif}
-    .sheet-head button,#library button{min-height:40px;padding:0 12px;border-radius:10px;background:var(--soft);font:600 13px/1 sans-serif}
-    #library{list-style:none;margin:8px 0 0;padding:0}
-    #library li{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:52px;border-bottom:1px solid var(--line)}
-    .badge{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#eee;font-size:11px}
-    .badge.PUBLISHED{background:#d7efdc}.badge.DRAFT{background:#ece7da}
-    .note{color:var(--muted);font-size:13px}
-    @media(min-width:760px){
-      body{max-width:480px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line)}
-      .dock{max-width:480px;left:50%;transform:translateX(-50%)}
-    }
-
-    /* v2.46 Create Post — owner-requested clean media picker and quiet header, UI-only */
-    .topbar{
-      display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:center;
-      min-height:64px;padding:9px var(--pad);border-bottom:1px solid var(--line)
-    }
-    .top-title{font-size:16px;font-weight:650;letter-spacing:-.025em}
-    .top-back{width:42px;height:42px;display:grid;place-items:center;color:#3b352f;
-      border-radius:50%;background:#f8f7f5;border:1px solid #f1efeb;text-decoration:none}
-    .top-back:active{background:#eeebe6}
-    .top-posts{justify-self:end;padding:0 1px;min-height:42px;font-size:13px;font-weight:650;color:#74695f;white-space:nowrap}
-    .top-back:focus-visible,.top-posts:focus-visible,
-    .media-empty:focus-within,.media-replace:focus-visible{outline:2px solid #9c8060;outline-offset:3px}
-    .media-section{margin:21px var(--pad) 0;padding:18px;border:1px solid #e9e5df;
-      border-radius:19px;background:#fff;box-shadow:0 8px 25px rgba(45,35,25,.035)}
-    .media-section [hidden]{display:none!important}
-    .media-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:0 0 17px}
-    .media-eyebrow{display:block;font-size:10px;letter-spacing:.18em;font-weight:750;color:#a18c75;margin:0 0 5px}
-    .media-heading h2{font:400 23px/1.2 Georgia,"Times New Roman",serif;letter-spacing:-.035em;margin:0}
-    .media-count{font:600 11px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;
-      color:#91877b;background:#f7f5f2;border-radius:99px;padding:6px 9px;white-space:nowrap}
-    .media-file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
-    .media-empty{min-height:273px;padding:24px 14px 19px;border-radius:15px;
-      border:1.5px dashed #d5cdc2;background:linear-gradient(145deg,#fcfbf9,#f7f4f0);
-      display:flex;flex-direction:column;align-items:center;justify-content:center;
-      text-align:center;cursor:pointer}
-    .media-empty:active{background:#f2eee8}
-    .media-icon{position:relative;display:grid;place-items:center;width:77px;height:77px;
-      border-radius:22px;background:#fff;color:#776856;margin-bottom:17px;
-      border:1px solid #eee9e1;box-shadow:0 6px 16px rgba(47,37,25,.035)}
-    .media-icon-plus{position:absolute;right:-6px;bottom:-6px;display:grid;place-items:center;
-      width:28px;height:28px;border-radius:50%;background:#28231e;color:#fff;
-      font:400 24px/1 Arial,sans-serif;border:3px solid #f8f6f2}
-    .media-empty strong{font:650 17px/1.35 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.025em;color:#2a251f}
-    .media-description{font:400 13px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;color:#81786e;margin-top:5px}
-    .media-choose{margin-top:18px;display:inline-flex;align-items:center;gap:14px;
-      padding:11px 16px;border-radius:10px;background:#28231e;color:#fff;
-      font:650 13px/1 -apple-system,BlinkMacSystemFont,sans-serif}
-    .media-choose span{font-size:20px;line-height:12px}
-    .media-empty small{font:500 11px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;color:#a49a8f;margin-top:13px}
-    .media-selected{min-width:0}
-    .media-preview{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;
-      padding:3px 1px 8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-    .media-preview .tile{flex:none;width:114px;height:157px;border-radius:11px;scroll-snap-align:start;
-      margin:0;background:#181614;border:1px solid #ece7df;box-shadow:0 2px 6px rgba(0,0,0,.03)}
-    .media-preview .tile video{object-fit:contain}
-    .media-preview .tile .ord{left:8px;top:8px;width:22px;height:22px;padding:0;
-      line-height:22px;background:rgba(20,17,14,.7)}
-    .media-selected.is-single .media-preview{justify-content:center;overflow:hidden}
-    .media-selected.is-single .tile{width:min(70%,230px);height:252px}
-    .media-selected-actions{display:flex;justify-content:space-between;align-items:center;
-      gap:10px;border-top:1px solid var(--line);margin-top:8px;padding-top:13px}
-    #mediaSelectedHint{font:500 12px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;color:#8d8276}
-    .media-replace{display:inline-flex;align-items:center;justify-content:center;gap:6px;
-      padding:10px 12px;min-height:42px;border-radius:10px;background:#f5f2ed;
-      color:#52483d;cursor:pointer;font:650 12px/1 -apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap}
-    .media-existing{display:flex;align-items:center;gap:12px;padding:16px 12px;border:1px solid #e6e1da;
-      border-radius:12px;background:#faf8f5}
-    .media-existing-check{display:grid;place-items:center;flex:none;width:35px;height:35px;
-      border-radius:50%;color:#326a40;background:#e5f0e5;font-size:20px}
-    .media-existing>div{flex:1;min-width:0}
-    .media-existing strong,.media-existing>div span{display:block}
-    .media-existing strong{font-size:13px;line-height:1.5}
-    .media-existing>div span{font-size:11px;line-height:1.45;color:#85796d}
-    .media-section .progress-wrap{padding:16px 0 0}
-    .media-section .progress-track{height:4px}
-    .media-section .progress-label{margin-top:9px;font-size:12px;font-weight:600}
-    @media(max-width:360px){
-      .media-section{margin:16px 12px 0;padding:14px}
-      .media-empty{min-height:245px}
-      .media-count{font-size:10px}
-      .media-selected-actions{flex-wrap:wrap}
-    }
-
-
-/* Premium publication confirmation */
-.publish-overlay[hidden]{display:none!important}
-.publish-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(18,15,13,.57);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.publish-card{position:relative;width:min(100%,395px);padding:39px 25px 27px;border-radius:24px;background:linear-gradient(160deg,#fff 32%,#faf7f2);text-align:center;box-shadow:0 25px 80px rgba(16,13,10,.24);animation:publish-card-in .55s cubic-bezier(.2,.9,.2,1) both}
-.publish-close{position:absolute;right:13px;top:13px;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;color:#8a8178;font:400 26px/1 Arial,sans-serif}
-.publish-seal{position:relative;margin:0 auto 21px;width:92px;height:92px;display:grid;place-items:center;border:1px solid #eadac1;border-radius:50%;background:radial-gradient(circle at 35% 20%,#fff8e9,#eedfc5);box-shadow:0 0 0 9px rgba(184,151,97,.07),0 10px 28px rgba(133,103,56,.13)}
-.publish-seal svg{width:42px;height:42px;color:#917042;stroke-dasharray:54;stroke-dashoffset:54;animation:publish-check-in .65s .22s cubic-bezier(.2,.8,.2,1) forwards}
-.publish-kicker{font:700 10px/1.5 -apple-system,sans-serif;letter-spacing:.23em;color:#a58b62}
-.publish-card h2{margin:9px 0 11px;font:400 32px/1.12 Georgia,serif;letter-spacing:-.045em;color:#29231e}
-.publish-card p{max-width:255px;margin:0 auto 26px;font:400 13px/1.7 -apple-system,sans-serif;color:#80766b}
-.publish-view{display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:12px 18px;border-radius:12px;background:#292520;color:#fff;text-decoration:none;font:700 14px/1 -apple-system,sans-serif}
-.publish-view:active{transform:scale(.985)}
-.publish-another{width:100%;min-height:45px;margin-top:9px;border:0;border-radius:12px;background:transparent;color:#857664;font:650 13px/1 -apple-system,sans-serif}
-.publish-card :is(a,button):focus-visible{outline:2px solid #ac8d5d;outline-offset:3px}
-@keyframes publish-card-in{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}
-@keyframes publish-check-in{to{stroke-dashoffset:0}}
-@media(prefers-reduced-motion:reduce){.publish-card,.publish-seal svg{animation:none!important}.publish-seal svg{stroke-dashoffset:0!important}}
-
-/* v2.46 refinement: minimal success sheet, delicate hand-drawn motion */
-.publish-overlay{background:rgba(18,16,14,.38)!important;backdrop-filter:blur(7px)!important;-webkit-backdrop-filter:blur(7px)!important}
-.publish-card{width:min(100%,350px)!important;padding:37px 23px 22px!important;border:1px solid rgba(222,213,201,.72);
-  border-radius:22px!important;background:#fdfcf9!important;box-shadow:0 24px 64px #19140f32!important;
-  animation:publish-minimal-enter .38s cubic-bezier(.18,.86,.26,1) both!important}
-.publish-seal{width:64px!important;height:64px!important;margin-bottom:18px!important;
-  border:none!important;background:transparent!important;box-shadow:none!important;color:#a88759!important}
-.publish-seal svg{width:64px!important;height:64px!important;animation:none!important;stroke:none!important}
-.publish-seal-ring{stroke:#ddceb8;stroke-width:1.2;stroke-dasharray:176;stroke-dashoffset:176;animation:publish-ring-draw .52s ease-out forwards}
-.publish-seal-tick{stroke:#987548;stroke-width:3;stroke-dasharray:46;stroke-dashoffset:46;animation:publish-tick-draw .38s .32s cubic-bezier(.2,.7,.2,1) forwards}
-.publish-card h2{font:400 29px/1.2 Georgia,serif!important;letter-spacing:-.035em!important;margin:0!important;color:#29231e!important}
-.publish-card p{font:400 12px/1.5 -apple-system,BlinkMacSystemFont,sans-serif!important;
-  letter-spacing:.025em;margin:7px auto 24px!important;color:#8c8174!important}
-.publish-view{min-height:48px!important;border-radius:11px!important;font-size:13px!important}
-.publish-another{font-size:12px!important;margin-top:5px!important;color:#8c7b65!important}
-@keyframes publish-minimal-enter{from{opacity:0;transform:translateY(12px) scale(.975)}to{opacity:1;transform:none}}
-@keyframes publish-ring-draw{to{stroke-dashoffset:0}}
-@keyframes publish-tick-draw{to{stroke-dashoffset:0}}
-@media(prefers-reduced-motion:reduce){.publish-card,.publish-seal-ring,.publish-seal-tick{animation:none!important;stroke-dashoffset:0!important}}
-
+  <meta name="robots" content="noindex,nofollow">
+  <title>Arabista Seller Center · Discover</title>
+  <style data-sc-foundation="tokens.css">
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&display=swap");
+:root {
+  color-scheme: light;
+  --sc-wine:#702a40; --sc-espresso:#211b19; --sc-gold:#b69763;
+  --sc-canvas:#f6f3ed; --sc-surface:#fffdf9; --sc-ink:#29221f; --sc-muted:#77695e; --sc-line:#e7ddcf;
+  --sc-soft:#eee5d7; --sc-good:#45623e; --sc-good-bg:#e6f0e1; --sc-danger:#8e3c39; --sc-danger-bg:#f3e8e5;
+  --sc-warn:#795d42; --sc-warn-bg:#f6ead9; --sc-focus:#702a40;
+  --sc-serif:"Cormorant Garamond",Georgia,serif; --sc-sans:"DM Sans",system-ui,sans-serif;
+  --sc-space-1:4px; --sc-space-2:8px; --sc-space-3:12px; --sc-space-4:16px; --sc-space-6:24px; --sc-space-8:32px;
+  --sc-radius:12px; --sc-panel-radius:16px; --sc-sheet-radius:24px;
+  --sc-touch:44px; --sc-control:48px; --sc-motion:140ms;
+}
   </style>
-</head>
-<body>
-  <header class="topbar">
-    <a class="top-back" href="../" aria-label="Back to Discover" title="Back to Discover">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M15 18l-6-6 6-6"/>
-      </svg>
-    </a>
-    <div class="top-title">Create post</div>
-    <a class="top-link top-products" href="../seller-products/" aria-label="Open Seller Center Products">Products</a>
-    <button type="button" class="top-link top-posts" id="btnOpenPosts">My posts</button><a class="top-link top-products top-posts" id="top-promotions" href="../seller-promotions/" style="grid-column:3" aria-label="Open Seller Center Promotions">Promotions</a>
-  </header>
-
-  <section class="media-section" aria-labelledby="mediaTitle">
-    <div class="media-heading">
-      <div>
-        <span class="media-eyebrow">YOUR CONTENT</span>
-        <h2 id="mediaTitle">Photos &amp; video</h2>
-      </div>
-      <span class="media-count" id="mediaCount">Nothing added</span>
-    </div>
-    <input id="mediaFiles" class="media-file-input" type="file" accept="video/*,image/*" multiple aria-label="Choose photos or a video">
-
-    <label class="media-empty" id="mediaEmpty" for="mediaFiles">
-      <span class="media-icon" aria-hidden="true">
-        <svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="6.5" y="10.5" width="35" height="28" rx="6"/>
-          <circle cx="17" cy="20" r="3.25"/>
-          <path d="m10 34 9-9 7.5 7.5 6-6L39 33"/>
-        </svg>
-        <span class="media-icon-plus">+</span>
-      </span>
-      <strong>Add photos or a video</strong>
-      <span class="media-description">Choose something from your phone</span>
-      <span class="media-choose">Choose media <span aria-hidden="true">›</span></span>
-      <small>One video, one photo, or up to 10 photos</small>
-    </label>
-
-    <div class="media-selected" id="mediaSelected" hidden>
-      <div class="media-preview" id="preview" aria-label="Selected media"></div>
-      <div class="media-selected-actions">
-        <span id="mediaSelectedHint">Your selection</span>
-        <label class="media-replace" for="mediaFiles">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-            <path d="M20 7v5h-5M4 17v-5h5"/>
-            <path d="M6.3 9A7 7 0 0 1 18 6.5l2 5.5M4 12l2 5.5A7 7 0 0 0 18 15"/>
-          </svg>
-          Change media
-        </label>
-      </div>
-    </div>
-
-    <div class="media-existing" id="mediaExisting" hidden>
-      <span class="media-existing-check" aria-hidden="true">✓</span>
-      <div><strong>Media already added</strong><span>Your post's media is saved and ready.</span></div>
-      <label class="media-replace" for="mediaFiles">Change</label>
-    </div>
-
-    <div class="progress-wrap" id="progressWrap" hidden>
-      <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
-      <div class="progress-label" id="progressLabel" role="status">Add photos or a video</div>
-    </div>
-  </section>
-  <div class="caption-block">
-    <textarea id="caption" maxlength="2200" rows="5" placeholder="Write a caption for your post"></textarea>
-    <div class="caption-meta"><span id="captionCount">0 / 2200</span></div>
-  </div>
-
-  <div class="rows">
-    <button type="button" class="row" id="btnTagProducts" aria-expanded="false">
-      <span>
-        <span class="row-title">Tag products</span>
-        <span class="row-sub" id="productRowSub">Choose one or more products</span>
-      </span>
-      <span class="chev">›</span>
-    </button>
-    <div class="panel" id="productPanel">
-      <label>Search products
-        <input id="productSearch" type="search" maxlength="100" placeholder="Name or code" autocomplete="off" enterkeyhint="search">
-      </label>
-      <ul class="picker" id="productPicker" aria-label="Product list"></ul>
-      <div class="selected-wrap" id="selectedChips"></div>
-    </div>
-    <button type="button" class="row" id="btnOpenPostsRow">
-      <span>
-        <span class="row-title">Your posts</span>
-        <span class="row-sub">Edit drafts or continue an earlier post</span>
-      </span>
-      <span class="chev">›</span>
-    </button>
-  </div>
-  <p id="statusLine" role="status"></p>
-
-  <div class="panel" id="postsPanel">
-    <div class="sheet-head">
-      <h2>Your posts</h2>
-      <button type="button" id="btnNew">New post</button>
-    </div>
-    <label>Find a draft
-      <input id="libQ" type="search" maxlength="80" placeholder="Search caption" enterkeyhint="search">
-    </label>
-    <ul id="library"></ul>
-  </div>
-
-  <div class="dock">
-    <button type="button" id="btnDraft">Save draft</button>
-    <button type="button" id="btnPublish">Publish</button>
-  </div>
-  <div class="publish-overlay" id="publishOverlay" hidden>
-    <section class="publish-card" role="dialog" aria-modal="true" aria-labelledby="publishTitle" aria-describedby="publishDescription">
-      <button type="button" class="publish-close" id="publishClose" aria-label="Close confirmation">×</button>
-      <div class="publish-seal" aria-hidden="true">
-        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
-          <circle class="publish-seal-ring" cx="32" cy="32" r="28"/>
-          <path class="publish-seal-tick" d="M19.5 32.5 28 41l17-18"/>
-        </svg>
-      </div>
-      <h2 id="publishTitle">Published</h2>
-      <p id="publishDescription">Live on Discover</p>
-      <a class="publish-view" id="publishView" href="../" target="_blank" rel="noopener noreferrer">View post <span aria-hidden="true">↗</span></a>
-      <button type="button" class="publish-another" id="publishAnother">New post</button>
-    </section>
-  </div>
-
-  <script src="../bridge-client.js?v=246seller1"></script>
+  <style data-sc-foundation="components.css">
+/* Scoped to Seller surfaces; do not apply to customer pages. */
+.sc *,.sc *::before,.sc *::after{box-sizing:border-box}
+.sc [hidden]{display:none!important}
+.sc button,.sc input,.sc select,.sc textarea{font:inherit;color:inherit}
+.sc button,.sc a{touch-action:manipulation}
+.sc button{cursor:pointer}
+.sc button:disabled{cursor:not-allowed;opacity:.48}
+.sc :focus-visible{outline:2px solid var(--sc-focus);outline-offset:3px}
+.sc .sc-sidebar :focus-visible{outline-color:#e8cda5}
+.sc a{color:inherit}
+.sc-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--sc-touch);padding:10px 16px;border:1px solid transparent;border-radius:var(--sc-radius);background:var(--sc-wine);color:white!important;font-weight:700!important;font-size:13px!important;text-decoration:none;line-height:1.25;transition:background var(--sc-motion),transform var(--sc-motion)}
+.sc-btn:active:not(:disabled){transform:translateY(1px)}
+.sc-btn--secondary{background:var(--sc-soft);color:var(--sc-wine)!important}
+.sc-btn--outline{background:var(--sc-surface);border-color:var(--sc-line);color:var(--sc-ink)!important}
+.sc-btn--danger{background:var(--sc-danger-bg);color:var(--sc-danger)!important}
+.sc-btn--icon{width:var(--sc-touch);padding:0;flex:none}
+.sc-icon{width:20px;height:20px;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+.sc-label{display:block;font-size:13px;font-weight:700;margin:0 0 6px}
+.sc-field{width:100%;min-height:var(--sc-touch);min-width:0;border:1px solid #d7c9ba;background:white;border-radius:10px;padding:10px 12px;font-size:16px!important;line-height:1.4}
+.sc textarea.sc-field{min-height:100px;resize:vertical}
+.sc-field:invalid:not(:placeholder-shown){border-color:#b98d88}
+.sc-search{position:relative;flex:1;min-width:0}
+.sc-search .sc-icon{position:absolute;left:13px;top:14px;pointer-events:none;color:var(--sc-muted)}
+.sc-search .sc-field{padding-left:42px;min-height:48px;background:var(--sc-surface)}
+.sc-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;align-items:center;padding:3px 3px 7px}
+.sc-tab{white-space:nowrap;flex:none;min-height:44px;padding:8px 14px;background:transparent;border:1px solid transparent;border-radius:999px;font-size:13px!important;font-weight:600!important;color:var(--sc-muted)!important}
+.sc-tab[aria-pressed=true]{background:var(--sc-wine);color:white!important}
+.sc-tag{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;padding:4px 9px;border-radius:999px;background:var(--sc-soft);color:var(--sc-muted);font-size:12px;font-weight:700;line-height:1.4}
+.sc-tag::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.sc-tag[data-tone=good]{background:var(--sc-good-bg);color:var(--sc-good)}
+.sc-tag[data-tone=warning]{background:var(--sc-warn-bg);color:var(--sc-warn)}
+.sc-tag[data-tone=danger]{background:var(--sc-danger-bg);color:var(--sc-danger)}
+.sc-panel{background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-panel-radius);padding:var(--sc-space-4);min-width:0}
+.sc-message{margin:12px 0;min-height:24px;color:var(--sc-muted);font-size:13px;overflow-wrap:anywhere}
+.sc-message[data-tone=good]{color:var(--sc-good)}
+.sc-message[data-tone=danger]{color:var(--sc-danger)}
+.sc-message[data-tone=warning]{color:var(--sc-warn)}
+.sc-empty{padding:32px 16px;text-align:center;border:1px dashed #d7c9ba;border-radius:var(--sc-panel-radius);background:var(--sc-surface);color:var(--sc-muted)}
+.sc-empty strong{display:block;color:var(--sc-ink);font-size:16px;margin-bottom:5px}
+.sc-check{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer}
+.sc-check input{width:19px;height:19px;accent-color:var(--sc-wine)}
+.sc-skeleton{height:14px;border-radius:6px;background:#e9e0d5;animation:sc-breathe 1.2s ease-in-out infinite alternate}
+@keyframes sc-breathe{to{opacity:.48}}
+.sc-spinner{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sc-spin .8s linear infinite;flex:none}
+@keyframes sc-spin{to{transform:rotate(360deg)}}
+.sc-dialog{padding:0;border:1px solid var(--sc-line);border-radius:var(--sc-sheet-radius);background:var(--sc-surface);color:var(--sc-ink);width:min(100% - 32px,560px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 80px #211b1930}
+.sc-dialog::backdrop{background:#211b197d}
+.sc-dialog-head{position:sticky;top:0;background:var(--sc-surface);z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--sc-line)}
+.sc-dialog-head h2{font:600 29px/1.1 var(--sc-serif);margin:0;color:var(--sc-wine)}
+.sc-dialog-body{padding:20px;display:grid;gap:16px}
+.sc-dialog-foot{position:sticky;bottom:0;background:var(--sc-surface);padding:12px 20px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--sc-line);display:flex;gap:8px;z-index:2}
+.sc-dialog-foot .sc-btn{flex:1}
+.sc-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sc-dialog:focus{outline:none}
+.sc .sc-visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:760px){.sc-dialog{margin:auto 0 0;width:100%;max-width:100%;max-height:94dvh;border-radius:24px 24px 0 0;border-bottom:0}.sc-dialog-head,.sc-dialog-body{padding-inline:16px}.sc-dialog-foot{padding-inline:16px}}
+@media(prefers-reduced-motion:reduce){.sc *,.sc *::before,.sc *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+  </style>
+  <style data-sc-foundation="layout.css">
+/* Shared shell conventions; Stage 7 owns real navigation integration. */
+body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 var(--sc-sans);min-height:100dvh;-webkit-text-size-adjust:100%}
+.sc-shell{min-height:100dvh;display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1560px;margin:auto}
+.sc-sidebar{background:var(--sc-espresso);color:#d9cfc0;position:sticky;top:0;height:100dvh;overflow:auto;padding:32px 18px 20px;display:flex;flex-direction:column;gap:24px}
+.sc-brand{color:#fff9ed;font:600 35px/.95 var(--sc-serif);letter-spacing:-.02em}
+.sc-brand small{display:block;margin-top:10px;font:600 10px/1.4 var(--sc-sans);letter-spacing:.19em;text-transform:uppercase;color:#c6b193}
+.sc-nav{display:grid;gap:5px}
+.sc-nav-label{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#c6b193;padding:8px 12px}
+.sc-nav-item{display:flex;align-items:center;gap:11px;min-height:44px;padding:10px 12px;border:0;border-radius:9px;background:transparent;text-align:left;font-size:14px!important;color:inherit}
+.sc-nav-item[aria-current=page]{background:#422830;box-shadow:inset 3px 0 var(--sc-gold);color:#fff0d7;font-weight:700}
+.sc-nav-item:disabled{opacity:.58}
+.sc-sidebar-note{margin-top:auto;font-size:12px;color:#c6b193;line-height:1.6}
+.sc-main{min-width:0;padding:24px clamp(20px,3.5vw,48px) 48px}
+.sc-workspace{max-width:1120px;margin:auto}
+.sc-mobile-bar{display:none}
+.sc-eyebrow{font-size:11px;letter-spacing:.13em;text-transform:uppercase;font-weight:700;color:#795d42}
+.sc-title{font:600 clamp(36px,4vw,48px)/1.05 var(--sc-serif);letter-spacing:-.02em;margin:4px 0 0}
+.sc-subtitle{margin:6px 0 0;color:var(--sc-muted);font-size:14px}
+.sc-page-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:20px 0 24px}
+.sc-toolbar{display:flex;gap:8px;align-items:center;margin:14px 0 8px}
+.sc-section-title{font:600 26px/1.15 var(--sc-serif);margin:0 0 8px}
+.sc-preview-notice{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sc-warn);border-bottom:1px solid var(--sc-line);padding:0 0 10px}
+.sc-preview-notice .sc-icon{width:16px;height:16px}
+.sc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.sc-flow{display:grid;gap:12px}
+.sc-batch{position:sticky;bottom:12px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:14px;box-shadow:0 4px 24px #211b1910;margin-top:12px}
+.sc-batch-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sc-drawer .sc-nav-item{color:var(--sc-ink)}
+.sc-drawer .sc-nav-item[aria-current=page]{color:var(--sc-wine);background:var(--sc-soft)}
+@media(max-width:760px){
+ .sc-shell{display:block}.sc-sidebar{display:none}.sc-main{padding:0 max(16px,env(safe-area-inset-right)) 32px max(16px,env(safe-area-inset-left))}
+ .sc-mobile-bar{display:flex;position:sticky;top:0;z-index:5;align-items:center;justify-content:space-between;gap:8px;margin:0 -16px 12px;padding:max(6px,env(safe-area-inset-top)) 16px 6px;background:var(--sc-canvas);border-bottom:1px solid var(--sc-line)}
+ .sc-mobile-brand{font:600 24px/1 var(--sc-serif)}.sc-mobile-brand small{display:block;text-align:center;font:600 9px/1.6 var(--sc-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--sc-muted)}
+ .sc-page-head{margin:17px 0 14px;gap:8px}.sc-title{font-size:38px}.sc-subtitle{font-size:13px}
+ .sc-grid{grid-template-columns:1fr}.sc-batch{bottom:max(8px,env(safe-area-inset-bottom));flex-wrap:wrap}.sc-batch-actions{width:100%}.sc-batch-actions .sc-btn{flex:1}
+}
+@media(max-width:360px){.sc-main{padding-inline:12px}.sc-mobile-bar{margin-inline:-12px;padding-inline:12px}.sc-page-head .sc-btn{padding-inline:12px}.sc-title{font-size:34px}}
+  </style>
+  <style data-sc-discover="v259-stage4">
+    .sc .dc-views{margin:0 0 16px}
+    .sc .dc-compose{max-width:760px;display:grid;gap:12px}
+    .sc .dc-compose-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .sc .dc-compose-head h2{margin:0}
+    .sc .dc-compose-state{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--sc-muted)}
+    .sc .dc-panel-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:0 0 12px}
+    .sc .dc-panel-head h3{margin:0;font:600 22px/1.15 var(--sc-serif)}
+    .sc .dc-count{font-size:12px;color:var(--sc-muted);white-space:nowrap}
+    .sc .dc-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
+    .sc .dc-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:220px;padding:24px 16px;border:1.5px dashed #d7c9ba;border-radius:var(--sc-panel-radius);background:var(--sc-canvas);text-align:center;cursor:pointer}
+    .sc .dc-drop:focus-within{outline:2px solid var(--sc-focus);outline-offset:3px}
+    .sc .dc-drop strong{font-size:16px}
+    .sc .dc-drop span{font-size:13px;color:var(--sc-muted)}
+    .sc .dc-drop .sc-btn{margin-top:10px;pointer-events:none}
+    .sc .dc-tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+    .sc .dc-tile{position:relative;aspect-ratio:4/5;border-radius:12px;overflow:hidden;background:var(--sc-soft);border:1px solid var(--sc-line)}
+    .sc .dc-tile img,.sc .dc-tile video{display:block;width:100%;height:100%;object-fit:cover;background:#211b19}
+    .sc .dc-tile-ph{display:grid;place-items:center;height:100%;font-size:12px;color:var(--sc-muted);padding:8px;text-align:center}
+    .sc .dc-ord{position:absolute;left:6px;top:6px;min-width:24px;height:24px;padding:0 7px;border-radius:999px;background:#211b19b8;color:#fff;font-size:12px;font-weight:700;line-height:24px;text-align:center}
+    .sc .dc-tile-state{position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font-size:11px;font-weight:700;color:#fff;background:linear-gradient(transparent,#211b19d9)}
+    .sc .dc-tile[data-state=failed]{border-color:var(--sc-danger)}
+    .sc .dc-tile[data-state=failed] .dc-tile-state{background:var(--sc-danger)}
+    .sc .dc-tile-bar{position:absolute;left:0;bottom:0;height:3px;background:var(--sc-gold);transition:width var(--sc-motion)}
+    .sc .dc-media-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:12px}
+    .sc .dc-media-actions .sc-btn{flex:none}
+    .sc .dc-progress{height:4px;border-radius:99px;background:var(--sc-soft);overflow:hidden;margin-top:12px}
+    .sc .dc-progress div{height:100%;width:0;background:var(--sc-wine);transition:width var(--sc-motion)}
+    .sc .dc-caption-meta{display:flex;justify-content:flex-end;font-size:12px;color:var(--sc-muted);margin-top:6px}
+    .sc .dc-tags>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;cursor:pointer;list-style:none}
+    .sc .dc-tags>summary::-webkit-details-marker{display:none}
+    .sc .dc-tags>summary h3{margin:0;font:600 22px/1.15 var(--sc-serif)}
+    .sc .dc-tags>summary svg{width:20px;height:20px;fill:none;stroke:var(--sc-muted);stroke-width:1.8;transition:transform var(--sc-motion)}
+    .sc .dc-tags[open]>summary svg{transform:rotate(180deg)}
+    .sc .dc-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+    .sc .dc-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:4px 4px 4px 12px;border-radius:999px;background:var(--sc-soft);font-size:13px;font-weight:600}
+    .sc .dc-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .sc .dc-chip button{min-width:36px;min-height:36px;border:0;border-radius:999px;background:transparent;color:var(--sc-muted);font-size:18px;line-height:1}
+    .sc .dc-chip[data-ready=false]{background:var(--sc-warn-bg);color:var(--sc-warn)}
+    .sc .dc-picker{list-style:none;margin:10px 0 0;padding:0;max-height:min(52vh,460px);overflow:auto;border-top:1px solid var(--sc-line)}
+    .sc .dc-picker li{border-bottom:1px solid var(--sc-line)}
+    .sc .dc-picker label{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 4px;cursor:pointer}
+    .sc .dc-picker input{width:20px;height:20px;flex:none;accent-color:var(--sc-wine)}
+    .sc .dc-picker .dc-pick-name{display:block;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+    .sc .dc-picker .dc-pick-meta{display:block;font-size:12px;color:var(--sc-muted)}
+    .sc .dc-picker-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+    .sc .dc-actions{position:sticky;bottom:0;z-index:4;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 0 max(12px,env(safe-area-inset-bottom));background:var(--sc-canvas);border-top:1px solid var(--sc-line)}
+    .sc .dc-actions .sc-message{flex:1 1 220px;margin:0}
+    .sc .dc-actions .dc-buttons{display:flex;gap:8px;flex:1 1 260px}
+    .sc .dc-actions .dc-buttons .sc-btn{flex:1;min-height:var(--sc-control)}
+    .sc .dc-posts-controls{display:grid;gap:8px;padding:12px;margin-bottom:12px}
+    .sc .dc-tab-count{font-weight:500;opacity:.75;margin-left:4px}
+    .sc .dc-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+    .sc .dc-post{display:grid;grid-template-columns:auto 72px minmax(0,1fr);gap:12px;align-items:center;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-panel-radius);padding:10px 12px}
+    .sc .dc-post[data-selecting=false]{grid-template-columns:72px minmax(0,1fr)}
+    .sc .dc-post[aria-selected=true]{border-color:var(--sc-wine);box-shadow:inset 3px 0 var(--sc-wine)}
+    .sc .dc-thumb{width:72px;height:90px;border-radius:10px;overflow:hidden;background:var(--sc-soft);display:grid;place-items:center;color:var(--sc-muted);font-size:11px}
+    .sc .dc-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+    .sc .dc-post-body{min-width:0;display:grid;gap:4px}
+    .sc .dc-post-caption{margin:0;font-size:14px;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+    .sc .dc-post-meta{margin:0;font-size:12px;color:var(--sc-muted);overflow-wrap:anywhere}
+    .sc .dc-post-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+    .sc .dc-post-actions .sc-btn{min-height:40px;padding:8px 12px}
+    .sc .dc-more{display:flex;justify-content:center;margin:12px 0}
+    .sc .dc-result{white-space:pre-line}
+    .sc .dc-seal{display:grid;place-items:center;margin:4px auto 8px;color:var(--sc-gold)}
+    .sc .dc-seal svg{width:64px;height:64px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+    .sc .dc-published{text-align:center}
+    .sc .dc-published p{margin:0;color:var(--sc-muted)}
+    .sc .dc-menu-btn{display:none}
+    .sc .dc-signout{margin-top:8px;color:#d9cfc0!important;background:transparent;border:1px solid #4a3c37}
+    @media(min-width:761px){.sc .dc-post{grid-template-columns:auto 72px minmax(0,1fr) auto}.sc .dc-post[data-selecting=false]{grid-template-columns:72px minmax(0,1fr) auto}.sc .dc-post-actions{margin:0;justify-content:flex-end}}
+    @media(max-width:760px){
+      .sc .dc-menu-btn{display:inline-flex}
+      .sc .dc-actions{margin:0 -16px;padding-inline:16px}
+      .sc .dc-actions .dc-buttons{flex-basis:100%}
+      .sc .dc-post-actions{grid-column:1/-1}
+    }
+  </style>
   <script>
-(function () {
-  var $ = function (id) { return document.getElementById(id); };
-  var objectUrls = [];
-  var catalog = [];
-  var selectedIds = {};
-  var selectedFiles = [];
-  var st = { assets: [], video_id: '', updated_at_utc: '', post_type: '', busy: false, uploadProgress: 0 };
+(function(){
+  'use strict';
+  var ASSET_BASE = (location.pathname.match(/^(\/(?:staging|v259-staging)\/)seller-discover(?:\/|$)/) || [0, '/staging/'])[1];
+  var FACADE = 'https://script.google.com/macros/s/AKfycbzd7yF5b5ZdCAuZGh2DQzn1__MpDSG2zbveeGjZ584bx6NMxRFFq2n4IngjsDeMiNHD/exec';
+  var GATEWAY = 'https://atgztdsfvjqkerteljpb.supabase.co/functions/v1/staff-reviews-gateway';
+  var SUPABASE_URL = 'https://atgztdsfvjqkerteljpb.supabase.co';
+  var SESSION_KEY = 'arabista-v256-staff-session';
+  var LOGIN_URL = ASSET_BASE + 'seller-discover/login.html';
+  var RPC = 'arabistaDevDiscoverStaffInvokeV259';
+  var state = { session: null, anonKey: null };
+  var timings = [];
 
-  function say(msg, bad) {
-    $('statusLine').textContent = msg || '';
-    $('statusLine').className = bad ? 'bad' : (msg ? 'good' : '');
+  // Only public connection configuration; never a staff authorization decision or token.
+  var PUBLIC_CONFIG_TTL_MS = 30 * 60 * 1000;
+  function publicConfigCacheKey_() {
+    return SESSION_KEY + ':public-config:v1:' + ASSET_BASE + '|' + SUPABASE_URL + '|' + FACADE;
   }
-  function friendly(r) {
-    if (!r) return 'Something went wrong. Please try again.';
-    var map = {
-      cloudflare_permission_denied: 'Media upload is not available yet.',
-      cloudflare_credentials_missing: 'Media upload is not available yet.',
-      video_requires_tus_over_200mb: 'Please choose a video under 200 MB.',
-      image_too_large: 'Please choose an image under 20 MB.',
-      staff_not_authorized: 'Publishing is not available in this workspace yet.',
-      staff_email_unavailable: 'Publishing is not available in this workspace yet.',
-      rpc_not_allowlisted: 'Create Post is not enabled on the live connection yet.',
-      publication_not_ready: 'Tag products and wait for media to finish preparing.'
-    };
-    return r.message || map[r.reason] || map[r.outcome] || 'Something went wrong. Please try again.';
+  function readPublicConfig_() {
+    try {
+      var r = JSON.parse(sessionStorage.getItem(publicConfigCacheKey_()) || 'null');
+      if (!r || typeof r.anonKey !== 'string' || !r.anonKey || !Number.isFinite(r.savedAt)
+          || Date.now() < r.savedAt || Date.now() - r.savedAt >= PUBLIC_CONFIG_TTL_MS) {
+        return null;
+      }
+      return r.anonKey;
+    } catch (e) {
+      return null;
+    }
   }
-  function rpc(name, args, timeoutMs) {
-    return window.ArabistaV243Bridge.call(name, args, { timeoutMs: timeoutMs || 30000 });
+  function cachePublicConfig_(key) {
+    if (typeof key !== 'string' || !key) return;
+    try {
+      sessionStorage.setItem(publicConfigCacheKey_(), JSON.stringify({ anonKey: key, savedAt: Date.now() }));
+    } catch (e) {}
   }
-  function kindOf(file) { return /^video\//i.test(file.type) ? 'VIDEO' : (/^image\//i.test(file.type) ? 'IMAGE' : ''); }
-  function detectPostType(files) {
-    var videos = files.filter(function (f) { return kindOf(f) === 'VIDEO'; });
-    var images = files.filter(function (f) { return kindOf(f) === 'IMAGE'; });
-    if (videos.length === 1 && !images.length) return 'VIDEO';
-    if (images.length === 1 && !videos.length) return 'IMAGE';
-    if (images.length >= 2 && images.length <= 10 && !videos.length) return 'CAROUSEL';
-    return '';
+  function loadSession() {
+    try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; }
   }
-  function selectedProducts() {
-    return catalog.filter(function (p) { return !!selectedIds[p.product_id]; });
+  function clearSession() {
+    try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+    try { sessionStorage.removeItem(publicConfigCacheKey_()); } catch (e) {}
+    state.session = null;
+    state.anonKey = null;
   }
-  function syncMediaPicker() {
-    var count = selectedFiles.length;
-    var savedCount = count ? 0 : st.assets.length;
-    $('mediaEmpty').hidden = count > 0 || savedCount > 0;
-    $('mediaSelected').hidden = !count;
-    $('mediaExisting').hidden = !!count || !savedCount;
-    $('mediaSelected').classList.toggle('is-single', count === 1);
-    $('mediaCount').textContent = count
-      ? (count === 1 ? (kindOf(selectedFiles[0]) === 'VIDEO' ? '1 video' : '1 photo') : count + ' photos')
-      : (savedCount ? savedCount + ' saved' : 'Nothing added');
-    $('mediaSelectedHint').textContent = count === 1 ? '1 item selected' : count + ' photos selected';
-    $('progressWrap').hidden = !(count || savedCount || st.uploadProgress > 0);
+  function signIn(reason) {
+    if (typeof window.ArabistaDiscoverBeforeSignIn === 'function') {
+      try { window.ArabistaDiscoverBeforeSignIn(); } catch (e) {}
+    }
+    clearSession();
+    location.replace(LOGIN_URL + (reason ? '?err=' + encodeURIComponent(reason) : ''));
   }
-  function setPhase(pct, label) {
-    st.uploadProgress = Math.max(0, Math.min(100, Number(pct) || 0));
-    $('progressBar').style.width = st.uploadProgress + '%';
-    $('progressLabel').textContent = label || '';
-    syncMediaPicker();
-  }
-  function setBusy(v) {
-    st.busy = !!v;
-    $('btnDraft').disabled = st.busy;
-    $('btnPublish').disabled = st.busy;
-    $('mediaFiles').disabled = st.busy;
-  }
-  function updateProductRow() {
-    var n = selectedProducts().length;
-    $('productRowSub').textContent = n ? (n + ' product' + (n === 1 ? '' : 's') + ' tagged') : 'Choose one or more products';
-  }
-  function updateCaptionCount() {
-    $('captionCount').textContent = String(($('caption').value || '').length) + ' / 2200';
-  }
-
-  function renderPreview() {
-    objectUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
-    objectUrls = [];
-    $('preview').textContent = '';
-    selectedFiles.forEach(function (file, idx) {
-      var fig = document.createElement('figure');
-      fig.className = 'tile';
-      var kind = kindOf(file);
-      var media = document.createElement(kind === 'VIDEO' ? 'video' : 'img');
-      var url = URL.createObjectURL(file);
-      objectUrls.push(url);
-      media.src = url;
-      if (kind === 'VIDEO') { media.muted = true; media.playsInline = true; media.setAttribute('playsinline', ''); media.preload = 'metadata'; }
-      else media.alt = 'Selected photo';
-      fig.appendChild(media);
-      var ord = document.createElement('span');
-      ord.className = 'ord';
-      ord.textContent = String(idx + 1);
-      fig.appendChild(ord);
-      $('preview').appendChild(fig);
+  function jsonp(name, args) {
+    return new Promise(function (resolve, reject) {
+      var cb = 'arabistaV259DiscoverCb_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+      var settled = false;
+      var script = document.createElement('script');
+      function done(fn, v) {
+        if (settled) return;
+        settled = true;
+        try { delete window[cb]; } catch (e) {}
+        if (script.parentNode) script.parentNode.removeChild(script);
+        fn(v);
+      }
+      window[cb] = function (r) { done(resolve, r); };
+      script.onerror = function () { done(reject, new Error('jsonp_transport_failed')); };
+      var p = new URLSearchParams();
+      p.set('format', 'jsonp');
+      p.set('rpc', name);
+      p.set('callback', cb);
+      if (args !== undefined) p.set('args', JSON.stringify(args));
+      script.src = FACADE + '?' + p.toString();
+      document.head.appendChild(script);
+      setTimeout(function () { done(reject, new Error('rpc_timeout')); }, 20000);
     });
-    syncMediaPicker();
+  }
+  async function ensureAnon() {
+    if (state.anonKey) return state.anonKey;
+    var cached = readPublicConfig_();
+    if (cached) { state.anonKey = cached; return cached; }
+    var caps = await jsonp('arabistaDevCustomerIdentityCapabilitiesV244', {});
+    if (!caps || !caps.ok || !caps.supabase_anon_key) {
+      throw new Error((caps && caps.reason) || 'supabase_anon_unavailable');
+    }
+    state.anonKey = caps.supabase_anon_key;
+    cachePublicConfig_(state.anonKey);
+    return state.anonKey;
+  }
+  function uncertain(message) {
+    var e = new Error(message);
+    e.uncertain = true;
+    return e;
+  }
+  async function invoke(op, args) {
+    if (!state.session || !state.session.access_token) {
+      signIn('staff_sign_in_required');
+      var missing = new Error('staff_sign_in_required');
+      missing.sessionExpired = true;
+      throw missing;
+    }
+    await ensureAnon();
+    var started = performance.now();
+    var res;
+    try {
+      res = await fetch(GATEWAY, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + state.session.access_token,
+          'apikey': state.anonKey
+        },
+        body: JSON.stringify({ rpc: RPC, args: { op: op, args: args || {} } })
+      });
+    } catch (e) {
+      throw uncertain('network_error');
+    }
+    var body = null;
+    try { body = await res.json(); } catch (e) { throw uncertain('gateway_non_json'); }
+    timings.push({ op: op, ms: Math.round(performance.now() - started), server_ms: body && body.server_ms || null });
+    if (timings.length > 120) timings.shift();
+    var reason = String(body && body.reason || '');
+    if (res.status === 401 || /access_token/i.test(reason) || reason === 'staff_not_authorized') {
+      signIn(res.status === 401 ? 'session_expired' : reason);
+      var expired = new Error('session_expired');
+      expired.sessionExpired = true;
+      throw expired;
+    }
+    return body;
   }
 
-  function renderPicker(q) {
-    var host = $('productPicker');
-    host.textContent = '';
-    var needle = String(q || '').trim().toLowerCase();
-    var list = catalog.filter(function (p) {
-      if (!needle) return true;
-      return ((p.title || '') + ' ' + (p.product_code || '')).toLowerCase().indexOf(needle) >= 0;
-    }).slice(0, 80);
-    if (!list.length) {
-      var empty = document.createElement('li');
-      empty.className = 'note';
-      empty.textContent = catalog.length ? 'No matching products' : 'Loading products…';
-      host.appendChild(empty);
+  var ready = (async function () {
+    state.session = loadSession();
+    if (!state.session || !state.session.access_token) {
+      signIn('');
+      throw new Error('staff_sign_in_required');
+    }
+    var probe = await invoke('session', {});
+    if (!probe || probe.ok !== true || probe.staff_identity_verified !== true || probe.environment !== 'DEV_SANDBOX') {
+      signIn((probe && probe.reason) || 'staff_not_authorized');
+      throw new Error((probe && probe.reason) || 'staff_not_authorized');
+    }
+    return probe;
+  })();
+  ready.catch(function () {});
+
+  window.ArabistaDiscoverStaffV259 = {
+    ready: ready,
+    timings: timings,
+    call: function (op, args) {
+      return ready.then(function () { return invoke(String(op), args || {}); });
+    },
+    signOut: function () { signIn(''); }
+  };
+})();
+</script>
+</head>
+<body class="sc">
+<div class="sc-shell">
+  <aside class="sc-sidebar" aria-label="Seller Center">
+    <div class="sc-brand">Arabista<small>Seller Center</small></div>
+    <nav class="sc-nav" aria-label="Seller Center sections">
+      <div class="sc-nav-label">Workspace</div>
+      <a class="sc-nav-item" href="../seller-products/">Products</a>
+      <a class="sc-nav-item" href="../seller-promotions/">Promotions</a>
+      <a class="sc-nav-item" href="../seller-reviews/">Reviews</a>
+      <a class="sc-nav-item" href="./" aria-current="page">Discover</a>
+    </nav>
+    <div class="sc-sidebar-note">Posts appear on the customer Discover feed only after you publish.
+      <button type="button" class="sc-btn dc-signout" data-signout>Sign out</button>
+    </div>
+  </aside>
+  <div class="sc-main"><div class="sc-workspace">
+    <div class="sc-mobile-bar">
+      <button type="button" class="sc-btn sc-btn--outline sc-btn--icon dc-menu-btn" id="menuBtn" aria-label="Seller Center menu" aria-haspopup="dialog">
+        <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="sc-mobile-brand">Arabista<small>Seller Center</small></div>
+      <a class="sc-btn sc-btn--outline sc-btn--icon" href="../" aria-label="Open customer website">
+        <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+      </a>
+    </div>
+    <header class="sc-page-head">
+      <div>
+        <div class="sc-eyebrow">Content</div>
+        <h1 class="sc-title">Discover</h1>
+        <p class="sc-subtitle">Create shoppable posts and manage what customers see.</p>
+      </div>
+    </header>
+    <div class="sc-tabs dc-views" role="group" aria-label="Discover views">
+      <button type="button" class="sc-tab" id="tabCompose" aria-pressed="true" data-focus-fallback>Create post</button>
+      <button type="button" class="sc-tab" id="tabPosts" aria-pressed="false">My posts</button>
+    </div>
+    <p class="sc-message" id="connection" role="status" aria-live="polite">Connecting to Seller Center…</p>
+
+    <section id="composeView" class="dc-compose" aria-labelledby="composeTitle">
+      <div class="dc-compose-head">
+        <h2 class="sc-section-title" id="composeTitle">New post</h2>
+        <div class="dc-compose-state">
+          <span class="sc-tag" id="composeStatus" hidden></span>
+          <span id="dirtyNote" hidden>Unsaved changes</span>
+          <button type="button" class="sc-btn sc-btn--outline" id="btnNew" hidden>Start a new post</button>
+        </div>
+      </div>
+
+      <section class="sc-panel" aria-labelledby="mediaTitle">
+        <div class="dc-panel-head">
+          <h3 id="mediaTitle">Photos &amp; video</h3>
+          <span class="dc-count" id="mediaCount">Nothing added</span>
+        </div>
+        <input id="mediaFiles" class="dc-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple aria-label="Choose photos or a video">
+        <label class="dc-drop" id="mediaDrop" for="mediaFiles">
+          <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true" style="width:34px;height:34px"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m5 17 5-5 4 4 3-3 3 3"/></svg>
+          <strong>Add photos or a video</strong>
+          <span>One video, or 1 to 10 photos. Photos appear in the order you choose them.</span>
+          <span class="sc-btn">Choose media</span>
+        </label>
+        <div id="mediaSelected" hidden>
+          <ol class="dc-tiles" id="tiles" aria-label="Selected media in post order"></ol>
+          <div class="dc-progress" id="progress" hidden><div id="progressBar"></div></div>
+          <div class="dc-media-actions">
+            <span class="sc-message" id="mediaNote" role="status" aria-live="polite"></span>
+            <span>
+              <button type="button" class="sc-btn sc-btn--secondary" id="btnRetry" hidden>Retry failed</button>
+              <label class="sc-btn sc-btn--outline" for="mediaFiles" id="btnChange">Change media</label>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section class="sc-panel" aria-labelledby="captionLabel">
+        <div class="dc-panel-head"><h3 id="captionLabel">Caption</h3></div>
+        <textarea id="caption" class="sc-field" maxlength="2200" rows="5" placeholder="Write a caption for your post" aria-labelledby="captionLabel"></textarea>
+        <div class="dc-caption-meta"><span id="captionCount">0 / 2200</span></div>
+      </section>
+
+      <details class="sc-panel dc-tags" id="tagSection">
+        <summary>
+          <span><h3>Tag products</h3><span class="dc-count" id="tagSummary">No products tagged</span></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <div class="dc-chips" id="chips" aria-label="Tagged products"></div>
+        <label class="sc-search" style="display:block;margin-top:12px">
+          <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+          <input id="productSearch" class="sc-field" type="search" maxlength="100" placeholder="Search name, code or SKU" autocomplete="off" enterkeyhint="search" aria-label="Search products to tag">
+        </label>
+        <ul class="dc-picker" id="picker" aria-label="Products ready for sale"></ul>
+        <div class="dc-picker-foot">
+          <span class="sc-message" id="pickerNote" role="status" aria-live="polite"></span>
+          <button type="button" class="sc-btn sc-btn--outline" id="btnMoreProducts" hidden>Show more</button>
+        </div>
+      </details>
+
+      <div class="dc-actions">
+        <p class="sc-message" id="composeMessage" role="status" aria-live="polite"></p>
+        <div class="dc-buttons">
+          <button type="button" class="sc-btn sc-btn--outline" id="btnDraft">Save draft</button>
+          <button type="button" class="sc-btn" id="btnPublish">Publish</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="postsView" hidden aria-labelledby="postsTitle">
+      <h2 class="sc-visually-hidden" id="postsTitle">My posts</h2>
+      <div class="sc-panel dc-posts-controls">
+        <div class="sc-toolbar" style="margin:0">
+          <label class="sc-search">
+            <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+            <input id="postSearch" class="sc-field" type="search" maxlength="80" placeholder="Search caption or tagged product" autocomplete="off" enterkeyhint="search" aria-label="Search posts">
+          </label>
+          <button type="button" class="sc-btn sc-btn--outline" id="btnSelect" aria-pressed="false">Select</button>
+        </div>
+        <div class="sc-tabs" role="group" aria-label="Filter posts" id="postTabs">
+          <button type="button" class="sc-tab" data-filter="all" aria-pressed="true">All<span class="dc-tab-count" data-count="all"></span></button>
+          <button type="button" class="sc-tab" data-filter="PUBLISHED" aria-pressed="false">Live<span class="dc-tab-count" data-count="PUBLISHED"></span></button>
+          <button type="button" class="sc-tab" data-filter="DRAFT" aria-pressed="false">Drafts<span class="dc-tab-count" data-count="DRAFT"></span></button>
+          <button type="button" class="sc-tab" data-filter="HIDDEN" aria-pressed="false">Unpublished<span class="dc-tab-count" data-count="HIDDEN"></span></button>
+          <button type="button" class="sc-tab" data-filter="deleted" aria-pressed="false">Deleted<span class="dc-tab-count" data-count="DELETED"></span></button>
+        </div>
+      </div>
+      <p class="sc-message dc-result" id="postsMessage" role="status" aria-live="polite"></p>
+      <ul class="dc-list" id="postList" aria-label="Posts"></ul>
+      <div class="sc-empty" id="postsEmpty" hidden><strong id="postsEmptyTitle">No posts yet</strong><span id="postsEmptyCopy">Create your first post to see it here.</span></div>
+      <div class="dc-more"><button type="button" class="sc-btn sc-btn--outline" id="btnMorePosts" hidden>Load more posts</button></div>
+      <div class="sc-batch" id="batchBar" hidden>
+        <span id="batchCount" role="status" aria-live="polite">0 selected</span>
+        <div class="sc-batch-actions">
+          <button type="button" class="sc-btn sc-btn--outline" id="btnSelectPage">Select all shown</button>
+          <button type="button" class="sc-btn sc-btn--secondary" id="btnBulkUnpublish" disabled>Unpublish</button>
+          <button type="button" class="sc-btn sc-btn--danger" id="btnBulkDelete" disabled>Delete</button>
+          <button type="button" class="sc-btn sc-btn--secondary" id="btnBulkRestore" disabled hidden>Restore</button>
+          <button type="button" class="sc-btn sc-btn--outline" id="btnBulkCancel">Cancel</button>
+        </div>
+      </div>
+    </section>
+  </div></div>
+</div>
+
+<dialog class="sc-dialog sc-drawer" id="navDialog" aria-labelledby="navTitle">
+  <div class="sc-dialog-head"><h2 id="navTitle">Seller Center</h2>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" data-close aria-label="Close menu">×</button></div>
+  <nav class="sc-dialog-body sc-nav" aria-label="Seller Center sections">
+    <a class="sc-nav-item" href="../seller-products/">Products</a>
+    <a class="sc-nav-item" href="../seller-promotions/">Promotions</a>
+    <a class="sc-nav-item" href="../seller-reviews/">Reviews</a>
+    <a class="sc-nav-item" href="./" aria-current="page">Discover</a>
+    <button type="button" class="sc-btn sc-btn--outline" data-signout>Sign out</button>
+  </nav>
+</dialog>
+
+<dialog class="sc-dialog" id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+  <div class="sc-dialog-head"><h2 id="confirmTitle">Confirm</h2></div>
+  <div class="sc-dialog-body"><p id="confirmText" style="margin:0"></p></div>
+  <div class="sc-dialog-foot">
+    <button type="button" class="sc-btn sc-btn--outline" id="confirmCancel">Cancel</button>
+    <button type="button" class="sc-btn" id="confirmOk">Confirm</button>
+  </div>
+</dialog>
+
+<dialog class="sc-dialog" id="publishedDialog" aria-labelledby="publishedTitle">
+  <div class="sc-dialog-body dc-published">
+    <div class="dc-seal" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" stroke-width="1.2"/><path d="M19.5 32.5 28 41l17-18"/></svg></div>
+    <h2 class="sc-section-title" id="publishedTitle">Published</h2>
+    <p>Live on Discover</p>
+  </div>
+  <div class="sc-dialog-foot">
+    <button type="button" class="sc-btn sc-btn--outline" id="publishedNew">New post</button>
+    <a class="sc-btn" id="publishedView" href="../" target="_blank" rel="noopener noreferrer">View post</a>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+  /* Small, transport-neutral UI primitives. Never decides authorization. */
+function announce(node,text,tone=""){node.textContent=text;node.dataset.tone=tone}
+function openDialog(dialog,trigger=document.activeElement){
+  if(dialog.open)return;
+  const restore=()=>{if(trigger?.isConnected&&!trigger.disabled)trigger.focus();else {const fallback=[...document.querySelectorAll("[data-focus-fallback]")].find(x=>!x.disabled&&x.getClientRects().length);fallback?.focus()}};
+  dialog.addEventListener("close",restore,{once:true});
+  dialog.showModal();
+}
+function setButtonBusy(button,busy,label="Working…"){
+  if(busy){
+    if(button.dataset.busy==="true")return;
+    button.dataset.originalLabel=button.textContent;
+    button.dataset.busy="true";button.disabled=true;button.setAttribute("aria-busy","true");
+    const spinner=document.createElement("span");spinner.className="sc-spinner";spinner.setAttribute("aria-hidden","true");
+    button.replaceChildren(spinner,document.createTextNode(label));
+  }else if(button.dataset.busy==="true"){
+    button.textContent=button.dataset.originalLabel;delete button.dataset.originalLabel;delete button.dataset.busy;
+    button.disabled=false;button.removeAttribute("aria-busy");
+  }
+}
+/* A caller must map its authoritative contract to one of these states.
+   Throwing, missing evidence, or an unfamiliar result is uncertain, not success. */
+function classifyOperation(result){
+  if(result?.confirmed===true&&result?.refused===true)return "uncertain";
+  if(result?.confirmed===true&&result?.projectionFresh===true)return "confirmed";
+  if(result?.confirmed===true)return "confirmed-stale";
+  if(result?.refused===true&&result?.confirmed!==true)return "rejected";
+  return "uncertain";
+}
+function createOperation(){
+  let pending=false,blocked=false;
+  return {
+    get pending(){return pending},get blocked(){return blocked},
+    async run(invoke){
+      if(pending||blocked)return {state:"blocked"};
+      pending=true;
+      try{
+        const result=await invoke(),state=classifyOperation(result);
+        blocked=state==="uncertain"||state==="confirmed-stale";
+        return {state,result};
+      }catch(error){blocked=true;return {state:"uncertain",error}}
+      finally{pending=false}
+    },
+    /* Call ONLY after contract-specific authoritative readback, not on timeout. */
+    reconcile(verified){if(!pending&&verified===true){blocked=false;return true}return false}
+  };
+}
+  var $ = function (id) { return document.getElementById(id); };
+  var api = window.ArabistaDiscoverStaffV259;
+  var DRAFT_KEY = 'arabista-v259-discover-draft';
+  var CAPTION_MAX = 2200;
+  var CATALOG_PAGE = 40;
+  var POSTS_PAGE = 30;
+  var UPLOAD_CONCURRENCY = 3;
+  var TUS_MIN_BYTES = 32 * 1024 * 1024;
+  var STATUS_LABEL = { PUBLISHED: 'Live', DRAFT: 'Draft', HIDDEN: 'Unpublished', DELETED: 'Deleted' };
+  var STATUS_TONE = { PUBLISHED: 'good', DRAFT: '', HIDDEN: 'warning', DELETED: 'danger' };
+  var TYPE_LABEL = { VIDEO: 'Video', IMAGE: 'Photo', CAROUSEL: 'Photos' };
+
+  var post = { videoId: '', updatedAt: '', status: '', dirty: false };
+  var media = { gen: 0, postType: '', items: [] };
+  var tags = new Map();
+  var save = { requestId: '', busy: false };
+  var cat = { seq: 0, items: [], next: null, total: 0, loaded: false, timer: 0 };
+  var posts = { seq: 0, filter: 'all', items: [], next: null, counts: {}, selecting: false, selected: new Map(), busy: false, loaded: false, stale: true, timer: 0 };
+
+  function say(node, text, tone) { announce(node, text || '', tone || ''); }
+  function confirmed(r) {
+    return !!(r && r.ok === true && r.staff_identity_verified === true && r.environment === 'DEV_SANDBOX');
+  }
+  function friendly(r, fallback) {
+    return (r && r.message) || fallback || 'Something went wrong. Please try again.';
+  }
+  function call(op, args) { return api.call(op, args); }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+  function requestId() {
+    var a = new Uint8Array(16);
+    crypto.getRandomValues(a);
+    return 'dr' + Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  function shortDate(iso) {
+    var d = new Date(iso);
+    return isNaN(d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  }
+
+  /* ------------------------------------------------------------ view switching */
+  function showView(name) {
+    var compose = name === 'compose';
+    $('composeView').hidden = !compose;
+    $('postsView').hidden = compose;
+    $('tabCompose').setAttribute('aria-pressed', String(compose));
+    $('tabPosts').setAttribute('aria-pressed', String(!compose));
+    if (!compose && (posts.stale || !posts.loaded)) loadPosts(false);
+  }
+
+  /* ------------------------------------------------------------ draft persistence */
+  function persistDraft() {
+    var ready = media.items.filter(function (it) { return it.assetId && it.state === 'ready'; });
+    var snapshot = {
+      videoId: post.videoId, updatedAt: post.updatedAt, status: post.status, dirty: post.dirty,
+      postType: media.postType, caption: $('caption').value,
+      tags: Array.from(tags.values()),
+      media: ready.length === media.items.length ? ready.map(function (it) {
+        return { asset_id: it.assetId, media_kind: it.kind, preview_url: it.serverUrl || '' };
+      }) : [],
+      mediaIncomplete: ready.length !== media.items.length,
+      savedAt: Date.now()
+    };
+    if (!snapshot.videoId && !snapshot.caption && !snapshot.tags.length && !media.items.length) {
+      try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) {}
       return;
     }
-    list.forEach(function (p) {
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(snapshot)); } catch (e) {}
+  }
+  window.ArabistaDiscoverBeforeSignIn = persistDraft;
+  function restoreDraft() {
+    var d = null;
+    try { d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) { d = null; }
+    if (!d || typeof d !== 'object') return false;
+    if (!d.dirty) {
+      try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) {}
+      return false;
+    }
+    post.videoId = String(d.videoId || '');
+    post.updatedAt = String(d.updatedAt || '');
+    post.status = String(d.status || '');
+    post.dirty = !!d.dirty;
+    $('caption').value = String(d.caption || '').slice(0, CAPTION_MAX);
+    tags.clear();
+    (Array.isArray(d.tags) ? d.tags : []).forEach(function (t) { if (t && t.product_id) tags.set(String(t.product_id), t); });
+    media.postType = String(d.postType || '');
+    media.items = (Array.isArray(d.media) ? d.media : []).map(function (m, i) {
+      return { id: 'r' + i, file: null, kind: m.media_kind, url: m.preview_url || '', serverUrl: m.preview_url || '', assetId: m.asset_id, state: 'ready', progress: 100, error: '' };
+    });
+    if (!media.items.length) media.postType = '';
+    renderAll();
+    say($('composeMessage'), d.mediaIncomplete
+      ? 'Your caption and tags were kept. Add your media again — it had not finished uploading.'
+      : 'Your post draft was restored.', d.mediaIncomplete ? 'warning' : 'good');
+    return true;
+  }
+  function markDirty() {
+    post.dirty = true;
+    renderComposeHead();
+    persistDraft();
+  }
+
+  /* ------------------------------------------------------------ compose header */
+  function renderComposeHead() {
+    var editing = !!post.videoId;
+    $('composeTitle').textContent = editing ? 'Edit post' : 'New post';
+    var tag = $('composeStatus');
+    tag.hidden = !editing || !post.status;
+    tag.textContent = STATUS_LABEL[post.status] || post.status;
+    tag.dataset.tone = STATUS_TONE[post.status] || '';
+    $('dirtyNote').hidden = !post.dirty;
+    $('btnNew').hidden = !editing && !post.dirty;
+    if ($('btnPublish').dataset.busy !== 'true') {
+      $('btnPublish').textContent = post.status === 'PUBLISHED' ? 'Update live post' : 'Publish';
+    }
+  }
+
+  /* ------------------------------------------------------------ media */
+  function kindOf(file) {
+    var t = String(file && file.type || '').toLowerCase();
+    if (/^video\/(mp4|quicktime|webm)$/.test(t)) return 'VIDEO';
+    if (/^image\/(jpeg|png|webp)$/.test(t)) return 'IMAGE';
+    return '';
+  }
+  function detectPostType(kinds) {
+    var v = kinds.filter(function (k) { return k === 'VIDEO'; }).length;
+    var i = kinds.filter(function (k) { return k === 'IMAGE'; }).length;
+    if (v === 1 && !i) return 'VIDEO';
+    if (i === 1 && !v) return 'IMAGE';
+    if (i >= 2 && i <= 10 && !v) return 'CAROUSEL';
+    return '';
+  }
+  function releaseUrls() {
+    media.items.forEach(function (it) { if (it.file && it.url) { try { URL.revokeObjectURL(it.url); } catch (e) {} } });
+  }
+  function chooseFiles(list) {
+    var files = Array.prototype.slice.call(list || []);
+    if (!files.length) return;
+    var kinds = files.map(kindOf);
+    if (kinds.some(function (k) { return !k; })) {
+      say($('composeMessage'), 'Use JPEG, PNG or WebP photos, or an MP4, MOV or WebM video.', 'danger');
+      return;
+    }
+    var type = detectPostType(kinds);
+    if (!type) {
+      say($('composeMessage'), 'Choose one video, or 1 to 10 photos.', 'danger');
+      return;
+    }
+    releaseUrls();
+    media.gen += 1;
+    media.postType = type;
+    media.items = files.map(function (f, i) {
+      return { id: 'm' + media.gen + '-' + i, file: f, kind: kinds[i], url: URL.createObjectURL(f), serverUrl: '', assetId: '', state: 'pending', progress: 0, error: '' };
+    });
+    say($('composeMessage'), '');
+    markDirty();
+    renderMedia();
+    startUploads();
+  }
+  function mediaBusy() {
+    return media.items.some(function (it) { return it.state === 'pending' || it.state === 'uploading' || it.state === 'verifying'; });
+  }
+  function renderProgress() {
+    var n = media.items.length;
+    var busy = mediaBusy();
+    $('progress').hidden = !busy;
+    if (!n) return;
+    var total = media.items.reduce(function (s, it) { return s + (it.state === 'ready' ? 100 : it.progress); }, 0) / n;
+    $('progressBar').style.width = Math.round(total) + '%';
+    media.items.forEach(function (it) {
+      var bar = document.querySelector('[data-bar="' + it.id + '"]');
+      if (bar) bar.style.width = (it.state === 'ready' ? 0 : it.progress) + '%';
+    });
+  }
+  function tileState(it) {
+    if (it.state === 'uploading') return 'Uploading ' + it.progress + '%';
+    if (it.state === 'verifying') return 'Preparing…';
+    if (it.state === 'pending') return 'Waiting…';
+    if (it.state === 'failed') return 'Upload failed';
+    return '';
+  }
+  function renderMedia() {
+    var n = media.items.length;
+    $('mediaDrop').hidden = n > 0;
+    $('mediaSelected').hidden = !n;
+    var host = $('tiles');
+    host.textContent = '';
+    media.items.forEach(function (it, idx) {
       var li = document.createElement('li');
-      var lab = document.createElement('label');
-      var cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.checked = !!selectedIds[p.product_id];
-      cb.addEventListener('change', function () {
-        if (cb.checked) selectedIds[p.product_id] = true;
-        else delete selectedIds[p.product_id];
-        renderChips();
-        updateProductRow();
-      });
-      var title = document.createElement('span');
-      title.textContent = p.title || p.product_code || 'Product';
-      var meta = document.createElement('span');
-      meta.className = 'meta';
-      meta.textContent = p.product_code || '';
-      lab.appendChild(cb);
-      lab.appendChild(title);
-      lab.appendChild(meta);
-      li.appendChild(lab);
+      li.className = 'dc-tile';
+      li.dataset.state = it.state;
+      if (it.url && it.kind === 'VIDEO' && it.file) {
+        var v = document.createElement('video');
+        v.src = it.url; v.muted = true; v.playsInline = true; v.preload = 'metadata';
+        v.setAttribute('playsinline', ''); v.setAttribute('aria-label', 'Selected video');
+        li.appendChild(v);
+      } else if (it.url) {
+        var img = document.createElement('img');
+        img.src = it.url; img.alt = (it.kind === 'VIDEO' ? 'Video ' : 'Photo ') + (idx + 1); img.loading = 'lazy';
+        img.addEventListener('error', function () { img.remove(); });
+        li.appendChild(img);
+      } else {
+        var ph = document.createElement('div');
+        ph.className = 'dc-tile-ph';
+        ph.textContent = (it.kind === 'VIDEO' ? 'Video' : 'Photo ' + (idx + 1)) + (it.state === 'ready' ? ' · saved' : '');
+        li.appendChild(ph);
+      }
+      var ord = document.createElement('span');
+      ord.className = 'dc-ord';
+      ord.textContent = String(idx + 1);
+      li.appendChild(ord);
+      var text = tileState(it);
+      if (text) {
+        var s = document.createElement('span');
+        s.className = 'dc-tile-state';
+        s.textContent = text;
+        if (it.error) s.title = it.error;
+        li.appendChild(s);
+      }
+      var bar = document.createElement('span');
+      bar.className = 'dc-tile-bar';
+      bar.dataset.bar = it.id;
+      li.appendChild(bar);
       host.appendChild(li);
     });
+    var failed = media.items.filter(function (it) { return it.state === 'failed'; });
+    $('btnRetry').hidden = !failed.length;
+    $('mediaCount').textContent = !n ? 'Nothing added'
+      : media.postType === 'VIDEO' ? '1 video' : plural(n, 'photo');
+    var note = '';
+    var tone = '';
+    if (failed.length) {
+      note = plural(failed.length, 'item') + ' did not upload: ' + failed[0].error + ' Your other media, caption and tags are kept.';
+      tone = 'danger';
+    } else if (mediaBusy()) {
+      note = 'Uploading your media…';
+    } else if (n) {
+      note = 'Media ready.';
+      tone = 'good';
+    }
+    say($('mediaNote'), note, tone);
+    renderProgress();
+    syncButtons();
   }
-
-  function renderChips() {
-    var host = $('selectedChips');
-    host.textContent = '';
-    selectedProducts().forEach(function (p) {
-      var chip = document.createElement('span');
-      chip.className = 'chip';
-      chip.appendChild(document.createTextNode(p.title || 'Product'));
-      var rm = document.createElement('button');
-      rm.type = 'button';
-      rm.textContent = '×';
-      rm.addEventListener('click', function () {
-        delete selectedIds[p.product_id];
-        renderPicker($('productSearch').value);
-        renderChips();
-        updateProductRow();
-      });
-      chip.appendChild(rm);
-      host.appendChild(chip);
-    });
-  }
-
-  function postMultipartFile(url, file, onProgress) {
+  function postMultipart(url, file, onProgress) {
     return new Promise(function (resolve, reject) {
       var boundary = '----ArabistaFormBoundary' + Date.now() + Math.floor(Math.random() * 1e6);
       var filename = String(file.name || 'upload.bin').replace(/[\r\n"]/g, '_');
       var head = '--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="' + filename + '"\r\nContent-Type: ' + (file.type || 'application/octet-stream') + '\r\n\r\n';
       var tail = '\r\n--' + boundary + '--\r\n';
-      var body = new Blob([head, file, tail]);
       var xhr = new XMLHttpRequest();
       xhr.open('POST', url, true);
       xhr.setRequestHeader('Content-Type', 'multipart/form-data; boundary=' + boundary);
-      if (xhr.upload) xhr.upload.onprogress = function (ev) {
-        if (ev.lengthComputable && onProgress) onProgress(ev.loaded / ev.total);
-      };
+      if (xhr.upload) xhr.upload.onprogress = function (ev) { if (ev.lengthComputable) onProgress(ev.loaded / ev.total); };
       xhr.onload = function () {
         if (xhr.status >= 200 && xhr.status < 300) resolve();
-        else reject(new Error('Upload could not be completed. Check your connection and retry.'));
+        else reject(new Error('The upload was rejected.'));
       };
-      xhr.onerror = function () { reject(new Error('Upload interrupted. Check your connection and retry.')); };
-      xhr.send(body);
+      xhr.onerror = function () { reject(new Error('The upload was interrupted. Check your connection.')); };
+      xhr.send(new Blob([head, file, tail]));
     });
   }
-
-  function tusUploadFile(url, file, onProgress) {
-    var chunkSize = 5 * 1024 * 1024;
+  function tusUpload(url, file, onProgress) {
+    var chunk = 5 * 1024 * 1024;
     return new Promise(function (resolve, reject) {
       function patch(offset) {
         if (offset >= file.size) { resolve(); return; }
-        var end = Math.min(file.size, offset + chunkSize);
+        var end = Math.min(file.size, offset + chunk);
         var xhr = new XMLHttpRequest();
         xhr.open('PATCH', url, true);
         xhr.setRequestHeader('Tus-Resumable', '1.0.0');
@@ -523,348 +852,681 @@
         xhr.onload = function () {
           if (xhr.status === 204 || (xhr.status >= 200 && xhr.status < 300)) {
             var next = Number(xhr.getResponseHeader('Upload-Offset') || end);
-            if (onProgress) onProgress(Math.min(1, next / file.size));
+            onProgress(Math.min(1, next / file.size));
             patch(next);
           } else if (offset === 0) {
-            postMultipartFile(url, file, onProgress).then(resolve).catch(reject);
-          } else reject(new Error('Upload could not continue. Please retry.'));
+            postMultipart(url, file, onProgress).then(resolve, reject);
+          } else {
+            reject(new Error('The upload could not continue.'));
+          }
         };
-        xhr.onerror = function () { reject(new Error('Upload interrupted. Check your connection and retry.')); };
+        xhr.onerror = function () { reject(new Error('The upload was interrupted. Check your connection.')); };
         xhr.send(file.slice(offset, end));
       }
       patch(0);
     });
   }
-
-  async function uploadOne(type, file, pos, base, span) {
-    var created = await rpc('arabistaDevMediaCreateDirectUpload', {
-      post_type: type,
-      media_kind: kindOf(file),
-      filename: file.name,
-      content_type: file.type,
-      size_bytes: file.size,
-      position: pos,
-      upload_mode: (kindOf(file) === 'VIDEO' && file.size >= 32 * 1024 * 1024) ? 'tus' : undefined
-    }, 60000);
-    if (!created || !created.ok || !created.upload_url) throw new Error(friendly(created));
-    var onProgress = function (ratio) {
-      setPhase(base + span * ratio, 'Uploading… ' + Math.round(base + span * ratio) + '%');
-    };
-    if (String(created.upload_mode || created.upload_method || '').toLowerCase().indexOf('tus') >= 0) {
-      await tusUploadFile(created.upload_url, file, onProgress);
-    } else {
-      await postMultipartFile(created.upload_url, file, onProgress);
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function verifyItem(it, gen) {
+    var tries = it.kind === 'VIDEO' ? 30 : 10;
+    for (var i = 0; i < tries; i += 1) {
+      var r = await call('upload_verify', { asset_id: it.assetId, post_type: media.postType, media_kind: it.kind });
+      if (gen !== media.gen) return false;
+      if (!confirmed(r)) throw new Error(friendly(r, 'Your media could not be checked.'));
+      if (r.ready === true) return true;
+      await wait(it.kind === 'VIDEO' ? 3000 : 1500);
     }
-    return { asset_id: String(created.asset_id), media_kind: kindOf(file), position: pos, verified: false };
+    throw new Error('It is still being prepared. Tap Retry in a moment.');
   }
-
-  async function verifyAll(type) {
-    for (var i = 0; i < st.assets.length; i += 1) {
-      var asset = st.assets[i];
-      if (asset.verified) continue;
-      setPhase(88, 'Preparing your media…');
-      var tries = 0;
-      while (tries < 8 && !asset.verified) {
-        tries += 1;
-        var r = await rpc('arabistaDevMediaVerifyAsset', {
-          asset_id: asset.asset_id, post_type: type, media_kind: asset.media_kind
-        }, 30000);
-        if (r && r.ok && (r.ready === true || String(r.outcome || '').indexOf('READY') >= 0 || String(r.status || '').toUpperCase() === 'READY')) {
-          asset.verified = true;
-          break;
+  async function uploadItem(it, gen) {
+    try {
+      if (!it.assetId) {
+        it.state = 'uploading';
+        renderMedia();
+        var created = await call('upload_create', {
+          post_type: media.postType,
+          media_kind: it.kind,
+          filename: it.file.name,
+          content_type: it.file.type,
+          size_bytes: it.file.size,
+          position: media.items.indexOf(it),
+          upload_mode: it.kind === 'VIDEO' && it.file.size >= TUS_MIN_BYTES ? 'tus' : undefined
+        });
+        if (gen !== media.gen) return;
+        if (!confirmed(created) || !created.upload_url || !created.asset_id) {
+          throw new Error(friendly(created, 'The upload could not start.'));
         }
-        await new Promise(function (res) { setTimeout(res, 1500); });
+        var send = String(created.upload_mode || '').toLowerCase() === 'tus' ? tusUpload : postMultipart;
+        await send(created.upload_url, it.file, function (ratio) {
+          it.progress = Math.round(ratio * 90);
+          renderProgress();
+          var s = document.querySelector('[data-bar="' + it.id + '"]');
+          if (s && s.previousSibling && s.previousSibling.className === 'dc-tile-state') s.previousSibling.textContent = tileState(it);
+        });
+        if (gen !== media.gen) return;
+        it.assetId = String(created.asset_id);
       }
-      if (!asset.verified) throw new Error('Your media is still preparing. Save as draft and try again in a moment.');
-    }
-  }
-
-  var uploadGen = 0;
-  async function runUpload() {
-    var gen = ++uploadGen;
-    var type = detectPostType(selectedFiles);
-    st.post_type = type;
-    if (!type) throw new Error('Choose one video, one photo, or 2–10 photos.');
-    setBusy(true);
-    try {
-      st.assets = [];
-      setPhase(4, 'Uploading…');
-      for (var i = 0; i < selectedFiles.length; i += 1) {
-        if (gen !== uploadGen) return;
-        var base = (i / selectedFiles.length) * 75;
-        var span = 75 / selectedFiles.length;
-        st.assets.push(await uploadOne(type, selectedFiles[i], i, base, span));
-      }
-      await verifyAll(type);
-      if (gen !== uploadGen) return;
-      setPhase(100, 'Ready');
-      say('Media is ready. Add a caption, tag products, then publish.');
+      it.state = 'verifying';
+      it.progress = 92;
+      renderMedia();
+      var ok = await verifyItem(it, gen);
+      if (!ok || gen !== media.gen) return;
+      it.state = 'ready';
+      it.progress = 100;
     } catch (e) {
-      setPhase(st.uploadProgress || 8, 'Upload needs attention');
-      say(e.message || 'Upload failed.', true);
-      throw e;
-    } finally {
-      if (gen === uploadGen) setBusy(false);
+      if (gen !== media.gen) return;
+      if (e && e.sessionExpired) throw e;
+      it.state = 'failed';
+      it.error = e && e.uncertain ? 'The connection dropped.' : String(e && e.message || 'Upload failed.');
+      if (!/[.!?]$/.test(it.error)) it.error += '.';
     }
   }
-
-  async function ensureReady() {
-    if (!st.assets.length) await runUpload();
-    if (!st.assets.every(function (a) { return a.verified; })) await verifyAll(st.post_type);
-    if (!st.assets.every(function (a) { return a.verified; })) throw new Error('Your media is still preparing.');
-  }
-
-  async function savePost() {
-    setBusy(true);
-    try {
-      await ensureReady();
-      setPhase(96, 'Saving…');
-      var r = await rpc('arabistaDevDiscoverPostSaveV227', {
-        video_id: st.video_id || undefined,
-        expected_updated_at_utc: st.updated_at_utc || undefined,
-        post_type: st.post_type,
-        caption: $('caption').value,
-        slides: st.assets.map(function (a, i) {
-          return { asset_id: a.asset_id, media_kind: a.media_kind, position: a.position != null ? a.position : i };
-        })
-      }, 60000);
-      if (!r || !r.ok) throw new Error(friendly(r));
-      st.video_id = String(r.video_id || st.video_id || '');
-      st.updated_at_utc = String(r.updated_at_utc || st.updated_at_utc || '');
-      var products = selectedProducts();
-      for (var i = 0; i < products.length; i += 1) {
-        var link = await rpc('arabistaDevDiscoverAssociationUpsert', {
-          video_id: st.video_id,
-          product_id: products[i].product_id,
-          sku_id: '',
-          position: i,
-          expected_updated_at_utc: st.updated_at_utc
-        }, 30000);
-        if (!link || !link.ok) throw new Error(friendly(link));
-        if (link.updated_at_utc) st.updated_at_utc = String(link.updated_at_utc);
+  function startUploads() {
+    var gen = media.gen;
+    var queue = media.items.filter(function (it) { return it.state === 'pending' || it.state === 'failed'; });
+    queue.forEach(function (it) { it.state = 'pending'; it.error = ''; if (!it.assetId) it.progress = 0; });
+    renderMedia();
+    var index = 0;
+    var active = 0;
+    return new Promise(function (resolve) {
+      function next() {
+        if (gen !== media.gen) { resolve(false); return; }
+        if (index >= queue.length && active === 0) { resolve(true); return; }
+        while (active < UPLOAD_CONCURRENCY && index < queue.length) {
+          var it = queue[index];
+          index += 1;
+          active += 1;
+          uploadItem(it, gen).catch(function () {}).then(function () {
+            active -= 1;
+            if (gen === media.gen) { renderMedia(); persistDraft(); }
+            next();
+          });
+        }
       }
-      return r;
-    } finally {
-      setBusy(false);
-    }
+      next();
+    });
   }
 
-  async function doSaveDraft() {
-    try {
-      await savePost();
-      setPhase(100, 'Draft saved');
-      say('Draft saved.');
-      loadLibrary();
-    } catch (e) { say(e.message || 'Could not save draft.', true); }
+  /* ------------------------------------------------------------ caption */
+  function renderCaption() {
+    $('captionCount').textContent = $('caption').value.length + ' / ' + CAPTION_MAX;
   }
 
-
-  function publishedPostUrl(postId) {
-    var url = new URL('../', window.location.href);
-    url.searchParams.set('post', String(postId || '').slice(0, 100));
-    return url.href;
-  }
-  var prePublishFocus = null;
-  function closePublishedModal() {
-    $('publishOverlay').hidden = true;
-    if (prePublishFocus && typeof prePublishFocus.focus === 'function') prePublishFocus.focus();
-  }
-  function showPublishedModal(postId) {
-    if (!postId) return;
-    $('publishView').href = publishedPostUrl(postId);
-    prePublishFocus = document.activeElement;
-    $('publishOverlay').hidden = false;
-    $('publishView').focus();
-  }
-  $('publishClose').addEventListener('click', closePublishedModal);
-  $('publishAnother').addEventListener('click', function () { closePublishedModal(); reset(); window.scrollTo({top:0,behavior:'smooth'}); });
-  $('publishOverlay').addEventListener('click', function (e) { if (e.target === $('publishOverlay')) closePublishedModal(); });
-  document.addEventListener('keydown', function (e) {
-    if ($('publishOverlay').hidden) return;
-    if (e.key === 'Escape') { e.preventDefault(); closePublishedModal(); }
-    if (e.key === 'Tab') {
-      var controls = [$('publishClose'), $('publishView'), $('publishAnother')];
-      var n = controls.indexOf(document.activeElement);
-      if (e.shiftKey && n <= 0) { e.preventDefault(); controls[controls.length-1].focus(); }
-      if (!e.shiftKey && n === controls.length-1) { e.preventDefault(); controls[0].focus(); }
-    }
-  });
-
-  async function doPublish() {
-    try {
-      if (!selectedProducts().length) {
-        openProducts(true);
-        say('Tag at least one product before publishing.', true);
-        return;
-      }
-      if (!String($('caption').value || '').trim()) {
-        say('Add a short caption before publishing.', true);
-        $('caption').focus();
-        return;
-      }
-      await savePost();
-      setBusy(true);
-      setPhase(98, 'Publishing…');
-      var pub = await rpc('arabistaDevDiscoverPublish', {
-        video_id: st.video_id,
-        publish_status: 'PUBLISHED',
-        expected_updated_at_utc: st.updated_at_utc || undefined
-      }, 60000);
-      if (!pub || !pub.ok) throw new Error(friendly(pub));
-      setPhase(100, 'Published');
-      say('Published.');
-      loadLibrary();
-      showPublishedModal(st.video_id);
-    } catch (e) {
-      say(e.message || 'Could not publish yet.', true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function openProducts(open) {
-    $('productPanel').classList.toggle('open', !!open);
-    $('btnTagProducts').setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) {
-      // Fresh canonical READY products on each selection; never show a stale draft.
-      catalog = [];
-      renderPicker($('productSearch').value);
-      loadCatalog().then(function () { $('productSearch').focus(); })
-        .catch(function (e) { say(e.message || 'Could not refresh published products.', true); });
-    }
-  }
-  function openPosts(open) {
-    $('postsPanel').classList.toggle('open', !!open);
-    if (open) loadLibrary();
-  }
-
-  async function loadCatalog() {
-    var r = await rpc('arabistaDevDiscoverCatalogSearchV246', { limit: 80, publication_status: 'READY' }, 30000);
-    if (!r || !r.ok) throw new Error(friendly(r));
-    catalog = r.products || [];
-    renderPicker($('productSearch').value);
-  }
-
-  async function loadLibrary() {
-    var host = $('library');
-    try {
-      var r = await rpc('arabistaDevMediaLibraryListV228', { q: $('libQ').value.trim() }, 30000);
-      host.textContent = '';
-      if (!r || !r.ok) { host.textContent = friendly(r); return; }
-      (r.posts || []).slice(0, 40).forEach(function (p) {
-        var li = document.createElement('li');
-        var left = document.createElement('div');
-        left.innerHTML = '';
-        var title = document.createElement('div');
-        title.textContent = (p.caption || 'Untitled post').slice(0, 72);
-        var meta = document.createElement('div');
-        meta.className = 'note';
-        meta.textContent = (p.post_type === 'VIDEO' ? 'Video' : (p.post_type === 'CAROUSEL' ? 'Carousel' : 'Photo')) + ' · ';
-        var badge = document.createElement('span');
-        badge.className = 'badge ' + (p.publish_status || '');
-        badge.textContent = p.publish_status === 'PUBLISHED' ? 'Published' : 'Draft';
-        meta.appendChild(badge);
-        left.appendChild(title); left.appendChild(meta);
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.textContent = 'Edit';
-        btn.addEventListener('click', function () { loadPost(p.video_id); openPosts(false); });
-        li.appendChild(left); li.appendChild(btn);
-        host.appendChild(li);
+  /* ------------------------------------------------------------ product tags */
+  function renderChips() {
+    var host = $('chips');
+    host.textContent = '';
+    tags.forEach(function (t) {
+      var chip = document.createElement('span');
+      chip.className = 'dc-chip';
+      var notReady = t.publication_status && t.publication_status !== 'READY';
+      chip.dataset.ready = String(!notReady);
+      var label = document.createElement('span');
+      label.textContent = (t.title || t.product_code || 'Product') + (notReady ? ' · not for sale' : '');
+      var rm = document.createElement('button');
+      rm.type = 'button';
+      rm.textContent = '×';
+      rm.setAttribute('aria-label', 'Remove ' + (t.title || 'product'));
+      rm.addEventListener('click', function () {
+        tags.delete(t.product_id);
+        markDirty();
+        renderTags();
       });
-      if (!(r.posts || []).length) {
-        var empty = document.createElement('li');
-        empty.className = 'note';
-        empty.textContent = 'No posts yet.';
-        host.appendChild(empty);
-      }
-    } catch (e) {
-      host.textContent = e.message;
-    }
+      chip.appendChild(label);
+      chip.appendChild(rm);
+      host.appendChild(chip);
+    });
+    $('tagSummary').textContent = tags.size ? plural(tags.size, 'product') + ' tagged' : 'No products tagged';
   }
-
-  async function loadPost(videoId) {
-    setBusy(true);
-    try {
-      var r = await rpc('arabistaDevMediaPostGetV228', { video_id: videoId }, 30000);
-      if (!r || !r.ok || !r.post) throw new Error(friendly(r));
-      var p = r.post;
-      selectedFiles = [];
-      $('mediaFiles').value = '';
-      renderPreview();
-      st.video_id = p.video_id;
-      st.updated_at_utc = p.updated_at_utc || '';
-      st.post_type = p.post_type || 'IMAGE';
-      st.assets = (p.media || []).map(function (m, i) {
-        return { asset_id: m.media_id || m.asset_id, media_kind: m.media_kind || 'IMAGE', position: i, verified: true };
+  function renderPicker() {
+    var host = $('picker');
+    host.textContent = '';
+    cat.items.forEach(function (p) {
+      var li = document.createElement('li');
+      var label = document.createElement('label');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = tags.has(p.product_id);
+      cb.addEventListener('change', function () {
+        if (cb.checked) {
+          tags.set(p.product_id, { product_id: p.product_id, title: p.title, product_code: p.product_code, publication_status: 'READY' });
+        } else {
+          tags.delete(p.product_id);
+        }
+        markDirty();
+        renderChips();
       });
-      $('caption').value = p.caption || '';
-      selectedIds = {};
-      (p.associations || []).forEach(function (a) { selectedIds[a.product_id] = true; });
-      updateCaptionCount();
-      renderPicker('');
-      renderChips();
-      updateProductRow();
-      setPhase(100, 'Draft loaded');
-      say('Editing existing post.');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (e) {
-      say(e.message, true);
-    } finally {
-      setBusy(false);
-    }
+      var text = document.createElement('span');
+      var name = document.createElement('span');
+      name.className = 'dc-pick-name';
+      name.textContent = p.title || p.product_code || 'Product';
+      var meta = document.createElement('span');
+      meta.className = 'dc-pick-meta';
+      var skuCount = Array.isArray(p.skus) ? p.skus.length : 0;
+      meta.textContent = [p.product_code, skuCount ? plural(skuCount, 'option') : ''].filter(Boolean).join(' · ');
+      text.appendChild(name);
+      text.appendChild(meta);
+      label.appendChild(cb);
+      label.appendChild(text);
+      li.appendChild(label);
+      host.appendChild(li);
+    });
+    $('btnMoreProducts').hidden = cat.next == null;
+  }
+  function renderTags() { renderChips(); renderPicker(); }
+  function searchCatalog(append) {
+    var seq = ++cat.seq;
+    var q = $('productSearch').value.trim();
+    say($('pickerNote'), append ? 'Loading more…' : 'Searching…');
+    $('btnMoreProducts').disabled = true;
+    call('catalog_search', { q: q, limit: CATALOG_PAGE, offset: append ? (cat.next || 0) : 0 }).then(function (r) {
+      if (seq !== cat.seq) return;
+      if (!confirmed(r)) throw new Error(friendly(r, 'Products could not load.'));
+      cat.loaded = true;
+      cat.items = append ? cat.items.concat(r.products || []) : (r.products || []);
+      cat.next = r.has_more ? r.next_offset : null;
+      cat.total = Number(r.total_matched || cat.items.length);
+      renderPicker();
+      say($('pickerNote'), !cat.total ? (q ? 'No products ready for sale match “' + q + '”.' : 'No products are ready for sale yet.')
+        : 'Showing ' + cat.items.length + ' of ' + plural(cat.total, 'product') + ' ready for sale.');
+    }).catch(function (e) {
+      if (seq !== cat.seq || (e && e.sessionExpired)) return;
+      say($('pickerNote'), e && e.uncertain ? 'Connection problem. Search again.' : String(e && e.message || 'Products could not load.'), 'danger');
+    }).finally(function () {
+      if (seq === cat.seq) $('btnMoreProducts').disabled = false;
+    });
   }
 
-  function reset() {
-    st = { assets: [], video_id: '', updated_at_utc: '', post_type: '', busy: false, uploadProgress: 0 };
-    selectedFiles = [];
-    selectedIds = {};
-    $('mediaFiles').value = '';
-    $('caption').value = '';
-    renderPreview();
-    renderChips();
-    updateCaptionCount();
-    updateProductRow();
-    setPhase(0, 'Add photos or a video');
-    say('');
+  /* ------------------------------------------------------------ save / publish */
+  function syncButtons() {
+    var block = save.busy || mediaBusy();
+    $('btnDraft').disabled = block;
+    $('btnPublish').disabled = block;
+    $('mediaFiles').disabled = save.busy;
   }
-
-  $('mediaFiles').addEventListener('change', function () {
-    selectedFiles = Array.prototype.slice.call($('mediaFiles').files || []).slice(0, 10);
-    st.assets = [];
-    renderPreview();
-    if (!detectPostType(selectedFiles)) {
-      say('Choose one video, one photo, or 2–10 photos.', true);
+  function stageMessage(r) {
+    var m = friendly(r);
+    if (r.stage === 'publish') return 'Saved as a draft, but not published yet. ' + m;
+    if (r.stage === 'tags') return 'Your media and caption were saved, but product tags were not updated. ' + m;
+    return m;
+  }
+  async function submit(publish, button) {
+    if (save.busy) return;
+    var msg = $('composeMessage');
+    var caption = $('caption').value;
+    if (!media.items.length) { say(msg, 'Add photos or a video first.', 'danger'); return; }
+    if (mediaBusy()) { say(msg, 'Wait for your media to finish uploading.', 'warning'); return; }
+    if (media.items.some(function (it) { return it.state === 'failed' || !it.assetId; })) {
+      say(msg, 'Retry or change the media that did not upload. Your caption and tags are kept.', 'danger');
       return;
     }
-    setPhase(2, 'Uploading…');
-    runUpload().catch(function () {});
+    if (publish && !caption.trim()) { say(msg, 'Add a caption before publishing.', 'danger'); $('caption').focus(); return; }
+    if (publish && !tags.size) {
+      $('tagSection').open = true;
+      say(msg, 'Tag at least one product before publishing.', 'danger');
+      $('productSearch').focus();
+      return;
+    }
+    save.busy = true;
+    syncButtons();
+    setButtonBusy(button, true, publish ? 'Publishing…' : 'Saving…');
+    if (!save.requestId) save.requestId = requestId();
+    say(msg, publish ? 'Publishing your post…' : 'Saving your draft…');
+    try {
+      var r = await call('post_save', {
+        client_request_id: save.requestId,
+        video_id: post.videoId || undefined,
+        expected_updated_at_utc: post.updatedAt || undefined,
+        post_type: media.postType,
+        caption: caption,
+        slides: media.items.map(function (it) { return { asset_id: it.assetId }; }),
+        product_ids: Array.from(tags.keys()),
+        publish: !!publish
+      });
+      if (confirmed(r) && r.video_id) {
+        save.requestId = '';
+        post.videoId = String(r.video_id);
+        post.updatedAt = String(r.updated_at_utc || '');
+        post.status = String(r.publish_status || '');
+        post.dirty = false;
+        posts.stale = true;
+        persistDraft();
+        renderComposeHead();
+        if (publish) {
+          say(msg, 'Published.', 'good');
+          showPublished(post.videoId, button);
+        } else {
+          say(msg, r.republish_required ? 'Draft saved. This post is no longer live — publish it again when ready.' : 'Draft saved.', 'good');
+        }
+      } else if (r && r.ok === false) {
+        save.requestId = '';
+        if (r.video_id) {
+          post.videoId = String(r.video_id);
+          if (r.stage !== 'post' && r.updated_at_utc) post.updatedAt = String(r.updated_at_utc);
+          if (r.stage !== 'post') { post.status = 'DRAFT'; posts.stale = true; }
+        }
+        persistDraft();
+        renderComposeHead();
+        say(msg, r.reason === 'REVISION_CONFLICT' && r.stage === 'post'
+          ? 'This post was changed elsewhere. Open it again from My posts to see the latest version.'
+          : stageMessage(r), 'danger');
+      } else {
+        throw new Error('unconfirmed');
+      }
+    } catch (e) {
+      if (!(e && e.sessionExpired)) {
+        say(msg, 'We could not confirm the result. Your post is kept here — tap ' + (publish ? 'Publish' : 'Save draft')
+          + ' again. It will not create a duplicate post.', 'warning');
+      }
+    } finally {
+      save.busy = false;
+      setButtonBusy(button, false);
+      renderComposeHead();
+      syncButtons();
+    }
+  }
+  function showPublished(videoId, trigger) {
+    var url = new URL('../', location.href);
+    url.searchParams.set('post', String(videoId).slice(0, 100));
+    $('publishedView').href = url.href;
+    openDialog($('publishedDialog'), trigger);
+  }
+
+  /* ------------------------------------------------------------ compose reset / load */
+  function resetCompose() {
+    releaseUrls();
+    media.gen += 1;
+    media.items = [];
+    media.postType = '';
+    post.videoId = ''; post.updatedAt = ''; post.status = ''; post.dirty = false;
+    save.requestId = '';
+    tags.clear();
+    $('caption').value = '';
+    $('mediaFiles').value = '';
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    renderAll();
+    say($('composeMessage'), '');
+  }
+  async function guardDraft() {
+    if (!post.dirty && !mediaBusy()) return true;
+    return askConfirm('Discard unsaved changes?', 'Your unsaved caption, tags or media on the current post will be lost.', 'Discard', true);
+  }
+  async function editPost(videoId, trigger) {
+    if (!(await guardDraft())) return;
+    say($('postsMessage'), 'Opening post…');
+    try {
+      var r = await call('post_get', { video_id: videoId });
+      if (!confirmed(r) || !r.post) throw new Error(friendly(r, 'This post could not be opened.'));
+      var p = r.post;
+      releaseUrls();
+      media.gen += 1;
+      media.postType = p.post_type;
+      media.items = (p.media || []).map(function (m, i) {
+        return {
+          id: 's' + media.gen + '-' + i, file: null, kind: m.media_kind || (p.post_type === 'VIDEO' ? 'VIDEO' : 'IMAGE'),
+          url: m.preview_url || '', serverUrl: m.preview_url || '', assetId: m.media_id,
+          state: m.ready === false ? 'pending' : 'ready', progress: m.ready === false ? 92 : 100, error: ''
+        };
+      });
+      post.videoId = p.video_id; post.updatedAt = p.updated_at_utc; post.status = p.publish_status; post.dirty = false;
+      save.requestId = '';
+      $('caption').value = p.caption || '';
+      tags.clear();
+      (p.tags || []).forEach(function (t) { tags.set(t.product_id, t); });
+      say($('postsMessage'), '');
+      showView('compose');
+      renderAll();
+      persistDraft();
+      if (mediaBusy()) startUploads();
+      say($('composeMessage'), p.publish_status === 'PUBLISHED'
+        ? 'Editing a live post. Changes go live when you tap Update live post.' : 'Editing your post.');
+      $('composeTitle').scrollIntoView({ block: 'start' });
+    } catch (e) {
+      if (!(e && e.sessionExpired)) say($('postsMessage'), e && e.uncertain ? 'Connection problem. Try again.' : String(e && e.message), 'danger');
+    }
+  }
+  function renderAll() {
+    renderComposeHead();
+    renderMedia();
+    renderCaption();
+    renderTags();
+  }
+
+  /* ------------------------------------------------------------ confirm dialog */
+  function askConfirm(title, text, okLabel, danger) {
+    return new Promise(function (resolve) {
+      var dialog = $('confirmDialog');
+      $('confirmTitle').textContent = title;
+      $('confirmText').textContent = text;
+      var ok = $('confirmOk');
+      ok.textContent = okLabel;
+      ok.className = 'sc-btn' + (danger ? ' sc-btn--danger' : '');
+      var result = false;
+      function finish(v) { result = v; dialog.close(); }
+      function onOk() { finish(true); }
+      function onCancel() { finish(false); }
+      ok.addEventListener('click', onOk);
+      $('confirmCancel').addEventListener('click', onCancel);
+      dialog.addEventListener('close', function () {
+        ok.removeEventListener('click', onOk);
+        $('confirmCancel').removeEventListener('click', onCancel);
+        resolve(result);
+      }, { once: true });
+      openDialog(dialog);
+      $('confirmCancel').focus();
+    });
+  }
+
+  /* ------------------------------------------------------------ my posts */
+  function postsQuery() {
+    var f = posts.filter;
+    return {
+      view: f === 'deleted' ? 'deleted' : 'active',
+      publish_status: f === 'deleted' || f === 'all' ? '' : f,
+      q: $('postSearch').value.trim()
+    };
+  }
+  function loadPosts(append) {
+    var seq = ++posts.seq;
+    var q = postsQuery();
+    q.limit = POSTS_PAGE;
+    q.offset = append ? (posts.next || 0) : 0;
+    if (!append) {
+      $('postList').setAttribute('aria-busy', 'true');
+      say($('postsMessage'), posts.loaded ? 'Refreshing…' : 'Loading your posts…');
+    }
+    $('btnMorePosts').disabled = true;
+    return call('posts_list', q).then(function (r) {
+      if (seq !== posts.seq) return;
+      if (!confirmed(r)) throw new Error(friendly(r, 'Your posts could not load.'));
+      posts.loaded = true;
+      posts.stale = false;
+      posts.items = append ? posts.items.concat(r.posts || []) : (r.posts || []);
+      posts.next = r.has_more ? r.next_offset : null;
+      posts.counts = r.counts || {};
+      posts.items.forEach(function (p) {
+        if (posts.selected.has(p.video_id)) posts.selected.set(p.video_id, p.updated_at_utc);
+      });
+      renderPosts();
+      if (!append && $('postsMessage').dataset.keep !== 'true') say($('postsMessage'), '');
+      $('postsMessage').dataset.keep = '';
+    }).catch(function (e) {
+      if (seq !== posts.seq || (e && e.sessionExpired)) return;
+      say($('postsMessage'), e && e.uncertain ? 'Connection problem. Try again.' : String(e && e.message), 'danger');
+    }).finally(function () {
+      if (seq === posts.seq) {
+        $('postList').removeAttribute('aria-busy');
+        $('btnMorePosts').disabled = false;
+      }
+    });
+  }
+  function renderCounts() {
+    var c = posts.counts || {};
+    var all = (c.PUBLISHED || 0) + (c.DRAFT || 0) + (c.HIDDEN || 0);
+    document.querySelectorAll('[data-count]').forEach(function (n) {
+      var key = n.dataset.count;
+      var v = key === 'all' ? all : (c[key] || 0);
+      n.textContent = posts.loaded ? String(v) : '';
+    });
+  }
+  function actionButton(label, cls, handler) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sc-btn ' + cls;
+    b.textContent = label;
+    b.addEventListener('click', function () { handler(b); });
+    return b;
+  }
+  function renderPosts() {
+    renderCounts();
+    var host = $('postList');
+    host.textContent = '';
+    var deletedView = posts.filter === 'deleted';
+    posts.items.forEach(function (p) {
+      var li = document.createElement('li');
+      li.className = 'dc-post';
+      li.dataset.selecting = String(posts.selecting);
+      li.setAttribute('aria-selected', String(posts.selected.has(p.video_id)));
+      if (posts.selecting) {
+        var check = document.createElement('label');
+        check.className = 'sc-check';
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = posts.selected.has(p.video_id);
+        cb.setAttribute('aria-label', 'Select post: ' + (p.caption || 'No caption').slice(0, 60));
+        cb.addEventListener('change', function () {
+          if (cb.checked) posts.selected.set(p.video_id, p.updated_at_utc);
+          else posts.selected.delete(p.video_id);
+          li.setAttribute('aria-selected', String(cb.checked));
+          renderBatch();
+        });
+        check.appendChild(cb);
+        li.appendChild(check);
+      }
+      var thumb = document.createElement('div');
+      thumb.className = 'dc-thumb';
+      if (p.thumbnail_url) {
+        var img = document.createElement('img');
+        img.src = p.thumbnail_url; img.alt = ''; img.loading = 'lazy';
+        img.addEventListener('error', function () { img.remove(); thumb.textContent = TYPE_LABEL[p.post_type] || 'Post'; });
+        thumb.appendChild(img);
+      } else {
+        thumb.textContent = TYPE_LABEL[p.post_type] || 'Post';
+      }
+      li.appendChild(thumb);
+      var body = document.createElement('div');
+      body.className = 'dc-post-body';
+      var tag = document.createElement('span');
+      tag.className = 'sc-tag';
+      tag.textContent = STATUS_LABEL[p.publish_status] || p.publish_status;
+      tag.dataset.tone = STATUS_TONE[p.publish_status] || '';
+      var cap = document.createElement('p');
+      cap.className = 'dc-post-caption';
+      cap.textContent = p.caption || 'No caption';
+      var meta = document.createElement('p');
+      meta.className = 'dc-post-meta';
+      meta.textContent = [
+        TYPE_LABEL[p.post_type] || 'Post',
+        p.media_count > 1 ? plural(p.media_count, 'item') : '',
+        p.tags && p.tags.length ? plural(p.tags.length, 'product') : 'No products tagged',
+        shortDate(p.updated_at_utc) ? 'Updated ' + shortDate(p.updated_at_utc) : ''
+      ].filter(Boolean).join(' · ');
+      body.appendChild(tag);
+      body.appendChild(cap);
+      body.appendChild(meta);
+      li.appendChild(body);
+      if (!posts.selecting) {
+        var actions = document.createElement('div');
+        actions.className = 'dc-post-actions';
+        var item = [{ video_id: p.video_id, expected_updated_at_utc: p.updated_at_utc }];
+        if (deletedView) {
+          actions.appendChild(actionButton('Restore', 'sc-btn--secondary', function (b) { runStatus('RESTORE', item, b); }));
+        } else {
+          actions.appendChild(actionButton('Edit', 'sc-btn--outline', function (b) { editPost(p.video_id, b); }));
+          if (p.publish_status === 'PUBLISHED') {
+            actions.appendChild(actionButton('Unpublish', 'sc-btn--secondary', function (b) { runStatus('UNPUBLISH', item, b); }));
+          } else {
+            actions.appendChild(actionButton('Publish', 'sc-btn--secondary', function (b) { runStatus('PUBLISH', item, b); }));
+          }
+          actions.appendChild(actionButton('Delete', 'sc-btn--danger', function (b) { confirmDelete(item, b); }));
+        }
+        li.appendChild(actions);
+      }
+      host.appendChild(li);
+    });
+    var empty = !posts.items.length;
+    $('postsEmpty').hidden = !empty || !posts.loaded;
+    if (empty) {
+      var searching = !!$('postSearch').value.trim();
+      $('postsEmptyTitle').textContent = searching ? 'No matching posts' : deletedView ? 'No deleted posts' : 'No posts here yet';
+      $('postsEmptyCopy').textContent = searching ? 'Try another search.' : deletedView ? 'Deleted posts can be restored from here.' : 'Create a post to see it here.';
+    }
+    $('btnMorePosts').hidden = posts.next == null;
+    renderBatch();
+  }
+  function renderBatch() {
+    var n = posts.selected.size;
+    var deletedView = posts.filter === 'deleted';
+    $('batchBar').hidden = !posts.selecting;
+    $('btnSelect').setAttribute('aria-pressed', String(posts.selecting));
+    $('btnSelect').textContent = posts.selecting ? 'Done' : 'Select';
+    $('batchCount').textContent = n + ' selected';
+    $('btnBulkUnpublish').hidden = deletedView;
+    $('btnBulkDelete').hidden = deletedView;
+    $('btnBulkRestore').hidden = !deletedView;
+    $('btnBulkUnpublish').disabled = !n || posts.busy;
+    $('btnBulkDelete').disabled = !n || posts.busy;
+    $('btnBulkRestore').disabled = !n || posts.busy;
+  }
+  function selectedItems() {
+    var out = [];
+    posts.selected.forEach(function (rev, id) { out.push({ video_id: id, expected_updated_at_utc: rev }); });
+    return out;
+  }
+  function confirmDelete(items, trigger) {
+    var n = items.length;
+    askConfirm(n === 1 ? 'Delete this post?' : 'Delete ' + n + ' posts?',
+      (n === 1 ? 'This post is' : 'These ' + n + ' posts are')
+        + ' removed from Discover and from My posts. Media, caption and tags are kept, and you can restore '
+        + (n === 1 ? 'it' : 'them') + ' from the Deleted tab.',
+      n === 1 ? 'Delete post' : 'Delete ' + n + ' posts', true).then(function (ok) {
+      if (ok) runStatus('DELETE', items, trigger);
+    });
+  }
+  var ACTION_DONE = { UNPUBLISH: 'unpublished', PUBLISH: 'published', DELETE: 'deleted', RESTORE: 'restored' };
+  var ACTION_SAME = { UNPUBLISH: 'already not live', PUBLISH: 'already live', DELETE: 'already deleted', RESTORE: 'already restored' };
+  function runStatus(action, items, trigger) {
+    if (posts.busy || !items.length) return;
+    posts.busy = true;
+    renderBatch();
+    if (trigger) setButtonBusy(trigger, true, 'Working…');
+    say($('postsMessage'), 'Updating ' + plural(items.length, 'post') + '…');
+    call('posts_status', { action: action, items: items }).then(function (r) {
+      if (!confirmed(r) || !Array.isArray(r.results)) {
+        if (r && r.ok === false) { say($('postsMessage'), friendly(r, 'Nothing was changed.'), 'danger'); return; }
+        throw new Error('unconfirmed');
+      }
+      var failed = [];
+      r.results.forEach(function (res) {
+        if (res.status === 'done' || res.status === 'unchanged' || res.status === 'skipped') posts.selected.delete(res.video_id);
+        else if (res.status === 'failed') failed.push(res);
+      });
+      var lines = [];
+      if (r.done) lines.push(plural(r.done, 'post') + ' ' + ACTION_DONE[action] + '.');
+      if (r.unchanged) lines.push(plural(r.unchanged, 'post') + ' ' + (r.unchanged === 1 ? 'was ' : 'were ') + ACTION_SAME[action] + '.');
+      if (failed.length) {
+        lines.push(plural(failed.length, 'post') + ' could not be changed and ' + (failed.length === 1 ? 'is' : 'are') + ' still selected: ' + (failed[0].message || failed[0].reason));
+      }
+      if (posts.selected.size === 0 && posts.selecting && !failed.length) posts.selecting = false;
+      if (r.done && post.videoId && r.results.some(function (res) { return res.video_id === post.videoId && res.status === 'done'; })) {
+        var mine = r.results.filter(function (res) { return res.video_id === post.videoId; })[0];
+        post.status = mine.publish_status;
+        post.updatedAt = mine.updated_at_utc;
+        if (post.status === 'DELETED') resetCompose();
+        else { renderComposeHead(); persistDraft(); }
+      }
+      if (failed.length && posts.selecting === false && items.length > 1) posts.selecting = true;
+      say($('postsMessage'), lines.join('\n'), failed.length ? 'warning' : 'good');
+      $('postsMessage').dataset.keep = 'true';
+      return loadPosts(false);
+    }).catch(function (e) {
+      if (e && e.sessionExpired) return;
+      say($('postsMessage'), 'We could not confirm the result. Refreshing your posts — check them before trying again.', 'warning');
+      $('postsMessage').dataset.keep = 'true';
+      return loadPosts(false);
+    }).finally(function () {
+      posts.busy = false;
+      if (trigger && trigger.isConnected) setButtonBusy(trigger, false);
+      renderBatch();
+    });
+  }
+
+  /* ------------------------------------------------------------ events */
+  $('tabCompose').addEventListener('click', function () { showView('compose'); });
+  $('tabPosts').addEventListener('click', function () { showView('posts'); });
+  $('mediaFiles').addEventListener('change', function () {
+    var files = $('mediaFiles').files;
+    if (files && files.length) chooseFiles(files);
+    $('mediaFiles').value = '';
   });
-  $('caption').addEventListener('input', updateCaptionCount);
-  $('productSearch').addEventListener('input', function () { renderPicker($('productSearch').value); });
-  $('btnTagProducts').addEventListener('click', function () {
-    openProducts(!$('productPanel').classList.contains('open'));
+  $('btnRetry').addEventListener('click', function () { startUploads(); });
+  $('caption').addEventListener('input', function () { renderCaption(); markDirty(); });
+  $('tagSection').addEventListener('toggle', function () {
+    if ($('tagSection').open && !cat.loaded) searchCatalog(false);
   });
-  $('btnOpenPosts').addEventListener('click', function () { openPosts(true); });
-  $('btnOpenPostsRow').addEventListener('click', function () { openPosts(true); });
-  $('btnDraft').addEventListener('click', doSaveDraft);
-  $('btnPublish').addEventListener('click', doPublish);
-  $('btnNew').addEventListener('click', reset);
-  $('libQ').addEventListener('change', loadLibrary);
-  $('libQ').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { e.preventDefault(); loadLibrary(); }
+  $('productSearch').addEventListener('input', function () {
+    clearTimeout(cat.timer);
+    cat.timer = setTimeout(function () { searchCatalog(false); }, 300);
+  });
+  $('productSearch').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); clearTimeout(cat.timer); searchCatalog(false); }
+  });
+  $('btnMoreProducts').addEventListener('click', function () { searchCatalog(true); });
+  $('btnDraft').addEventListener('click', function () { submit(false, $('btnDraft')); });
+  $('btnPublish').addEventListener('click', function () { submit(true, $('btnPublish')); });
+  $('btnNew').addEventListener('click', function () {
+    guardDraft().then(function (ok) { if (ok) resetCompose(); });
+  });
+  $('publishedNew').addEventListener('click', function () { $('publishedDialog').close(); resetCompose(); });
+  $('postTabs').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-filter]');
+    if (!b || posts.busy) return;
+    posts.filter = b.dataset.filter;
+    posts.selected.clear();
+    document.querySelectorAll('#postTabs [data-filter]').forEach(function (n) {
+      n.setAttribute('aria-pressed', String(n === b));
+    });
+    loadPosts(false);
+  });
+  $('postSearch').addEventListener('input', function () {
+    clearTimeout(posts.timer);
+    posts.timer = setTimeout(function () { loadPosts(false); }, 350);
+  });
+  $('btnMorePosts').addEventListener('click', function () { loadPosts(true); });
+  $('btnSelect').addEventListener('click', function () {
+    posts.selecting = !posts.selecting;
+    if (!posts.selecting) posts.selected.clear();
+    renderPosts();
+  });
+  $('btnBulkCancel').addEventListener('click', function () {
+    posts.selecting = false;
+    posts.selected.clear();
+    renderPosts();
+  });
+  $('btnSelectPage').addEventListener('click', function () {
+    posts.items.forEach(function (p) { posts.selected.set(p.video_id, p.updated_at_utc); });
+    renderPosts();
+  });
+  $('btnBulkUnpublish').addEventListener('click', function () { runStatus('UNPUBLISH', selectedItems(), $('btnBulkUnpublish')); });
+  $('btnBulkRestore').addEventListener('click', function () { runStatus('RESTORE', selectedItems(), $('btnBulkRestore')); });
+  $('btnBulkDelete').addEventListener('click', function () { confirmDelete(selectedItems(), $('btnBulkDelete')); });
+  $('menuBtn').addEventListener('click', function () { openDialog($('navDialog'), $('menuBtn')); });
+  document.querySelectorAll('[data-close]').forEach(function (b) {
+    b.addEventListener('click', function () { b.closest('dialog').close(); });
+  });
+  document.querySelectorAll('[data-signout]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      guardDraft().then(function (ok) {
+        if (!ok) return;
+        try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) {}
+        window.ArabistaDiscoverBeforeSignIn = null;
+        api.signOut();
+      });
+    });
+  });
+  window.addEventListener('beforeunload', function (e) {
+    if (mediaBusy() || save.busy) { e.preventDefault(); e.returnValue = ''; }
   });
 
-  fetch('../connection.json', { cache: 'no-store' })
-    .then(function (r) { return r.json(); })
-    .then(function (cfg) {
-      var url = (cfg && (cfg.publicCustomerFacadeUrl || cfg.devAppsScriptWebAppUrl)) || '';
-      return ArabistaV243Bridge.mount(url);
-    })
-    .then(function () { return loadCatalog(); })
-    .then(function () { setPhase(0, 'Add photos or a video'); })
-    .catch(function (e) { say(e.message || 'Could not connect Create Post.', true); });
+  /* ------------------------------------------------------------ start */
+  if (!restoreDraft()) renderAll();
+  api.ready.then(function () {
+    say($('connection'), '');
+    $('connection').hidden = true;
+  }, function () {
+    say($('connection'), 'Could not connect to Seller Center. Check your connection and reload the page.', 'danger');
+  });
 })();
-  </script>
+</script>
 </body>
 </html>
