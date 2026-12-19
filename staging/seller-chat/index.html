@@ -896,11 +896,12 @@ function createOperation(){
   async function fetchMedia(m, i) {
     var k = mediaKey(m, i);
     var cached = state.media[k];
-    if (cached && cached.ok) return cached;
+    if (cached && cached.ok && (!cached.exp || cached.exp > Date.now())) return cached;
     var res = await rpc('media', { message_id: m.id, index: i });
     if (!res.ok) throw new Error(res.reason || 'media_unavailable');
     var out = { ok: true, mode: res.media.mode, mime: res.media.mime_type, name: res.media.file_name };
-    if (res.media.mode === 'inline') out.url = blobUrl(res.media);
+    if (res.media.mode === 'url') { out.url = res.media.url; out.exp = Date.now() + (Number(res.media.expires_in_s || 600) - 60) * 1000; }
+    else if (res.media.mode === 'inline') out.url = blobUrl(res.media);
     else if (res.media.mode === 'stream') out.embed = res.media.embed_url;
     else out.processing = true;
     if (!out.processing) state.media[k] = out;

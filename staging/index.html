@@ -19441,11 +19441,34 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
         else if (!ev.shiftKey && document.activeElement === f[f.length - 1]) { ev.preventDefault(); f[0].focus(); }
       });
       if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', function () {
-          if (S.open) rootEl.style.setProperty('--v259c-vh', Math.round(window.visualViewport.height) + 'px');
-        });
+        window.visualViewport.addEventListener('resize', fitViewport);
+        window.visualViewport.addEventListener('scroll', fitViewport);
       }
+      input.addEventListener('focus', function () { setTimeout(fitViewport, 60); setTimeout(fitViewport, 350); });
       return els;
+    }
+    function isMobileChat() { return matchMedia('(max-width:760px)').matches; }
+    /* iOS pans the visual viewport when the keyboard opens; pin the overlay to it so the panel stays put. */
+    function fitViewport() {
+      if (!els || !S.open) return;
+      var vv = window.visualViewport, st = els.root.style;
+      if (!vv || !isMobileChat()) { st.top = ''; st.bottom = ''; st.height = ''; st.removeProperty('--v259c-vh'); return; }
+      st.setProperty('--v259c-vh', Math.round(vv.height) + 'px');
+      st.top = Math.round(vv.offsetTop) + 'px'; st.bottom = 'auto'; st.height = Math.round(vv.height) + 'px';
+    }
+    function lockPage(lock) {
+      var b = document.body.style;
+      if (lock) {
+        if (S.pageLock) return;
+        S.pageLock = { y: window.scrollY || 0, position: b.position, top: b.top, left: b.left, right: b.right, width: b.width };
+        document.documentElement.style.overflow = 'hidden';
+        if (isMobileChat()) { b.position = 'fixed'; b.top = -S.pageLock.y + 'px'; b.left = '0'; b.right = '0'; b.width = '100%'; }
+      } else if (S.pageLock) {
+        var p = S.pageLock; S.pageLock = null;
+        b.position = p.position; b.top = p.top; b.left = p.left; b.right = p.right; b.width = p.width;
+        document.documentElement.style.overflow = '';
+        window.scrollTo(0, p.y);
+      }
     }
     function autosize() { if (!els) return; var t = els.input; t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight + 2) + 'px'; }
     function say(text, bad) { if (!els) return; els.status.textContent = text || ''; els.status.className = 'v259c-status' + (bad ? ' bad' : ''); }
@@ -19530,10 +19553,14 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
         wrap.replaceChildren(E('div', { class: 'v259c-att-ph', text: 'Loading…' }));
         var k = m.id + ':' + a.index;
         var hit = S.media[k];
+        if (hit && hit.exp && hit.exp <= Date.now()) hit = null;
         var p = hit ? Promise.resolve(hit) : rpc('media', { message_id: m.id, index: a.index }).then(function (res) {
           if (!res.ok) throw new Error(res.reason || 'media_unavailable');
           var md = res.media, out = { mode: md.mode };
-          if (md.mode === 'inline') {
+          if (md.mode === 'url') {
+            out.url = md.url;
+            out.exp = Date.now() + (Number(md.expires_in_s || 600) - 60) * 1000;
+          } else if (md.mode === 'inline') {
             var bin = atob(md.data_base64), arr = new Uint8Array(bin.length);
             for (var i = 0; i < bin.length; i += 1) arr[i] = bin.charCodeAt(i);
             out.url = URL.createObjectURL(new Blob([arr], { type: md.mime_type || 'image/jpeg' }));
@@ -19800,8 +19827,8 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       S.returnFocus = document.activeElement;
       S.open = true;
       els.root.hidden = false;
-      if (window.visualViewport) els.root.style.setProperty('--v259c-vh', Math.round(window.visualViewport.height) + 'px');
-      document.documentElement.style.overflow = 'hidden';
+      lockPage(true);
+      fitViewport();
       renderGate();
       if (isIdentitySignedIn()) {
         if (S.owner !== state.identityCustomerId) { resetThread(); S.owner = state.identityCustomerId; }
@@ -19818,7 +19845,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       saveDraft();
       S.open = false;
       els.root.hidden = true;
-      document.documentElement.style.overflow = '';
+      lockPage(false);
       schedule(30000);
       if (!silent && S.returnFocus && S.returnFocus.isConnected) { try { S.returnFocus.focus({ preventScroll: true }); } catch (e) {} }
     }
