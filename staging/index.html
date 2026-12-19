@@ -8457,7 +8457,7 @@ body.is-discover .site-tabs{z-index:45!important}
 #checkout-view-complete[hidden],#checkout-view-addresses[hidden],#checkout-view-address-form[hidden]{display:none!important}
 #commerce-basket-items .commerce-basket-item img,#checkout-item-list .checkout-item img{object-fit:contain}
 #commerce-price-note,#commerce-variant .commerce-set-note,#product-sheet .product-preview-label{display:none!important}
-#checkout-view>.checkout-disclaimer,#checkout-payment-confirm,#checkout-new-attempt,
+#checkout-view>.checkout-disclaimer,#checkout-view-main>.checkout-disclaimer,#checkout-payment-confirm,#checkout-new-attempt,
 #checkout-submission-note{display:none!important}
 #checkout-payment-methods input{pointer-events:none}
 #checkout-place-order:disabled{opacity:.65!important;cursor:not-allowed}
@@ -12823,8 +12823,8 @@ function closeShopDetail() {
     if(chat){chat.disabled=false;chat.title='Chat with Arabista about this product';
       chat.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();
         var p=v248Exact.ctx&&v248Exact.ctx.product;v259Chat.open(p?{product:p}:{});});}
-    var banner=root.querySelector('#checkout-view>.checkout-disclaimer');
-    if(banner)banner.remove();
+    root.querySelectorAll('#checkout-view>.checkout-disclaimer,#checkout-view-main>.checkout-disclaimer')
+      .forEach(function(banner){banner.remove();});
     var closeRef=function(){v248XCloseAll();};
     var click=function(id,fn){var n=v248X(id);if(n)n.addEventListener('click',fn);};
     click('sheet-backdrop',closeRef);
@@ -15495,6 +15495,11 @@ function closeShopDetail() {
     $('v248CheckoutOpen').focus({preventScroll:true});
   }
   function v248OpenCheckout(){
+    // This layer is a non-paying preview; with sandbox checkout on, Cart opens the checkout that can pay.
+    if(window.__ARABISTA_V251_SANDBOX_CHECKOUT__===true&&lines().length&&typeof v248XInit==='function'&&v248XInit()){
+      v248XOpenCheckout();
+      return;
+    }
     if(isIdentitySignedIn())loadIdentityProfile(false);
     var layer=$('v248CheckoutLayer');
     if(!layer||!layer.hidden)return;
