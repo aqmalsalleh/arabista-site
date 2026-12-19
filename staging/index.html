@@ -10866,7 +10866,8 @@ body.is-discover .site-tabs{z-index:45!important}
       + '<div class="orders-payment-row"><span>Shipping</span><strong>' + ooEscape_(shipping) + '</strong></div>'
       + '<div class="orders-payment-row total"><span>Order Total</span><strong>' + (ooRm_(v.totalSen) || '\u2014') + '</strong></div>'
       + '<p class="orders-payment-method">' + ooEscape_(v.paymentMethod || 'Payment') + ' \u00b7 ' + ooEscape_(v.paymentState || '\u2014') + '</p></section>'
-      + '<section class="orders-panel orders-contact-panel"><div class="orders-contact-top"><div><strong>Need Help?</strong><p>Contact us about this order.</p></div>'
+      + '<section class="orders-panel orders-contact-panel"><div class="orders-contact-top"><div><strong>Need Help?</strong><p>Contact us about this order.'
+      + (typeof v259Store !== 'undefined' && v259Store && v259Store.hoursLine() ? ' ' + ooEscape_(v259Store.hoursLine()) + '.' : '') + '</p></div>'
       + '<button type="button" class="orders-button primary" data-order-action="contact" data-order-id="' + key + '">' + ooIcon_('chat') + 'Contact Us</button></div></section>'
       + (status === 'to-pay' && !v.simulated ? '<button type="button" class="orders-button gold" style="width:100%;min-height:45px" data-order-action="pay" data-order-id="' + key + '">Pay Now</button>' : '')
       + (status === 'completed' || cancelled ? '<button type="button" class="orders-button soft" style="width:100%;min-height:45px;margin-top:8px" data-order-action="again" data-order-id="' + key + '">Buy Again</button>' : '');
@@ -14056,6 +14057,7 @@ function closeShopDetail() {
     var footer=v248X('checkout-place-order');if(footer){footer.disabled=!v251CanSubmitPurchase();footer.textContent=v251PurchaseBusy?'Preparing payment…':'Proceed to Secure Payment';}
     if(v251PurchaseMessage)v248XText('checkout-footer-note',v251PurchaseMessage);
     v248Exact.shadow.querySelectorAll('#checkout-payment-methods input').forEach(function(n){n.disabled=true;});
+    if(typeof v259Store!=='undefined'&&v259Store)v259Store.applyCheckout(v248Exact.shadow);
     if(typeof v258!=='undefined'&&v258)v258.render();
   }
   function v248XQuoteComplete(payload){
@@ -14170,6 +14172,7 @@ function closeShopDetail() {
       !!(v248Exact.quote&&v258.valid(v248Exact.quote)&&!v248Exact.quoting&&lines().length) &&
       !!(delivery&&delivery.recipient_name&&delivery.recipient_phone_e164&&
         delivery.address_line_1&&delivery.city&&delivery.state&&/^\d{5}$/.test(delivery.postcode||'')) &&
+      !(typeof v259Store!=='undefined'&&v259Store&&v259Store.blocked()) &&
       !v251PurchaseBusy;
   }
   function v251SetPurchaseMessage(text){
@@ -14203,6 +14206,8 @@ function closeShopDetail() {
       request.recipient_phone_e164=state.identityPhone;
     call('arabistaDevMultilineCheckoutExecute',request,function(saved){
       if(saved&&saved.ok===false&&(saved.reason==='payable_changed_requote'||v258.p2aRefusal(saved))){v251PurchaseBusy=false;v251SetPurchaseMessage('Your total changed. Please review it before payment.');v258.requote();return;}
+      // Store availability refusals happen before any order, stock hold or payment is created.
+      if(saved&&saved.ok===false&&typeof v259Store!=='undefined'&&v259Store&&v259Store.refused(saved)){v251PurchaseBusy=false;v251SetPurchaseMessage(saved.message||'New orders are not available right now.');return;}
       if(!saved||saved.ok!==true||!saved.order_id||!saved.checkout_id){
         try{if(paymentTab&&!paymentTab.closed)paymentTab.close();}catch(e){}
         v251SetPurchaseMessage('Order outcome could not be confirmed. Please keep this session and contact staff before retrying.');
@@ -14257,6 +14262,7 @@ function closeShopDetail() {
   function v248XOpenCheckout(){
     if(!lines().length)return;
     if(isIdentitySignedIn())loadIdentityProfile(false);
+    if(typeof v259Store!=='undefined'&&v259Store)v259Store.refresh(false);
     v248XShow('checkout');
     // v2.51: version-gated payment stays disabled until an authoritative quote.
     if(!v248Exact.quote||!v258.valid(v248Exact.quote)){invalidateQuote();v248XRequestQuote();}
@@ -19419,7 +19425,9 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       var close = B('×', 'v259c-x', function () { closePanel(); }, { 'aria-label': 'Close chat' });
       var panel = E('section', { class: 'v259c-panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'v259cTitle', tabindex: '-1' }, [
         E('header', { class: 'v259c-head' }, [E('div', {}, [E('h2', { id: 'v259cTitle', text: 'Chat with Arabista' }),
-          E('p', { text: 'Your conversation is saved to your account.' })]), close]),
+          E('p', { text: 'Your conversation is saved to your account.' }),
+          (function () { var line = typeof v259Store !== 'undefined' && v259Store ? v259Store.hoursLine() : '';
+            return E('p', { id: 'v259cHours', hidden: !line, text: line }); }())]), close]),
         gate, log, form
       ]);
       var backdrop = B('', 'v259c-backdrop', function () { closePanel(); }, { 'aria-label': 'Close chat', tabindex: '-1' });
@@ -19894,12 +19902,212 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     return { boot: boot, open: openPanel, close: closePanel, identityChanged: identityChanged, catalogReady: catalogReady };
   }());
 
+  /* v2.59 Stage 6E storefront settings: shop profile, store availability and payment methods.
+     The server enforces maintenance, paused checkout and payment availability; this keeps the page truthful. */
+  var v259Store = (function () {
+    var RPC = 'arabistaDevStorefrontSettingsV259';
+    var DEFAULT_NAME = 'Arabista Official';
+    var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    var REFRESH_MS = 60000;
+    var S = { view: null, loading: false, last: 0, overlay: null, overlayDismissed: false, booted: false };
+    function availability() { return S.view && S.view.availability || null; }
+    function profile() { return S.view && S.view.profile || null; }
+    function shopName() { var p = profile(); return p && p.shop_name || DEFAULT_NAME; }
+    // Before settings load, only FPX is offered: it is the only method checkout can create and verify.
+    function channelEnabled(id) {
+      if (!S.view) return id === 'INTERNET_BANKING_FPX';
+      return ((S.view.payments && S.view.payments.channels) || []).some(function (c) { return c.id === id; });
+    }
+    function blockMessage() {
+      var a = availability();
+      if (!a) return '';
+      if (a.maintenance && a.maintenance.on) return a.maintenance.message;
+      if (a.checkout_paused && a.checkout_paused.on) return a.checkout_paused.message;
+      if (a.payments_available === false) return 'Online payment is temporarily unavailable, so new orders cannot be placed.';
+      return '';
+    }
+    function hoursLine() {
+      var p = profile();
+      var h = p && p.hours;
+      if (!h || !Array.isArray(h.days) || h.days.length !== 7) return '';
+      var groups = [];
+      h.days.forEach(function (d, i) {
+        var label = d && d.open ? d.from + '–' + d.to : '';
+        var g = groups[groups.length - 1];
+        if (g && g.label === label) g.end = i; else groups.push({ start: i, end: i, label: label });
+      });
+      var open = groups.filter(function (g) { return g.label; }).map(function (g) {
+        return (g.start === g.end ? DAYS[g.start] : DAYS[g.start] + '–' + DAYS[g.end]) + ' ' + g.label;
+      });
+      if (!open.length) return '';
+      return 'Replies ' + open.join(', ') + ' (Malaysia time)' + (h.note ? '. ' + h.note : '');
+    }
+    function applyProfile() {
+      var name = shopName();
+      if (name !== DEFAULT_NAME) document.title = name + ' — Shop';
+      var mark = document.querySelector('.fyp-logo');
+      if (mark) mark.setAttribute('aria-label', name);
+      var chatHours = document.getElementById('v259cHours');
+      if (chatHours) { var line = hoursLine(); chatHours.textContent = line; chatHours.hidden = !line; }
+    }
+    function applyCheckout(root) {
+      if (!root || !root.querySelector) return;
+      root.querySelectorAll('#checkout-payment-methods input[name="checkout-preview-payment"]').forEach(function (input) {
+        var label = input.closest('label');
+        if (label) label.style.display = channelEnabled(input.value) ? '' : 'none';
+      });
+      var heading = root.querySelector('[data-v259-shop-heading]');
+      if (!heading) {
+        root.querySelectorAll('.checkout-section > h3').forEach(function (h) {
+          if (!heading && String(h.textContent || '').trim() === DEFAULT_NAME) heading = h;
+        });
+        if (heading) heading.setAttribute('data-v259-shop-heading', '');
+      }
+      if (heading) {
+        while (heading.firstChild) heading.removeChild(heading.firstChild);
+        var logo = profile() && profile().logo_url;
+        if (logo) {
+          var img = document.createElement('img');
+          img.src = logo; img.alt = ''; img.width = 22; img.height = 22;
+          img.style.cssText = 'width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:-5px;margin-right:8px';
+          heading.appendChild(img);
+        }
+        heading.appendChild(document.createTextNode(shopName()));
+      }
+      var note = root.querySelector('#v259-store-note');
+      var msg = blockMessage();
+      if (!note && msg) {
+        var fieldset = root.querySelector('#checkout-payment-methods');
+        if (fieldset && fieldset.parentNode) {
+          note = document.createElement('p');
+          note.id = 'v259-store-note'; note.className = 'commerce-line-warning'; note.setAttribute('role', 'status');
+          fieldset.parentNode.insertBefore(note, fieldset.nextSibling);
+        }
+      }
+      if (note) { note.textContent = msg; note.hidden = !msg; }
+    }
+    function returningFromPayment() {
+      try { var q = new URLSearchParams(location.search || ''); return q.get('doku_return') === '1' || q.get('doku_return') === 'true'; }
+      catch (e) { return false; }
+    }
+    function contactBlock(p) {
+      var c = p.contact || {};
+      var links = [];
+      function link(text, href) {
+        var a = document.createElement('a');
+        a.textContent = text; a.href = href; a.rel = 'noopener';
+        a.style.cssText = 'color:#702a40;font-weight:600;text-decoration:none';
+        links.push(a);
+      }
+      var wa = String(c.whatsapp || '').replace(/\D/g, '');
+      if (wa) link('WhatsApp ' + c.whatsapp, 'https://wa.me/' + wa);
+      var tel = String(c.phone || '').replace(/[^\d+]/g, '');
+      if (tel) link('Call ' + c.phone, 'tel:' + tel);
+      if (c.email) link(String(c.email), 'mailto:' + String(c.email));
+      if (!links.length && !p.business_name) return null;
+      var wrap = document.createElement('div');
+      wrap.style.cssText = 'margin-top:26px;padding-top:18px;border-top:1px solid #e6dccd;font-size:12px;line-height:1.7;color:#6d5d52';
+      if (p.business_name) { var b = document.createElement('div'); b.textContent = p.business_name; wrap.appendChild(b); }
+      links.forEach(function (a) { var d = document.createElement('div'); d.appendChild(a); wrap.appendChild(d); });
+      var hours = hoursLine();
+      if (hours) { var h = document.createElement('div'); h.textContent = hours; wrap.appendChild(h); }
+      return wrap;
+    }
+    function hideOverlay() { if (S.overlay) { S.overlay.remove(); S.overlay = null; } }
+    function showOverlay(message) {
+      if (S.overlayDismissed || returningFromPayment()) return;
+      if (S.overlay) { S.overlay.querySelector('[data-v259-msg]').textContent = message; return; }
+      var o = document.createElement('div');
+      o.id = 'v259StoreMaintenance';
+      o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'v259StoreMaintTitle');
+      o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:#faf6ef;color:#2b211c;text-align:center;font-family:inherit';
+      var box = document.createElement('div');
+      box.style.cssText = 'max-width:420px;width:100%';
+      var p = profile() || {};
+      if (p.logo_url) {
+        var logo = document.createElement('img');
+        logo.src = p.logo_url; logo.alt = ''; logo.width = 56; logo.height = 56;
+        logo.style.cssText = 'display:block;width:56px;height:56px;margin:0 auto 14px;border-radius:50%;object-fit:cover';
+        box.appendChild(logo);
+      }
+      var brand = document.createElement('p');
+      brand.textContent = shopName();
+      brand.style.cssText = 'margin:0 0 ' + (p.tagline ? '6px' : '18px') + ';font:500 15px/1.2 "Cormorant Garamond",Georgia,serif;letter-spacing:.18em;text-transform:uppercase;color:#b39257';
+      var tagline = null;
+      if (p.tagline) {
+        tagline = document.createElement('p');
+        tagline.textContent = p.tagline;
+        tagline.style.cssText = 'margin:0 0 18px;font-size:12px;color:#8a7a6e';
+      }
+      var title = document.createElement('h1');
+      title.id = 'v259StoreMaintTitle'; title.textContent = 'We will be back shortly';
+      title.style.cssText = 'margin:0 0 12px;font:500 34px/1.1 "Cormorant Garamond",Georgia,serif;color:#702a40';
+      var msg = document.createElement('p');
+      msg.setAttribute('data-v259-msg', ''); msg.textContent = message;
+      msg.style.cssText = 'margin:0 0 26px;font-size:14px;line-height:1.6;color:#6d5d52';
+      var orders = document.createElement('button');
+      orders.type = 'button'; orders.textContent = 'View my orders';
+      orders.style.cssText = 'display:block;width:100%;min-height:46px;margin:0 0 10px;border:0;border-radius:999px;background:#702a40;color:#fff;font:600 14px/1 inherit;cursor:pointer';
+      orders.addEventListener('click', function () {
+        S.overlayDismissed = true; hideOverlay();
+        show('orders', { skipIdentityGate: !!(state.grant || isIdentitySignedIn()) });
+      });
+      var again = document.createElement('button');
+      again.type = 'button'; again.textContent = 'Check again';
+      again.style.cssText = 'display:block;width:100%;min-height:46px;border:1px solid #d9cbb6;border-radius:999px;background:transparent;color:#2b211c;font:600 14px/1 inherit;cursor:pointer';
+      again.addEventListener('click', function () { refresh(true); });
+      box.appendChild(brand); if (tagline) box.appendChild(tagline);
+      box.appendChild(title); box.appendChild(msg); box.appendChild(orders); box.appendChild(again);
+      var contact = contactBlock(p);
+      if (contact) box.appendChild(contact);
+      o.appendChild(box);
+      document.body.appendChild(o);
+      S.overlay = o;
+      try { again.focus(); } catch (e) {}
+    }
+    function paint() {
+      applyProfile();
+      var a = availability();
+      if (a && a.maintenance && a.maintenance.on) showOverlay(a.maintenance.message);
+      else { var wasUp = !!S.overlay; hideOverlay(); S.overlayDismissed = false; if (wasUp) { try { location.reload(); } catch (e) {} return; } }
+      if (typeof v248Exact !== 'undefined' && v248Exact && v248Exact.shadow) {
+        applyCheckout(v248Exact.shadow);
+        if (v248Exact.current === 'checkout') v248XRenderCheckout();
+      }
+    }
+    function accept(view) {
+      if (!view || view.ok !== true || !view.availability) return;
+      S.view = view; S.last = Date.now(); paint();
+    }
+    function refresh(force) {
+      if (S.loading || (!force && Date.now() - S.last < REFRESH_MS)) return;
+      S.loading = true;
+      call(RPC, {}, function (view) { S.loading = false; accept(view); }, function () { S.loading = false; S.last = Date.now(); });
+    }
+    // Server refusals during checkout carry the authoritative availability.
+    function refused(res) {
+      var r = String(res && res.reason || '');
+      if (['store_maintenance', 'checkout_paused', 'payment_unavailable'].indexOf(r) < 0) return false;
+      if (S.view && res.store_availability) { S.view.availability = res.store_availability; paint(); }
+      else refresh(true);
+      return true;
+    }
+    function boot() {
+      if (S.booted) return;
+      S.booted = true;
+      refresh(true);
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refresh(false); });
+    }
+    return { boot: boot, refresh: refresh, refused: refused, applyCheckout: applyCheckout, hoursLine: hoursLine,
+      blocked: function () { return !!blockMessage(); }, blockMessage: blockMessage };
+  }());
+
   window.addEventListener('arabista-v247-preview-ready', bootStaffProductPreview_);
   // A — paint approved shell immediately; backend work is asynchronous.
   startShellImmediately();
   // Shop-first visits skip Discover snapshot/media work until needed.
   bootPagesBridgeIfNeeded()
-    .then(function () { startBackendModules(); v259Chat.boot(); })
+    .then(function () { startBackendModules(); v259Chat.boot(); v259Store.boot(); })
     .catch(function (err) {
       var bridgeReason = String(err && err.message || err || 'bridge_failed');
       if (shopCatalogPending_) showShopCatalogError('Shop is temporarily unavailable. Please try again later.');
