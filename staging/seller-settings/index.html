@@ -537,7 +537,10 @@ function createOperation(){
   var DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   var CHANNEL_STATE = {
     ENABLED: ['Enabled', 'good'], DISABLED: ['Disabled', ''], INTEGRATION_INCOMPLETE: ['Integration incomplete', 'warning'],
-    AWAITING_ACTIVATION: ['Awaiting provider activation', 'warning']
+    AWAITING_ACTIVATION: ['Awaiting provider activation', 'warning'], AWAITING_PROVIDER_ACTIVATION: ['Awaiting provider activation', 'warning'],
+    SANDBOX_VERIFIED: ['Sandbox verified', 'good'], SANDBOX_UNAVAILABLE: ['Sandbox unavailable', 'danger'],
+    CONFIGURATION_INCOMPLETE: ['Configuration incomplete', 'warning'], VERIFICATION_FAILED: ['Verification failed', 'danger'],
+    NOT_VERIFIED: ['Not verified yet', 'warning']
   };
   var INT_STATE = {
     VERIFIED: ['Verified', 'good'], CONFIGURED: ['Configured', ''], DISABLED: ['Disabled', ''],
@@ -928,24 +931,61 @@ function createOperation(){
   RENDER.payments = function (body) {
     var v = sectionValues('payments');
     var boxes = {};
-    var list = el('div', {}, v.channels.map(function (c) {
-      var st = CHANNEL_STATE[c.state] || [c.state, ''];
-      var sw = switchEl(c.enabled ? 'Offered' : 'Not offered', c.enabled, { disabled: !c.can_enable, 'aria-label': 'Offer ' + c.label });
+    function channelDetail(c) {
+      var bits = [];
+      if (c.verification && c.verification.result) {
+        bits.push('Last sandbox check ' + when(c.verification.at_utc) + ': ' + c.verification.result.toLowerCase().replace(/_/g, ' ')
+          + (c.verification.detail ? ' (' + c.verification.detail + ')' : '') + '.');
+      } else if (c.readiness_detail) bits.push(c.readiness_detail);
+      if (c.settled && c.settled.count) bits.push(c.settled.count + ' settled sandbox payment(s), last ' + when(c.settled.last_at_utc) + '.');
+      if (c.min_sen) bits.push('Minimum ' + rm(c.min_sen) + '.');
+      return bits.join(' ');
+    }
+    function channelRow(c) {
+      var st = CHANNEL_STATE[c.state] || [String(c.state || '').replace(/_/g, ' ').toLowerCase(), ''];
+      var sw = switchEl(c.enabled ? 'Offered' : 'Not offered', c.stored_enabled && c.can_enable, { disabled: !c.can_enable, 'aria-label': 'Offer ' + c.label });
       sw.input.addEventListener('change', function () { sw.root.lastChild.textContent = sw.input.checked ? 'Offered' : 'Not offered'; });
       boxes[c.id] = sw.input;
+      var detail = el('p', { class: 'se-muted', text: channelDetail(c) });
+      var verifyBtn = c.can_verify ? button('Run sandbox check', 'sc-btn--outline', async function (b) {
+        if (dirty()) { say($('sectionMsg'), 'Save or discard your changes before running a check.', 'warning'); return; }
+        setButtonBusy(b, true, 'Checking…');
+        try {
+          var r = await rpc('payment_channel_verify', { channel: c.id });
+          if (r && r.ok) {
+            state.session.sections.payments = r.values;
+            if (r.storefront) state.session.storefront = r.storefront;
+            renderIndex(); renderSection();
+            say($('sectionMsg'), c.label + ': ' + (r.result === 'VERIFIED' ? 'DOKU sandbox accepted a test payment request. Nothing was charged.'
+              : r.result === 'UNAVAILABLE' ? 'DOKU sandbox does not offer this method for this merchant yet' + (r.detail ? ' (' + r.detail + ')' : '') + '.'
+              : 'The check was inconclusive' + (r.detail ? ' (' + r.detail + ')' : '') + '.'), r.result === 'VERIFIED' ? 'good' : 'warning');
+            return;
+          }
+          detail.textContent = refusal(r, 'The check did not run.');
+        } catch (e) { if (!e.sessionExpired) detail.textContent = errorText(e); }
+        finally { if (b.isConnected) setButtonBusy(b, false); }
+      }) : null;
       return el('div', { class: 'se-channel', 'data-field': 'enabled.' + c.id }, [
         el('div', { style: 'display:grid;gap:4px;min-width:0' }, [el('strong', { text: c.label }),
-          el('div', { class: 'se-tags' }, [tag(st[0], st[1]), c.sandbox_only && c.can_enable ? tag('Sandbox only', 'warning') : null])]),
-        sw.root, el('p', { text: c.note }), el('span', { class: 'se-err', hidden: true })
+          el('div', { class: 'se-tags' }, [tag(st[0], st[1]), c.readiness_warning ? tag('Latest check inconclusive', 'warning') : null,
+            c.sandbox_only && c.can_enable ? tag('Sandbox only', 'warning') : null])]),
+        sw.root, el('p', { text: c.note }), detail,
+        verifyBtn ? el('div', { class: 'se-foot-actions' }, [verifyBtn]) : null,
+        el('span', { class: 'se-err', hidden: true })
       ]);
-    }));
+    }
+    var cats = (v.categories || [{ id: '', label: 'Payment methods' }]);
+    var groups = cats.map(function (cat) {
+      var rows = v.channels.filter(function (c) { return !cat.id || c.category === cat.id; });
+      if (!rows.length) return null;
+      return el('div', { class: 'se-card' }, [el('h3', { text: cat.label }), el('div', {}, rows.map(channelRow))]);
+    });
     body.append(
       el('div', { class: 'se-card' }, [el('h3', { text: 'Payment methods at checkout' }),
-        el('p', { class: 'se-muted', text: 'Customers only see methods that are switched on and fully supported. Each payment is verified with the provider before an order is marked paid; the method shown on an order is the one DOKU reports.' }),
-        list]),
-      el('div', { class: 'se-card' }, [el('h3', { text: 'Coming later' }),
-        el('p', { class: 'se-muted', text: 'Touch \u2019n Go, GrabPay and ShopeePay need provider verification and settlement support before they can be offered. Card instalments (IPP) and pay-later options are planned for a later stage.' })])
+        el('p', { class: 'se-muted', text: 'Customers only see methods that are switched on, sandbox-verified and above their minimum amount. Each payment is verified with DOKU before an order is marked paid; the method shown on an order is the one DOKU reports. Switching a method off stops new payments only — payments already started can still finish.' }),
+        el('p', { class: 'se-muted', text: '“Run sandbox check” sends one small DOKU sandbox payment request that is never paid or settled, to confirm DOKU offers the method to this merchant. Production is enabled separately.' })])
     );
+    groups.forEach(function (g) { if (g) body.appendChild(g); });
     state.form = { collect: function () {
       var en = {}; Object.keys(boxes).forEach(function (k) { en[k] = boxes[k].checked; }); return { enabled: en };
     } };
@@ -995,16 +1035,22 @@ function createOperation(){
     if (h.awaiting_check.length) {
       card.appendChild(el('p', { class: 'se-muted', text: 'These orders reached DOKU. “Check payment” asks DOKU once (read-only) and releases the stock only if DOKU confirms the payment expired, failed or was never created.' }));
       card.appendChild(el('ul', { class: 'se-list' }, h.awaiting_check.map(function (o) {
-        var msg = el('small', { text: 'Deadline passed ' + when(o.expired_at_utc) + ' · ' + rm(o.payable_sen) });
-        var btn = button('Check payment', 'sc-btn--outline', async function (b) {
+        var msg = el('small', { text: 'Deadline passed ' + when(o.expired_at_utc) + ' · ' + rm(o.payable_sen) + (o.channel_label ? ' · ' + o.channel_label : '') });
+        async function check(b, confirmWord) {
           setButtonBusy(b, true, 'Checking…');
           try {
-            var r = await rpc('expiry_check', { order_id: o.order_id });
+            var r = await rpc('expiry_check', { order_id: o.order_id, confirm: confirmWord || '' });
             msg.textContent = refusal(r, 'The check did not finish.');
-            if (r && r.ok && r.released) setTimeout(function () { loadHolds(card); }, 1200);
+            if (r && r.ok && (r.released || (r.settlement && r.settlement.order_paid))) setTimeout(function () { loadHolds(card); }, 1200);
+            if (r && r.ok && r.result === 'CARD_UNCONFIRMED' && r.confirm && !confirmWord) {
+              setButtonBusy(b, false);
+              var word = await askConfirm({ title: 'Release without a final card answer?', text: r.impact || r.message, ok: 'Release stock', word: r.confirm, danger: true });
+              if (word) await check(b, word);
+            }
           } catch (e) { if (!e.sessionExpired) msg.textContent = errorText(e) + ' Nothing was released.'; }
           finally { if (b.isConnected) setButtonBusy(b, false); }
-        });
+        }
+        var btn = button('Check payment', 'sc-btn--outline', function (b) { check(b, ''); });
         return el('li', {}, [el('strong', { text: o.order_number || o.order_id }), btn, msg]);
       })));
     }

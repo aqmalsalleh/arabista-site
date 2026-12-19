@@ -10665,7 +10665,7 @@ body.is-discover .site-tabs{z-index:45!important}
     }
     var provider = ooUpper_(pay.provider);
     // Technical provider identifiers stay in diagnostics, not customer order details.
-    var method = /^DOKU/.test(provider) ? 'Online payment' : 'Payment';
+    var method = ooText_(pay.method_label).trim() || (/^DOKU/.test(provider) ? 'Online payment' : 'Payment');
     var items = (Array.isArray(order.items) ? order.items : []).map(function (item) {
       var identity = item && item.order_identity;
       var qty = Number(item && (item.qty != null ? item.qty : item.quantity));
@@ -11087,12 +11087,12 @@ body.is-discover .site-tabs{z-index:45!important}
     $('orders-preview-track-close').focus({ preventScroll: true });
   }
 
-  /* Pay Now only reuses the existing sandbox DOKU create button (same user-click path as checkout). */
+  /* Pay Now opens checkout for this saved order so the customer chooses the payment method there. */
   function ooPayEligible_(vm) {
-    var v = ooView_(vm), btn = $('btnDokuCreate');
+    var v = ooView_(vm);
     return !!(v && v.detail && v.status === 'to-pay' && !v.simulated && !v.paySettled
-      && window.__ARABISTA_V251_SANDBOX_CHECKOUT__ === true
-      && btn && !btn.disabled && state.last && state.last.order_id === vm.orderId);
+      && window.__ARABISTA_V251_SANDBOX_CHECKOUT__ === true && typeof v259Pay !== 'undefined' && v259Pay
+      && state.grant && state.last && state.last.order_id === vm.orderId);
   }
   function ooPay_(vm) {
     var v = ooView_(vm);
@@ -11102,17 +11102,15 @@ body.is-discover .site-tabs{z-index:45!important}
       return;
     }
     if (!ooPayEligible_(vm)) { ooToast_('Payment is not available for this order.'); return; }
-    ooToast_('Opening secure payment\u2026', 6000);
-    $('btnDokuCreate').click();
-    var attempts = 0;
-    var watch = setInterval(function () {
-      attempts += 1;
-      var busyNode = $('cartBusy');
-      if (busyNode && busyNode.hidden !== true && attempts < 14) return;
-      clearInterval(watch);
-      var note = $('quoteNotice') ? $('quoteNotice').textContent : '';
-      if (/unavailable|failed/i.test(note)) ooToast_('Payment could not be started. Please try again later.');
-    }, 1500);
+    v259Pay.setRetry({ order_id: state.last.order_id, checkout_id: state.last.checkout_id,
+      order_number: state.last.order_number || '', payable_sen: state.last.payable_sen != null ? state.last.payable_sen : null });
+    if (typeof v248XInit === 'function' && v248XInit()) {
+      v248XShow('checkout');
+      v248XShowCheckoutView_('main');
+      v248XRenderCheckout();
+    } else {
+      ooToast_('Payment is not available for this order.');
+    }
   }
   function ooOpenOrder_(vm) {
     if (ownerOrders_.opening) return;
@@ -12897,6 +12895,7 @@ function closeShopDetail() {
     }
     click('checkout-complete-return',function(){
       v248XShowCheckoutView_('main');
+      v248XRenderCheckout();
     });
     click('checkout-view-order',function(){
       show('orders',{skipIdentityGate:!!(state.grant||isIdentitySignedIn())});
@@ -14054,9 +14053,11 @@ function closeShopDetail() {
     if(error){error.hidden=!v248Exact.quoteError;error.textContent=v248Exact.quoteError||'';}
     var retry=v248X('checkout-shipping-retry');
     if(retry)retry.hidden=!!quote||v248Exact.quoting||!lines().length;
-    var footer=v248X('checkout-place-order');if(footer){footer.disabled=!v251CanSubmitPurchase();footer.textContent=v251PurchaseBusy?'Preparing payment…':'Proceed to Secure Payment';}
+    var payReady=typeof v259Pay!=='undefined'&&v259Pay;
+    var footer=v248X('checkout-place-order');if(footer){footer.disabled=!v251CanSubmitPurchase();footer.textContent=v251PurchaseBusy?'Preparing payment…':(payReady&&v259Pay.retryOrder()?'Pay for this order':'Proceed to Secure Payment');}
     if(v251PurchaseMessage)v248XText('checkout-footer-note',v251PurchaseMessage);
-    v248Exact.shadow.querySelectorAll('#checkout-payment-methods input').forEach(function(n){n.disabled=true;});
+    if(payReady)v259Pay.render(v248Exact.shadow);
+    else v248Exact.shadow.querySelectorAll('#checkout-payment-methods input').forEach(function(n){n.disabled=true;});
     if(typeof v259Store!=='undefined'&&v259Store)v259Store.applyCheckout(v248Exact.shadow);
     if(typeof v258!=='undefined'&&v258)v258.render();
   }
@@ -14163,12 +14164,25 @@ function closeShopDetail() {
     var viewBtn=v248X('checkout-view-order');
     if(viewBtn)viewBtn.hidden=!opts.paid;
     var back=v248X('checkout-complete-return');
-    if(back)back.textContent=opts.paid?'Continue shopping':'Return to checkout';
+    if(back)back.textContent=opts.backText||(opts.paid?'Continue shopping':'Return to checkout');
+    var again=v248X('v259f-check-again');
+    if(!again&&back&&back.parentNode&&opts.checkAgain){
+      again=v248XElement('button','checkout-secondary','Check payment status again');
+      again.id='v259f-check-again';again.type='button';again.style.marginTop='10px';
+      again.addEventListener('click',function(){v251ReconcileAfterReturn_();});
+      back.parentNode.insertBefore(again,back);
+    }
+    if(again)again.hidden=!opts.checkAgain;
   }
   function v251CanSubmitPurchase(){
     var delivery=checkoutDeliveryFields_();
-    return window.__ARABISTA_V251_SANDBOX_CHECKOUT__===true &&
-      !!(window.ArabistaV243Bridge&&typeof window.ArabistaV243Bridge.call==='function') &&
+    var bridge=window.__ARABISTA_V251_SANDBOX_CHECKOUT__===true &&
+      !!(window.ArabistaV243Bridge&&typeof window.ArabistaV243Bridge.call==='function');
+    var pay=typeof v259Pay!=='undefined'&&v259Pay;
+    if(!pay||!pay.ready())return false;
+    // A saved order is paid again with another method; it is not a new order, so paused checkout does not apply.
+    if(pay.retryOrder())return bridge&&!v251PurchaseBusy;
+    return bridge &&
       !!(v248Exact.quote&&v258.valid(v248Exact.quote)&&!v248Exact.quoting&&lines().length) &&
       !!(delivery&&delivery.recipient_name&&delivery.recipient_phone_e164&&
         delivery.address_line_1&&delivery.city&&delivery.state&&/^\d{5}$/.test(delivery.postcode||'')) &&
@@ -14183,14 +14197,24 @@ function closeShopDetail() {
     try{
       var parsed=new URL(String(value||''));
       return parsed.protocol==='https:' &&
-        ['sandbox.doku.com','pay.doku.com','api-sandbox.doku.com']
+        ['sandbox.doku.com','pay.doku.com','api-sandbox.doku.com','api-uat.doku.com','app-uat.doku.com']
         .indexOf(parsed.hostname.toLowerCase())>=0?parsed.href:'';
     }catch(err){return '';}
   }
   function v251BeginSandboxPurchase(event){
     if(event)event.preventDefault();
+    var method=typeof v259Pay!=='undefined'&&v259Pay?v259Pay.selection():null;
     if(!v251CanSubmitPurchase()){
-      if(!checkoutDeliveryFields_())v251SetPurchaseMessage('Add a delivery address before payment.');
+      if(!method)v251SetPurchaseMessage('Choose a payment method.');
+      else if(method.channel==='INTERNET_BANKING_FPX'&&!v259Pay.ready())v251SetPurchaseMessage('Choose your bank for FPX.');
+      else if(!checkoutDeliveryFields_())v251SetPurchaseMessage('Add a delivery address before payment.');
+      return;
+    }
+    var retryOrder=v259Pay.retryOrder();
+    if(retryOrder){
+      v251PurchaseBusy=true;
+      v251SetPurchaseMessage('Starting your '+method.label+' payment. Please do not submit again.');
+      v251StartPayment_(retryOrder,method,true);
       return;
     }
     var submittedLines=JSON.stringify(lines()),submittedRevision=quoteRevision;
@@ -14228,35 +14252,80 @@ function closeShopDetail() {
         v251SetPurchaseMessage('Order saved. Secure My Order access must be recovered before starting payment.');
         return;
       }
-      call('arabistaV243PublicPrepareSandboxPayment',{
-        order_id:saved.order_id,checkout_id:saved.checkout_id
-      },function(result){
-        var pay=result&&result.doku&&typeof result.doku==='object'?result.doku:result;
-        var url=v251ProviderPaymentUrl((pay&&pay.payment_url)||(result&&result.payment_url));
-        if(!result||result.ok!==true||!url){
-          try{if(paymentTab&&!paymentTab.closed)paymentTab.close();}catch(e){}
-          v251SetPurchaseMessage('Order saved; payment could not be started. No payment success is assumed. Contact staff to reconcile this order.');
-          return;
-        }
-        var footer=v248X('checkout-footer'),link=v248X('v251-payment-link');
-        if(footer&&!link){
-          link=v248XElement('a');link.id='v251-payment-link';
-          link.target='_blank';link.rel='noopener noreferrer';
-          link.textContent='Open secure DOKU payment';footer.appendChild(link);
-        }
-        if(link)link.href=url;
-        v251SetPurchaseMessage('Payment initiated. Only verified DOKU settlement confirms your order; the payment return alone is not proof.');
-        // Navigate in-place so the DOKU return keeps the buyer's session proof.
-        try{window.location.assign(url);}catch(navigationErr){
-          v251SetPurchaseMessage('Use Open secure DOKU payment to continue; returning from DOKU still requires verified settlement.');
-        }
-      },function(){
-        try{if(paymentTab&&!paymentTab.closed)paymentTab.close();}catch(e){}
-        v251SetPurchaseMessage('Order saved; payment response is uncertain. Please contact staff. Do not submit another order.');
-      });
+      v251StartPayment_(saved,method,false);
     },function(){
       try{if(paymentTab&&!paymentTab.closed)paymentTab.close();}catch(e){}
       v251SetPurchaseMessage('Checkout response is uncertain. Please keep this session and contact staff before retrying.');
+    });
+  }
+  // Refusals after which the saved order can safely be paid with another (or the same) method.
+  var V259F_RETRYABLE={doku_create_failed:1,payment_in_progress:1,payment_channel_unavailable:1,payment_amount_below_minimum:1,
+    fpx_bank_required:1,fpx_bank_offline:1,fpx_bank_unknown:1,bank_list_unavailable:1,payment_method_required:1,
+    payment_method_unknown:1,payment_status_uncertain:1,checkout_lock_unavailable:1};
+  function v251PaymentLink_(url,text){
+    var footer=v248X('checkout-footer'),link=v248X('v251-payment-link');
+    if(footer&&!link){
+      link=v248XElement('a');link.id='v251-payment-link';
+      link.target='_blank';link.rel='noopener noreferrer';footer.appendChild(link);
+    }
+    if(link){link.href=url;link.textContent=text||'Open secure DOKU payment';link.hidden=!url;}
+  }
+  /* DOKU device_info hints for app-switch wallets and BNPL: coarse platform, browser and OS names only. */
+  function v251DeviceInfo_(){
+    var ua=String((navigator&&navigator.userAgent)||'');
+    var os=/Android/i.test(ua)?'Android':/iPhone|iPad|iPod/i.test(ua)?'iOS':/Windows/i.test(ua)?'Windows':/Mac OS X/i.test(ua)?'macOS':/Linux/i.test(ua)?'Linux':'';
+    var browser=/Edg\//.test(ua)?'Edge':/SamsungBrowser/.test(ua)?'Samsung Internet':/CriOS|Chrome\//.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'';
+    var platform=os==='Android'?'ANDROID':os==='iOS'?'IOS':'WEB';
+    return {platform:platform,browser:browser,os:os};
+  }
+  function v251StartPayment_(saved,method,retry){
+    call('arabistaV243PublicPrepareSandboxPayment',{
+      order_id:saved.order_id,checkout_id:saved.checkout_id,
+      channel:method.channel,bank_code:method.bank_code||'',retry:retry===true,device:v251DeviceInfo_()
+    },function(result){
+      v251PurchaseBusy=false;
+      var pay=result&&result.doku&&typeof result.doku==='object'?result.doku:result;
+      var url=v251ProviderPaymentUrl((pay&&pay.payment_url)||(result&&result.payment_url));
+      var reason=String((result&&result.reason)||(pay&&pay.reason)||'');
+      if(result&&result.ok===true&&url){
+        v251PurchaseBusy=true;
+        v259Pay.clearRetry();
+        v251PaymentLink_(url,'Continue to '+method.label);
+        v251SetPurchaseMessage('Continuing to '+method.label+'. Only DOKU\u2019s verified confirmation marks your order paid; returning to this page is not proof.');
+        // Navigate in-place so the DOKU return keeps the buyer's session proof.
+        try{window.location.assign(url);}catch(navigationErr){
+          v251SetPurchaseMessage('Use Continue to '+method.label+' below. Returning from DOKU still requires verified confirmation.');
+        }
+        return;
+      }
+      if(reason==='payment_already_successful'){
+        v259Pay.clearRetry();
+        v251SetPurchaseMessage('DOKU already shows a successful payment for this order. Confirming it now\u2026');
+        v251ReconcileAfterReturn_();
+        return;
+      }
+      if(V259F_RETRYABLE[reason]){
+        v259Pay.setRetry(saved);
+        var msg=(result&&result.message)||(pay&&pay.message)||'';
+        if(reason==='payment_in_progress'){
+          var open=v251ProviderPaymentUrl(pay&&pay.payment_url);
+          v251PaymentLink_(open,'Continue the open payment');
+          msg='Your earlier payment for this order is still open with DOKU. Continue it, or wait until it expires before choosing another method.';
+        }else if(reason==='doku_create_failed'){
+          msg=method.label+' could not be started for this order. Nothing was charged. Choose another method or try again.';
+        }else if(reason==='payment_status_uncertain'){
+          msg='DOKU could not confirm your earlier payment yet. Nothing new was started. Try again in a moment.';
+        }
+        v251SetPurchaseMessage(msg||'This payment method is not available right now. Your order is saved; choose another method.');
+        return;
+      }
+      try{v248X('v251-payment-link')&&(v248X('v251-payment-link').hidden=true);}catch(e){}
+      v251SetPurchaseMessage(reason==='payment_attempts_exhausted'
+        ?'This order has reached its payment attempt limit. Please contact us with your order number.'
+        :'Order saved; payment could not be started. No payment success is assumed. Contact staff to reconcile this order.');
+    },function(){
+      v251PurchaseBusy=false;
+      v251SetPurchaseMessage('Order saved; payment response is uncertain. Please contact staff. Do not submit another order.');
     });
   }
   function v248XOpenCheckout(){
@@ -17591,9 +17660,12 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       var dokuRpc = (window.ArabistaV243Bridge && typeof window.ArabistaV243Bridge.call === 'function')
         ? 'arabistaV243PublicPrepareSandboxPayment'
         : 'arabistaDevMultilineDokuCreatePaymentV242';
+      var chosen = typeof v259Pay !== 'undefined' && v259Pay ? v259Pay.selection() : null;
       call(dokuRpc, {
         order_id: state.last.order_id,
-        checkout_id: state.last.checkout_id
+        checkout_id: state.last.checkout_id,
+        channel: chosen ? chosen.channel : '',
+        bank_code: chosen ? chosen.bank_code : ''
       }, function (x) {
         busy('cartBusy', false);
         var dokuPayload = (x && x.doku && typeof x.doku === 'object') ? x.doku : x;
@@ -17815,6 +17887,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
           order_number: result.order_number || state.last.order_number
         });
         persistPurchaseSession();
+        if (typeof v259Pay !== 'undefined' && v259Pay) v259Pay.clearRetry();
         v251ShowCheckoutOutcome_({
           paid: true,
           title: 'Payment confirmed',
@@ -17824,18 +17897,34 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
         });
         return;
       }
+      var orderText = state.last.order_number ? ('Order ' + state.last.order_number) : '';
+      if (result && result.ok === true && result.outcome === 'DEV_MULTILINE_DOKU_PAID_AFTER_RELEASE') {
+        v251ShowCheckoutOutcome_({ paid: false, title: 'Payment received late', orderText: orderText,
+          message: 'DOKU reports your payment after this order\u2019s reservation ended. Our team will review it and contact you. Do not pay again.' });
+        return;
+      }
+      if (result && result.ok === true && result.retry_allowed === true && typeof v259Pay !== 'undefined' && v259Pay) {
+        v259Pay.setRetry(state.last);
+        v251ShowCheckoutOutcome_({ paid: false, title: 'Payment not completed', orderText: orderText,
+          backText: 'Choose a payment method',
+          message: (result.provider_status === 'EXPIRED' ? 'This payment expired before it was completed.' : 'This payment was not completed.')
+            + ' Nothing was charged for it. Your order is still saved — choose a payment method to try again.' });
+        return;
+      }
       var pending = !!(result && (
         String(result.payment_status || result.status || '').toUpperCase().indexOf('PEND') >= 0 ||
+        result.provider_status === 'PENDING' ||
         result.reason === 'payment_pending' || result.outcome === 'PENDING'
       ));
       v251ShowCheckoutOutcome_({
         paid: false,
         title: pending ? 'Payment pending' : 'Payment not confirmed',
-        orderText: state.last.order_number ? ('Order ' + state.last.order_number) : '',
+        orderText: orderText,
+        checkAgain: pending || !!(result && /retrieve_(uncertain|failed)/.test(String(result.reason || ''))),
         message: pending
-          ? 'DOKU has not verified settlement yet. Keep this session and wait before retrying.'
+          ? 'DOKU has not confirmed this payment yet. If you were sent to an app or bank to approve it, finish there, then check again.'
           : ('Payment was not verified'
-            + (result && result.reason ? (': ' + result.reason) : '')
+            + (result && result.reason ? (': ' + String(result.reason).replace(/_/g, ' ')) : '')
             + '. No Paid state is assumed from the redirect.')
       });
     }, function () {
@@ -20099,7 +20188,203 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refresh(false); });
     }
     return { boot: boot, refresh: refresh, refused: refused, applyCheckout: applyCheckout, hoursLine: hoursLine,
-      blocked: function () { return !!blockMessage(); }, blockMessage: blockMessage };
+      blocked: function () { return !!blockMessage(); }, blockMessage: blockMessage,
+      payments: function () { return S.view && S.view.payments || null; } };
+  }());
+
+  /* v2.59 Stage 6F checkout payment methods: grouped by category, the customer's own FPX bank, DOKU minimums,
+     and paying the same saved order again with another method. The server re-checks every rule. */
+  var v259Pay = (function () {
+    var KEY = 'arabista_v259f_method';
+    var RETRY_KEY = 'arabista_v259f_retry';
+    var MARKS = { fpx: ['FPX', '#1d3c78', '#fff'], cards: ['CARD', '#2b211c', '#fff'], tng: ['TNG', '#0b5cd5', '#fff'],
+      grabpay: ['Grab', '#00b14f', '#fff'], shopeepay: ['Shopee', '#ee4d2d', '#fff'], atome: ['atome', '#f0fa5a', '#1b1b1b'],
+      spaylater: ['SPayLater', '#ee4d2d', '#fff'], grabpaylater: ['PayLater', '#00b14f', '#fff'] };
+    var CAT_ORDER = ['ONLINE_BANKING', 'CARD', 'EWALLET', 'BNPL', 'IPP'];
+    var CAT_LABEL = { ONLINE_BANKING: 'Online banking', CARD: 'Card', EWALLET: 'E-wallet', BNPL: 'Buy now, pay later', IPP: 'Instalments' };
+    var S = { sel: null, bank: '', banks: null, banksLoading: false, banksError: '', retry: null, sig: '' };
+    try { S.sel = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { S.sel = null; }
+    try { S.retry = JSON.parse(sessionStorage.getItem(RETRY_KEY) || 'null'); } catch (e2) { S.retry = null; }
+    if (S.sel && S.sel.bank_code) S.bank = String(S.sel.bank_code);
+    function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S.sel)); } catch (e) {} }
+    function channels() {
+      var p = typeof v259Store !== 'undefined' && v259Store ? v259Store.payments() : null;
+      return p && Array.isArray(p.channels) ? p.channels : null;
+    }
+    function retryOrder() {
+      var r = S.retry;
+      return r && state.grant && state.last && state.last.order_id === r.order_id && state.last.checkout_id === r.checkout_id ? r : null;
+    }
+    function amount() {
+      var r = retryOrder();
+      if (r) return Number(r.payable_sen);
+      return v248Exact.quote ? Number(v248Exact.quote.payable_sen) : null;
+    }
+    function find(id) { return (channels() || []).filter(function (c) { return c.id === id; })[0] || null; }
+    function belowMin(c) { var a = amount(); return a != null && isFinite(a) && c.min_sen && a < c.min_sen; }
+    function current() { var c = S.sel && find(S.sel.channel); return c && !belowMin(c) ? c : null; }
+    function bankActive(code) { return (S.banks || []).some(function (b) { return b.code === code && b.status === 'ACTIVE'; }); }
+    function ready() { var c = current(); return !!c && (!c.needs_bank || bankActive(S.bank)); }
+    function selection() { var c = current(); return c ? { channel: c.id, bank_code: c.needs_bank ? S.bank : '', label: c.label } : null; }
+    function refresh() { S.sig = ''; if (v248Exact.current === 'checkout') v248XRenderCheckout(); }
+    function loadBanks(force) {
+      if (S.banksLoading || (S.banks && !force)) return;
+      S.banksLoading = true; S.banksError = '';
+      call('arabistaDevPaymentFpxBanksV259F', {}, function (r) {
+        S.banksLoading = false;
+        if (r && r.ok && Array.isArray(r.banks)) S.banks = r.banks;
+        else S.banksError = (r && r.message) || 'The bank list could not be loaded.';
+        refresh();
+      }, function () { S.banksLoading = false; S.banksError = 'The bank list could not be loaded.'; refresh(); });
+    }
+    function detail(c) {
+      if (belowMin(c)) return 'Available for orders from ' + money(c.min_sen);
+      if (c.needs_bank) return 'Pay from your Malaysian bank account';
+      if (c.hosted_card_form) return (c.schemes || []).join(' · ') + ' · entered on DOKU\u2019s secure page with 3-D Secure';
+      if (c.bnpl) return 'Approval and repayment terms are set by ' + c.label;
+      if (c.app_switch) return 'Continue in ' + c.short + ' to approve';
+      return '';
+    }
+    function mark(c) {
+      var m = MARKS[c.logo] || [String(c.short || c.label).slice(0, 6), '#efe8de', '#4a3b30'];
+      var s = document.createElement('span');
+      s.className = 'v259f-mark'; s.setAttribute('aria-hidden', 'true');
+      s.textContent = m[0]; s.style.background = m[1]; s.style.color = m[2];
+      return s;
+    }
+    function ensureStyle(root) {
+      if (root.querySelector('#v259f-pay-style')) return;
+      var st = document.createElement('style');
+      st.id = 'v259f-pay-style';
+      st.textContent = '#checkout-payment-methods input{pointer-events:auto}'
+        + '.v259f-cat{margin:14px 0 8px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#8a7a68}'
+        + '.v259f-cat:first-of-type{margin-top:4px}'
+        + '.checkout-payment-option{margin-bottom:8px}'
+        + '.checkout-payment-option span.v259f-main{flex-direction:row;align-items:center;gap:12px}'
+        + '.checkout-payment-option span.v259f-copy{flex-direction:column;gap:4px;min-width:0}'
+        + '.checkout-payment-option span.v259f-mark{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;min-width:52px;height:30px;padding:0 7px;border-radius:8px;font:700 10px/1 system-ui,-apple-system,sans-serif;letter-spacing:.02em;flex:0 0 auto}'
+        + '.checkout-payment-option.is-unavailable{opacity:.55;cursor:not-allowed}'
+        + '.v259f-note{margin:4px 0 12px;padding:10px 12px;border-radius:12px;background:#fbf7f0;border:1px solid #eadfcd;font-size:12px;line-height:1.5;color:#5b4a3d}'
+        + '.v259f-empty{margin:6px 0 12px;font-size:12px;color:#888}';
+      (root.firstElementChild ? root.insertBefore(st, root.firstElementChild) : root.appendChild(st));
+    }
+    function render(root) {
+      if (!root || !root.querySelector) return;
+      var fieldset = root.querySelector('#checkout-payment-methods');
+      if (!fieldset) return;
+      ensureStyle(root);
+      var list = channels();
+      var c0 = current();
+      if (c0 && c0.needs_bank && !S.banks && !S.banksError) loadBanks(false);
+      var r = retryOrder();
+      var sig = JSON.stringify([list, amount(), S.sel, S.bank, S.banks && S.banks.length, S.banksLoading, S.banksError, r && r.order_id]);
+      if (sig === S.sig && fieldset.getAttribute('data-v259f') === '1') return;
+      S.sig = sig;
+      fieldset.setAttribute('data-v259f', '1');
+      fieldset.disabled = false;
+      while (fieldset.firstChild) fieldset.removeChild(fieldset.firstChild);
+      var legend = document.createElement('legend'); legend.className = 'sr-only'; legend.textContent = 'Payment method';
+      fieldset.appendChild(legend);
+      var note = root.querySelector('#v259f-retry-note');
+      if (r) {
+        if (!note) {
+          note = document.createElement('p'); note.id = 'v259f-retry-note'; note.className = 'v259f-note'; note.setAttribute('role', 'status');
+          fieldset.parentNode.insertBefore(note, fieldset);
+        }
+        note.textContent = 'Order ' + (r.order_number || '') + ' is saved and its items are held for you. Choose a payment method to pay '
+          + money(r.payable_sen) + '.';
+        note.hidden = false;
+      } else if (note) note.hidden = true;
+      if (!list) {
+        var wait = document.createElement('p'); wait.className = 'v259f-empty'; wait.textContent = 'Loading payment methods\u2026';
+        fieldset.appendChild(wait);
+      } else if (!list.length) {
+        var none = document.createElement('p'); none.className = 'v259f-empty'; none.textContent = 'No payment method is available right now.';
+        fieldset.appendChild(none);
+      }
+      CAT_ORDER.forEach(function (cat) {
+        var rows = (list || []).filter(function (c) { return c.category === cat; });
+        if (!rows.length) return;
+        var h = document.createElement('p'); h.className = 'v259f-cat'; h.textContent = CAT_LABEL[cat] || cat;
+        fieldset.appendChild(h);
+        rows.forEach(function (c) {
+          var off = belowMin(c);
+          var picked = !!(S.sel && S.sel.channel === c.id) && !off;
+          var label = document.createElement('label');
+          label.className = 'checkout-payment-option' + (picked ? ' is-selected' : '') + (off ? ' is-unavailable' : '');
+          var main = document.createElement('span'); main.className = 'v259f-main';
+          main.appendChild(mark(c));
+          var copy = document.createElement('span'); copy.className = 'v259f-copy';
+          var strong = document.createElement('strong'); strong.textContent = c.label;
+          var small = document.createElement('small'); small.id = 'v259f-d-' + c.id; small.textContent = detail(c);
+          copy.appendChild(strong); copy.appendChild(small); main.appendChild(copy);
+          var input = document.createElement('input');
+          input.type = 'radio'; input.name = 'checkout-preview-payment'; input.value = c.id;
+          input.checked = picked; input.disabled = off; input.setAttribute('aria-describedby', small.id);
+          input.addEventListener('change', function () {
+            if (!input.checked) return;
+            S.sel = { channel: c.id, bank_code: S.bank };
+            save();
+            if (c.needs_bank) loadBanks(false);
+            refresh();
+          });
+          label.appendChild(main); label.appendChild(input);
+          fieldset.appendChild(label);
+        });
+      });
+      renderBanks(root, c0);
+    }
+    function renderBanks(root, c) {
+      var panel = root.querySelector('#checkout-fpx-panel');
+      if (!panel) return;
+      panel.hidden = !(c && c.needs_bank);
+      if (panel.hidden) return;
+      var select = root.querySelector('#checkout-fpx-bank');
+      var status = root.querySelector('#checkout-fpx-status');
+      var retry = root.querySelector('#checkout-fpx-retry');
+      panel.classList.toggle('is-loading', S.banksLoading);
+      if (select) {
+        while (select.firstChild) select.removeChild(select.firstChild);
+        var ph = document.createElement('option'); ph.value = ''; ph.textContent = S.banksLoading ? 'Loading banks\u2026' : 'Select your bank';
+        select.appendChild(ph);
+        (S.banks || []).forEach(function (b) {
+          var o = document.createElement('option');
+          o.value = b.code; o.textContent = b.name + (b.status === 'ACTIVE' ? '' : ' \u2014 currently offline');
+          o.disabled = b.status !== 'ACTIVE';
+          o.selected = b.code === S.bank && b.status === 'ACTIVE';
+          select.appendChild(o);
+        });
+        select.disabled = S.banksLoading || !S.banks;
+        if (!select.getAttribute('data-v259f')) {
+          select.setAttribute('data-v259f', '1');
+          select.addEventListener('change', function () {
+            S.bank = String(select.value || '');
+            if (S.sel) { S.sel.bank_code = S.bank; save(); }
+            refresh();
+          });
+        }
+      }
+      if (status) status.textContent = S.banksError || (S.banks && !bankActive(S.bank) ? 'Choose the bank you will pay from.' : '');
+      if (retry) {
+        retry.hidden = !S.banksError;
+        if (!retry.getAttribute('data-v259f')) {
+          retry.setAttribute('data-v259f', '1');
+          retry.addEventListener('click', function () { loadBanks(true); refresh(); });
+        }
+      }
+    }
+    function setRetry(order) {
+      if (!order || !order.order_id) return;
+      S.retry = { order_id: order.order_id, checkout_id: order.checkout_id, order_number: order.order_number || '',
+        payable_sen: order.payable_sen != null ? Number(order.payable_sen) : null };
+      try { sessionStorage.setItem(RETRY_KEY, JSON.stringify(S.retry)); } catch (e) {}
+      S.sig = '';
+    }
+    function clearRetry() {
+      S.retry = null; S.sig = '';
+      try { sessionStorage.removeItem(RETRY_KEY); } catch (e) {}
+    }
+    return { render: render, ready: ready, selection: selection, retryOrder: retryOrder, setRetry: setRetry, clearRetry: clearRetry };
   }());
 
   window.addEventListener('arabista-v247-preview-ready', bootStaffProductPreview_);

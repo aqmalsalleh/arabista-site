@@ -775,10 +775,16 @@ function createOperation(){
     var method = pay.channel_label ? pay.channel_label + ' via ' + pay.provider_label : pay.provider_label;
     var paymentSection = section('Payment', [kv([
       ['Status', PAYMENT_LABEL[d.payment_group] + ' · ' + String(pay.status || '').toLowerCase().replace(/_/g, ' ')],
-      ['Method', method + (pay.channel_recorded ? '' : ' (channel not recorded)')],
+      ['Method', method + (pay.channel_recorded ? '' : ' (channel not recorded)')
+        + (pay.channel_source === 'SETTLED' ? ' · confirmed by DOKU at settlement'
+          : pay.channel_source === 'PROVIDER_CONFIRMED' ? ' · reported by DOKU'
+          : pay.channel_source ? ' · chosen at checkout, not yet confirmed by DOKU' : '')],
       ['Evidence', pay.evidence_label],
       ['Amount', money(pay.amount_sen, cur)],
+      ['Payment started', pay.started_at ? when(pay.started_at) : null],
+      ['Last DOKU check', pay.last_checked_at ? when(pay.last_checked_at) : null],
       ['Settled', pay.settled_at ? when(pay.settled_at) : null],
+      ['Next step', pay.recovery ? pay.recovery.label : null],
       ['Transaction ref', copyable(pay.provider_payment_ref)],
       ['Payment order ref', copyable(pay.provider_order_ref)],
       ['Payment attempt', pay.payment_id || null],
