@@ -1221,6 +1221,16 @@ function createOperation(){
   });
   function autosize() { var t = $('txtBody'); t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight + 2) + 'px'; }
   $('txtBody').addEventListener('input', function () { autosize(); saveDraft(); });
+  $('txtBody').addEventListener('focus', function () {
+    scrollBottom(true);
+    setTimeout(function () { scrollBottom(true); }, 60);
+    setTimeout(function () { scrollBottom(true); }, 350);
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', function () {
+      if (document.activeElement === $('txtBody')) scrollBottom(true);
+    });
+  }
   $('txtBody').addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && !isMobile()) { ev.preventDefault(); $('composer').requestSubmit(); }
   });

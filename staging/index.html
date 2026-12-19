@@ -19441,20 +19441,32 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
         else if (!ev.shiftKey && document.activeElement === f[f.length - 1]) { ev.preventDefault(); f[0].focus(); }
       });
       if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', fitViewport);
-        window.visualViewport.addEventListener('scroll', fitViewport);
+        window.visualViewport.addEventListener('resize', function () { fitViewport(false); });
+        window.visualViewport.addEventListener('scroll', function () { fitViewport(false); });
       }
-      input.addEventListener('focus', function () { setTimeout(fitViewport, 60); setTimeout(fitViewport, 350); });
+      input.addEventListener('focus', function () {
+        scrollToLatest();
+        setTimeout(function () { fitViewport(true); }, 60);
+        setTimeout(function () { fitViewport(true); }, 350);
+      });
       return els;
     }
     function isMobileChat() { return matchMedia('(max-width:760px)').matches; }
-    /* iOS pans the visual viewport when the keyboard opens; pin the overlay to it so the panel stays put. */
-    function fitViewport() {
+    function scrollToLatest() {
+      if (!els || !els.log) return;
+      requestAnimationFrame(function () { els.log.scrollTop = els.log.scrollHeight; });
+    }
+    /* iOS pans the visual viewport when the keyboard opens; pin the overlay and keep the latest message visible. */
+    function fitViewport(toBottom) {
       if (!els || !S.open) return;
       var vv = window.visualViewport, st = els.root.style;
-      if (!vv || !isMobileChat()) { st.top = ''; st.bottom = ''; st.height = ''; st.removeProperty('--v259c-vh'); return; }
-      st.setProperty('--v259c-vh', Math.round(vv.height) + 'px');
-      st.top = Math.round(vv.offsetTop) + 'px'; st.bottom = 'auto'; st.height = Math.round(vv.height) + 'px';
+      if (!vv || !isMobileChat()) { st.top = ''; st.bottom = ''; st.height = ''; st.removeProperty('--v259c-vh'); if (toBottom) scrollToLatest(); return; }
+      var h = Math.round(vv.height);
+      var shrank = S.lastVh && h < S.lastVh - 40;
+      S.lastVh = h;
+      st.setProperty('--v259c-vh', h + 'px');
+      st.top = Math.round(vv.offsetTop) + 'px'; st.bottom = 'auto'; st.height = h + 'px';
+      if (toBottom || shrank) scrollToLatest();
     }
     function lockPage(lock) {
       var b = document.body.style;
