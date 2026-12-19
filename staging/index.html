@@ -14088,6 +14088,20 @@ function closeShopDetail() {
     var retry=v248X('checkout-shipping-retry');
     if(retry)retry.hidden=!!quote||v248Exact.quoting||!lines().length;
     var payReady=typeof v259Pay!=='undefined'&&v259Pay;
+    // A saved order is paid again at its own confirmed total; a fresh basket quote is neither needed nor relevant.
+    var retrying=payReady&&v259Pay.retryOrder();
+    if(retrying&&retrying.payable_sen!=null&&isFinite(Number(retrying.payable_sen))){
+      var fixed=money(Number(retrying.payable_sen));
+      if(retrying.subtotal_sen!=null)v248XText('checkout-subtotal',money(Number(retrying.subtotal_sen)));
+      v248XText('checkout-shipping-subtotal',retrying.shipping_sen!=null?money(Number(retrying.shipping_sen)):'Included in total');
+      v248XText('checkout-estimated-total',fixed);
+      v248XText('checkout-footer-subtotal',fixed);
+      v248XText('checkout-footer-note','Order total confirmed');
+      v248XText('checkout-delivery-status','Standard delivery');
+      if(pending)pending.hidden=true;
+      if(error)error.hidden=true;
+      if(retry)retry.hidden=true;
+    }
     var footer=v248X('checkout-place-order');if(footer){footer.disabled=!v251CanSubmitPurchase();footer.textContent=v251PurchaseBusy?'Preparing payment…':(payReady&&v259Pay.retryOrder()?'Pay for this order':'Proceed to Secure Payment');}
     if(v251PurchaseMessage)v248XText('checkout-footer-note',v251PurchaseMessage);
     if(payReady)v259Pay.render(v248Exact.shadow);
@@ -14146,7 +14160,16 @@ function closeShopDetail() {
       var el2=v248Exact.shadow.querySelector('#checkout-view-'+name);
       if(el2)el2.hidden=name!==id;
     });
+    // The outcome view has its own actions; the pay footer would only show a stale total and a disabled button.
+    var foot=v248Exact.shadow.querySelector('#checkout-footer');
+    if(foot)foot.style.display=id==='complete'?'none':'';
   }
+  /** Customer-facing order number: the DOKU invoice. Internal order ids are never shown. */
+  function v259CustomerInvoice_(o){
+    var n=String((o&&o.order_number)||'').trim();
+    return /^INV[0-9]{14}$/.test(n)?n:'';
+  }
+  function v259OrderText_(o){var n=v259CustomerInvoice_(o);return n?'Order '+n:'';}
   function v251OpenCheckoutAddressForm_(){
     if(!v248Exact.shadow)return;
     v248XShow('checkout');
@@ -14322,6 +14345,12 @@ function closeShopDetail() {
       var pay=result&&result.doku&&typeof result.doku==='object'?result.doku:result;
       var url=v251ProviderPaymentUrl((pay&&pay.payment_url)||(result&&result.payment_url));
       var reason=String((result&&result.reason)||(pay&&pay.reason)||'');
+      // The DOKU invoice becomes the customer's order number from here on (the return and retry screens show it).
+      var invoiceNo=v259CustomerInvoice_(pay)||v259CustomerInvoice_(result);
+      if(invoiceNo&&state.last&&state.last.order_id===saved.order_id&&state.last.order_number!==invoiceNo){
+        state.last.order_number=invoiceNo;
+        persistPurchaseSession();
+      }
       if(result&&result.ok===true&&url){
         v251PurchaseBusy=true;
         v259Pay.clearRetry();
@@ -14340,7 +14369,7 @@ function closeShopDetail() {
         return;
       }
       if(V259F_RETRYABLE[reason]){
-        v259Pay.setRetry(saved);
+        v259Pay.setRetry(state.last&&state.last.order_id===saved.order_id?state.last:saved);
         var msg=(result&&result.message)||(pay&&pay.message)||'';
         if(reason==='payment_in_progress'){
           var open=v251ProviderPaymentUrl(pay&&pay.payment_url);
@@ -15755,22 +15784,20 @@ function closeShopDetail() {
         return;
       }
       var refuseMsg = String((shopOut && (shopOut.message || shopOut.reason || shopOut.outcome)) || 'unavailable');
-      var quotaHint = /quota|rate.?limit|read requests per minute/i.test(refuseMsg)
-        ? ' Wait about one minute before refreshing — repeated refreshes worsen read-quota exhaustion.'
-        : '';
+      var isQuota = /quota|rate.?limit|read requests per minute|sheets\.spreadsheets/i.test(refuseMsg);
       showShopCatalogError(
-        'Shop catalog refused: '
-        + refuseMsg
-        + '. No fabricated availability was shown.'
-        + quotaHint
+        isQuota
+          ? 'The shop is busy right now. Please wait about a minute and try again.'
+          : ('Shop catalog refused: ' + refuseMsg + '. No fabricated availability was shown.')
       );
     }, function (failure) {
       var failReason = String(failure.reason || failure.message || 'read_failed');
-      var quotaHint = /quota|rate.?limit|read requests per minute/i.test(failReason)
-        ? ' Wait about one minute before refreshing — repeated refreshes worsen read-quota exhaustion.'
-        : '';
-      showShopCatalogError('Shop service unavailable: ' + failReason
-        + '. No sellable products were substituted.' + quotaHint);
+      var isQuota = /quota|rate.?limit|read requests per minute|sheets\.spreadsheets/i.test(failReason);
+      showShopCatalogError(
+        isQuota
+          ? 'The shop is busy right now. Please wait about a minute and try again.'
+          : ('Shop service unavailable: ' + failReason + '. No sellable products were substituted.')
+      );
     });
   }
 
@@ -16047,8 +16074,13 @@ function closeShopDetail() {
         runFeed('arabistaDevSandboxDiscoverFeed', function (out2, err2) {
           if (out2 && out2.ok !== false) { onFeed(out2, 'live'); return; }
           var reason = err2 || (out2 && (out2.reason || out2.message)) || firstReason;
+          var isQuota = /quota|rate.?limit|read requests per minute|sheets\.spreadsheets/i.test(String(reason));
           if (!posts.length) {
-            setStatus('Discover is unavailable', String(reason).slice(0, 160), true);
+            setStatus(
+              'Discover is unavailable',
+              isQuota ? 'The feed is busy right now. Please wait about a minute and try again.' : String(reason).slice(0, 160),
+              true
+            );
           }
           discoverLiveRequested = false;
         });
@@ -17904,7 +17936,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     v251ShowCheckoutOutcome_({
       paid: false,
       title: 'Confirming payment',
-      orderText: state.last.order_number ? ('Order ' + state.last.order_number) : '',
+      orderText: v259OrderText_(state.last),
       message: 'Checking DOKU settlement. The browser return alone is not proof of payment.'
     });
     call('arabistaDevMultilineDokuReconcileV242', {
@@ -17932,13 +17964,13 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
         v251ShowCheckoutOutcome_({
           paid: true,
           title: 'Payment confirmed',
-          orderText: 'Order ' + String(state.last.order_number || state.last.order_id),
+          orderText: v259OrderText_(state.last),
           message: 'Your payment was verified. Amount paid: '
             + (state.last.payable_sen != null ? money(state.last.payable_sen) : 'see My Order') + '.'
         });
         return;
       }
-      var orderText = state.last.order_number ? ('Order ' + state.last.order_number) : '';
+      var orderText = v259OrderText_(state.last);
       if (result && result.ok === true && result.outcome === 'DEV_MULTILINE_DOKU_PAID_AFTER_RELEASE') {
         v251ShowCheckoutOutcome_({ paid: false, title: 'Payment received late', orderText: orderText,
           message: 'DOKU reports your payment after this order\u2019s reservation ended. Our team will review it and contact you. Do not pay again.' });
@@ -17957,6 +17989,13 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
         result.provider_status === 'PENDING' ||
         result.reason === 'payment_pending' || result.outcome === 'PENDING'
       ));
+      var busy = !pending && !!(result && /rpc_threw|quota|tables_unreadable|lock_unavailable|read requests per minute/i
+        .test(String(result.reason || '') + ' ' + String(result.message || '')));
+      if (busy) {
+        v251ShowCheckoutOutcome_({ paid: false, title: 'Still confirming your payment', orderText: orderText, checkAgain: true,
+          message: 'Our system is busy right now, so your payment could not be checked yet. Nothing was lost. Wait about a minute, then check again. Do not pay again.' });
+        return;
+      }
       v251ShowCheckoutOutcome_({
         paid: false,
         title: pending ? 'Payment pending' : 'Payment not confirmed',
@@ -17972,9 +18011,10 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       v251ReconcileBusy = false;
       v251ShowCheckoutOutcome_({
         paid: false,
-        title: 'Payment status uncertain',
-        orderText: state.last.order_number ? ('Order ' + state.last.order_number) : '',
-        message: 'Reconciliation response is uncertain. Do not create another payment. Contact staff with your order number.'
+        title: 'Still confirming your payment',
+        orderText: v259OrderText_(state.last),
+        checkAgain: true,
+        message: 'Our system is busy right now, so your payment could not be checked yet. Nothing was lost. Wait about a minute, then check again. Do not pay again.'
       });
     });
   }
@@ -17991,7 +18031,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       // state now; perform authoritative Retrieve after bridge mount succeeds.
       v251ShowCheckoutOutcome_({
         paid:false,title:'Checking payment',
-        orderText:state.last&&state.last.order_number?'Order '+state.last.order_number:'',
+        orderText:v259OrderText_(state.last),
         message:'Connecting securely to verify your DOKU payment. The browser return is not proof of payment.'
       });
       return true;
@@ -20332,7 +20372,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
           note = document.createElement('p'); note.id = 'v259f-retry-note'; note.className = 'v259f-note'; note.setAttribute('role', 'status');
           fieldset.parentNode.insertBefore(note, fieldset);
         }
-        note.textContent = 'Order ' + (r.order_number || '') + ' is saved and its items are held for you. Choose a payment method to pay '
+        note.textContent = (r.order_number ? 'Order ' + r.order_number : 'Your order') + ' is saved and its items are held for you. Choose a payment method to pay '
           + money(r.payable_sen) + '.';
         note.hidden = false;
       } else if (note) note.hidden = true;
@@ -20416,8 +20456,10 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     }
     function setRetry(order) {
       if (!order || !order.order_id) return;
-      S.retry = { order_id: order.order_id, checkout_id: order.checkout_id, order_number: order.order_number || '',
-        payable_sen: order.payable_sen != null ? Number(order.payable_sen) : null };
+      S.retry = { order_id: order.order_id, checkout_id: order.checkout_id, order_number: v259CustomerInvoice_(order),
+        payable_sen: order.payable_sen != null ? Number(order.payable_sen) : null,
+        subtotal_sen: order.subtotal_sen != null ? Number(order.subtotal_sen) : null,
+        shipping_sen: order.shipping_sen != null ? Number(order.shipping_sen) : null };
       try { sessionStorage.setItem(RETRY_KEY, JSON.stringify(S.retry)); } catch (e) {}
       S.sig = '';
     }

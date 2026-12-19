@@ -600,6 +600,7 @@ function createOperation(){
     if (o.bucket !== 'UNPAID' && o.bucket !== 'EXPIRED') tags.push(tag(PAYMENT_LABEL[o.payment_group] || o.payment_group, PAYMENT_TONE[o.payment_group]));
     if (o.test_only) tags.push(tag('TEST_ONLY'));
     if (o.refunded) tags.push(tag('Refund recorded', 'warning'));
+    if (o.payment_review) tags.push(tag(o.payment_review.tag || 'Payment review', 'danger'));
     var btn = el('button', {
       type: 'button', class: 'od-card' + (o.order_id === state.currentId ? ' is-current' : ''),
       'data-order': o.order_id, 'aria-label': 'Open order ' + (o.invoice_no || o.order_id)
