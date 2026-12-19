@@ -11448,12 +11448,13 @@ body.is-discover .site-tabs{z-index:45!important}
   function v254AccountCartKey_(customerId) {
     return V254_ACCOUNT_CART_KEY_ + encodeURIComponent(String(customerId || ''));
   }
-  function v254WriteStoredCart_(key) {
+  function v254WriteStoredCart_(key, basket) {
+    var b = basket || state.basket;
     try {
-      var saved = Object.keys(state.basket).filter(function(skuId) {
-        return Number.isSafeInteger(state.basket[skuId]) && state.basket[skuId] > 0;
+      var saved = Object.keys(b).filter(function(skuId) {
+        return Number.isSafeInteger(b[skuId]) && b[skuId] > 0;
       }).map(function(skuId) {
-        return {sku_id:skuId,quantity:state.basket[skuId]};
+        return {sku_id:skuId,quantity:b[skuId]};
       });
       localStorage.setItem(key, JSON.stringify(saved));
     } catch (storageError) { /* Browser storage can be unavailable. */ }
@@ -11511,6 +11512,38 @@ body.is-discover .site-tabs{z-index:45!important}
       if (v248Exact.shadow) v248XRenderBasket();
     }
     v254PersistAccountCart_();
+  }
+  /*
+   * After a verified payment, removes the paid order's lines from the cart once. Stored carts are edited directly
+   * because the account cart may not be restored into memory yet on the return page.
+   */
+  function v259RemovePaidCartLines_() {
+    var paid = state.last && Array.isArray(state.last.cart_lines) ? state.last.cart_lines : null;
+    if (!paid) return;
+    function minus(basket) {
+      paid.forEach(function(line) {
+        var skuId = line && typeof line.sku_id === 'string' ? line.sku_id : '';
+        var qty = Number(line && line.quantity);
+        if (!skuId || !Number.isSafeInteger(qty) || qty <= 0 || !basket[skuId]) return;
+        var left = Number(basket[skuId]) - qty;
+        if (left > 0) basket[skuId] = left; else delete basket[skuId];
+      });
+      return basket;
+    }
+    var keys = [V254_GUEST_CART_KEY_];
+    if (state.identityCustomerId) keys.push(v254AccountCartKey_(state.identityCustomerId));
+    keys.forEach(function(key) {
+      var stored = v254ReadStoredCart_(key);
+      if (stored) v254WriteStoredCart_(key, minus(stored));
+    });
+    state.basket = minus(state.basket);
+    delete state.last.cart_lines;
+    state.idempotencyKey = null;
+    state.settlementIdempotencyKey = null;
+    persistPurchaseSession();
+    invalidateQuote();
+    drawBasket();
+    if (v248Exact.shadow) v248XRenderBasket();
   }
 
   var identityRequestInFlight_ = false;
@@ -14240,6 +14273,7 @@ function closeShopDetail() {
       }
       // An order may be durable even if a later attachment step fails.
       state.last=saved;
+      state.last.cart_lines=JSON.parse(submittedLines);
       applyCheckoutAccess(saved);
       persistPurchaseSession();
       if(submittedRevision!==quoteRevision||submittedLines!==JSON.stringify(lines())||
@@ -17894,6 +17928,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
         });
         persistPurchaseSession();
         if (typeof v259Pay !== 'undefined' && v259Pay) v259Pay.clearRetry();
+        v259RemovePaidCartLines_();
         v251ShowCheckoutOutcome_({
           paid: true,
           title: 'Payment confirmed',
