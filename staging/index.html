@@ -2775,6 +2775,7 @@ body.is-discover .site-tabs{z-index:45!important}
   <div class="header-side">
     <span class="dev-chip" hidden></span>
     <button class="header-cta" type="button" data-go-tab="shop">Shop</button>
+    <button id="headerChat" class="header-cart header-chat" type="button" aria-label="Open Chat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg><span id="headerChatCount" class="cart-count" hidden>0</span></button>
     <button id="headerCart" class="header-cart" type="button" data-go-tab="cart" aria-label="Open Cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.1 11h11.7L21 7H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg><span id="headerCartCount" class="cart-count" hidden>0</span></button>
   </div>
 </header>
@@ -11138,7 +11139,7 @@ body.is-discover .site-tabs{z-index:45!important}
     if (action === 'detail') ooOpenOrder_(vm);
     else if (action === 'track') ooTrack_(vm);
     else if (action === 'copy') ooCopy_(v && v.parcel ? v.parcel.number : '');
-    else if (action === 'contact') ooToast_('Contact Us is not available in the app yet.');
+    else if (action === 'contact') v259Chat.open({ order: { order_id: vm.orderId, label: (v && v.ref) || 'Order' } });
     else if (action === 'pay') ooPay_(vm);
     else if (action === 'again') ooToast_('Buy Again will be available later.');
   }
@@ -11403,6 +11404,7 @@ body.is-discover .site-tabs{z-index:45!important}
     busy('orderBusy', false);
     ooResetOrders_(null);
     if(typeof v258!=='undefined'&&v258)v258.identityChanged(false);
+    if (typeof v259Chat !== 'undefined' && v259Chat) v259Chat.identityChanged(false);
   }
 
   function applyIdentitySession(x) {
@@ -11427,6 +11429,7 @@ body.is-discover .site-tabs{z-index:45!important}
       v254RestoreAccountCart_(!previousCustomerId);
       v254ClearGuestCart_();
       if(typeof v258!=='undefined'&&v258)v258.identityChanged(true);
+      if (typeof v259Chat !== 'undefined' && v259Chat) v259Chat.identityChanged(true);
     }
     // Once per sign-in, populate checkout address; not on subsequent Shop renders.
     if (isIdentitySignedIn()) {
@@ -12817,7 +12820,9 @@ function closeShopDetail() {
     var emailSection=root.querySelector('#checkout-view-main .checkout-email');
     if(emailSection)emailSection.hidden=true;
     var chat=v248X('open-product-chat');
-    if(chat){chat.disabled=true;chat.title='Chat is not available yet.';}
+    if(chat){chat.disabled=false;chat.title='Chat with Arabista about this product';
+      chat.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();
+        var p=v248Exact.ctx&&v248Exact.ctx.product;v259Chat.open(p?{product:p}:{});});}
     var banner=root.querySelector('#checkout-view>.checkout-disclaimer');
     if(banner)banner.remove();
     var closeRef=function(){v248XCloseAll();};
@@ -14972,9 +14977,9 @@ function closeShopDetail() {
     selectBtn.addEventListener('click', function () { closeShopDetail(); show('shop'); });
     var chatBtn = iconButton(
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>',
-      'Chat is not yet available', 'ab-ref-small ab-ref-chat');
-    chatBtn.appendChild(el('span', 'Chat')); chatBtn.disabled = true;
-    chatBtn.title = 'Chat will be available when Seller Chat is connected.';
+      'Chat with Arabista about this product', 'ab-ref-small ab-ref-chat');
+    chatBtn.appendChild(el('span', 'Chat')); chatBtn.disabled = !!preview;
+    chatBtn.addEventListener('click', function () { v259Chat.open({ product: product }); });
     var footerCart = iconButton(cartSvg, 'Open shopping bag', 'ab-ref-cart');
     footerCart.addEventListener('click', function () { v248XOpenBasket(); });
     var addBtn = button('Buy now', 'ab-footer-add ab-ref-buy');
@@ -15589,6 +15594,7 @@ function closeShopDetail() {
       drawCatalog();
       drawBasket();
       renderProfile();
+      if (typeof v259Chat !== 'undefined' && v259Chat) v259Chat.catalogReady();
   }
 
   function showShopCatalogError(message) {
@@ -17205,7 +17211,8 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     try {
       var url = new URL(window.location.href);
       return String(url.searchParams.get('tab') || '').toLowerCase() === 'shop' ||
-        String(url.hash || '').toLowerCase() === '#shop' ? 'shop' : 'discover';
+        String(url.hash || '').toLowerCase() === '#shop' ||
+        /^[A-Za-z0-9_-]{3,80}$/.test(String(url.searchParams.get('product') || '')) ? 'shop' : 'discover';
     } catch (e) { return 'discover'; }
   }
 
@@ -19251,12 +19258,609 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     return {boot:boot,onTab:onTab,render:render,tilePrice:tilePrice,productPrice:productPrice,identityChanged:identityChanged,quoteArgs:quoteArgs,quoteStarted:quoteStarted,quoteResult:quoteResult,valid:valid,checkoutIntent:checkoutIntent,addressChanged:addressChanged,context:context,requote:requote,p2aRefusal:p2aRefusal,galleryChanged:galleryChanged,galleryAccess:galleryAccess,paymentReturned:paymentReturned};
   }());
 
+  /* v2.59 Stage 6D customer Website Chat. Identity comes only from the signed-in account token;
+     the server decides ownership, prices and channel. Media stay private (signed Cloudflare assets). */
+  var v259Chat = (function () {
+    var RPC = 'arabistaDevCustomerChatV259';
+    var DRAFT_PREFIX = 'arabista-v259-chat-draft:';
+    var URL_BUDGET = 3300;
+    var S = { booted: false, open: false, unread: 0, msgs: [], index: {}, outbox: [], latest: '', hasMore: false,
+      loaded: false, ctx: null, atts: [], timer: 0, idle: 0, seq: 0, pendingOpen: null, pendingProduct: '',
+      media: {}, limits: null, returnFocus: null, owner: '' };
+    var els = null;
+    var REASONS = {
+      rate_limited: 'You are sending messages very quickly. Please wait a moment.',
+      body_too_long: 'That message is too long. Please shorten it.',
+      message_too_long_for_link: 'That message is too long to send at once. Please split it into shorter messages.',
+      order_not_owned: 'That order is not on your account.',
+      media_too_large: 'That file is too large.',
+      media_kind_unsupported: 'That file type cannot be sent here. Photos and videos are supported.',
+      website_chat_disabled: 'Chat is temporarily unavailable.',
+      lock_unavailable: 'Chat is busy. Please try again.',
+      upload_not_ready: 'The upload has not finished yet.'
+    };
+    function reason(r) { r = String(r || ''); return REASONS[r] || 'Something went wrong. Please try again.'; }
+    function E(tag, attrs, kids) {
+      var n = document.createElement(tag);
+      Object.keys(attrs || {}).forEach(function (k) {
+        var v = attrs[k];
+        if (v == null || v === false) return;
+        if (k === 'text') n.textContent = v; else if (k === 'class') n.className = v; else n.setAttribute(k, v === true ? '' : v);
+      });
+      (kids || []).forEach(function (c) { if (c != null && c !== false) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+      return n;
+    }
+    function B(text, cls, fn, attrs) {
+      var b = E('button', Object.assign({ type: 'button', class: cls, text: text }, attrs || {}));
+      if (fn) b.addEventListener('click', function (ev) { fn(b, ev); });
+      return b;
+    }
+    function rm(sen) { return 'RM' + (Number(sen || 0) / 100).toFixed(2); }
+    function key() {
+      var a = new Uint8Array(12); crypto.getRandomValues(a);
+      return 'c' + Date.now().toString(36) + Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    }
+    var fmtTime = new Intl.DateTimeFormat('en-MY', { timeZone: 'Asia/Kuala_Lumpur', hour: 'numeric', minute: '2-digit' });
+    var fmtDay = new Intl.DateTimeFormat('en-MY', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'short', day: 'numeric', month: 'short' });
+    function rpc(op, args) {
+      return new Promise(function (resolve) {
+        if (!isIdentitySignedIn()) { resolve({ ok: false, reason: 'sign_in_required', sign_in_required: true }); return; }
+        var token = state.identityAccessToken, cid = state.identityCustomerId;
+        var payload = { access_token: token, op: op, args: args || {} };
+        if (encodeURIComponent(JSON.stringify(payload)).length > URL_BUDGET) { resolve({ ok: false, reason: 'message_too_long_for_link' }); return; }
+        function done(x) {
+          if (token !== state.identityAccessToken || cid !== state.identityCustomerId) { resolve({ ok: false, reason: 'identity_changed' }); return; }
+          resolve(x || { ok: false, transport: true, reason: 'empty_response' });
+        }
+        call(RPC, payload, done, function (x) { done(Object.assign({ transport: true }, x || { ok: false })); });
+      });
+    }
+    function draftKey() { return DRAFT_PREFIX + encodeURIComponent(String(state.identityCustomerId || 'guest')); }
+    function saveDraft() {
+      if (!els) return;
+      try { sessionStorage.setItem(draftKey(), JSON.stringify({ text: els.input.value.slice(0, 1000), ctx: S.ctx })); } catch (e) {}
+    }
+    function restoreDraft() {
+      if (!els) return;
+      var d = null;
+      try { d = JSON.parse(sessionStorage.getItem(draftKey()) || 'null'); } catch (e) { d = null; }
+      els.input.value = d && typeof d.text === 'string' ? d.text : '';
+      if (!S.ctx && d && d.ctx && (d.ctx.type === 'PRODUCT' || d.ctx.type === 'ORDER')) S.ctx = d.ctx;
+      autosize();
+    }
+
+    function css() {
+      return [
+        '.v259c{position:fixed;inset:0;z-index:2147482500;font:14px/1.45 "DM Sans",system-ui,sans-serif;color:#332824}',
+        '.v259c[hidden],.v259c [hidden]{display:none!important}',
+        '.v259c *{box-sizing:border-box}',
+        '.v259c-backdrop{position:absolute;inset:0;border:0;padding:0;background:#21161b66;cursor:pointer}',
+        '.v259c-panel{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:min(420px,calc(100vw - 32px));height:min(680px,calc(100dvh - 32px));display:flex;flex-direction:column;background:#faf6ef;border-radius:22px;box-shadow:0 22px 80px #1f111c55;overflow:hidden;outline:none}',
+        '.v259c-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 16px 12px;border-bottom:1px solid #eadfce;background:#faf6ef}',
+        '.v259c-head h2{margin:0;font:500 26px/1.05 "Cormorant Garamond",Georgia,serif;color:#702a40;letter-spacing:-.02em}',
+        '.v259c-head p{margin:4px 0 0;font-size:12px;color:#7a6a5f}',
+        '.v259c-x{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid #e3d6c3;background:#fff;color:#332824;font-size:20px;line-height:1;cursor:pointer}',
+        '.v259c-log{flex:1;min-height:0;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}',
+        '.v259c-day{align-self:center;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9a8a7d;margin:8px 0 2px}',
+        '.v259c-msg{max-width:84%;display:grid;gap:3px;align-self:flex-start;justify-items:start}',
+        '.v259c-msg.mine{align-self:flex-end;justify-items:end}',
+        '.v259c-bub{background:#fff;border:1px solid #eadfce;border-radius:16px 16px 16px 5px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}',
+        '.v259c-msg.mine .v259c-bub{background:#702a40;border-color:#702a40;color:#fff;border-radius:16px 16px 5px 16px}',
+        '.v259c-meta{font-size:11px;color:#9a8a7d;display:flex;gap:6px;align-items:center;flex-wrap:wrap}',
+        '.v259c-meta .bad{color:#9e2424;font-weight:700}',
+        '.v259c-link{border:0;background:none;padding:0 2px;min-height:28px;color:#702a40;font-size:11px;font-weight:700;text-decoration:underline;cursor:pointer}',
+        '.v259c-card{background:#fff;border:1px solid #eadfce;border-radius:14px;padding:10px;display:grid;gap:5px;width:min(300px,100%);text-align:left;color:#332824}',
+        '.v259c-card-top{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center}',
+        '.v259c-card-top.noimg{grid-template-columns:minmax(0,1fr)}',
+        '.v259c-card img{width:52px;height:66px;object-fit:cover;border-radius:8px;background:#efe6d9}',
+        '.v259c-kind{font-size:9px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:#9a764b}',
+        '.v259c-card strong{overflow-wrap:anywhere}',
+        '.v259c-sub{font-size:12px;color:#7a6a5f}',
+        '.v259c-cta{justify-self:start;border:1px solid #702a40;color:#702a40;background:#fff;border-radius:999px;padding:6px 12px;min-height:36px;font-size:12px;font-weight:700;cursor:pointer}',
+        '.v259c-size{overflow-x:auto;max-width:100%}',
+        '.v259c-size table{border-collapse:collapse;font-size:11px;min-width:100%}',
+        '.v259c-size th,.v259c-size td{border:1px solid #eadfce;padding:3px 5px;white-space:nowrap;text-align:center}',
+        '.v259c-size th{background:#f3ece1}',
+        '.v259c-att{border-radius:12px;overflow:hidden;border:1px solid #eadfce;background:#fff;max-width:100%}',
+        '.v259c-att img{display:block;max-width:min(240px,100%);max-height:240px;object-fit:contain;background:#efe6d9}',
+        '.v259c-att iframe{display:block;border:0;width:min(260px,70vw);aspect-ratio:16/9}',
+        '.v259c-att-ph{width:150px;height:100px;display:grid;place-items:center;font-size:12px;color:#9a8a7d;background:#f3ece1}',
+        '.v259c-gate{padding:28px 20px;display:grid;gap:12px;text-align:center;justify-items:center}',
+        '.v259c-gate strong{font:500 24px/1.1 "Cormorant Garamond",Georgia,serif;color:#702a40}',
+        '.v259c-gate p{margin:0;color:#7a6a5f;font-size:13px}',
+        '.v259c-primary{border:0;background:#702a40;color:#fff;border-radius:999px;padding:10px 20px;min-height:44px;font-weight:700;font-size:14px;cursor:pointer}',
+        '.v259c-composer{border-top:1px solid #eadfce;background:#fff;padding:8px 10px max(8px,env(safe-area-inset-bottom));display:grid;gap:6px}',
+        '.v259c-chips{display:flex;flex-wrap:wrap;gap:6px}',
+        '.v259c-chips:empty{display:none}',
+        '.v259c-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid #eadfce;border-radius:10px;padding:3px 3px 3px 10px;font-size:12px;background:#faf6ef;min-height:34px}',
+        '.v259c-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:220px}',
+        '.v259c-chip.err{border-color:#e3b7b3;color:#9e2424}',
+        '.v259c-chip progress{width:56px;height:6px}',
+        '.v259c-chip button{border:0;background:transparent;min-width:30px;min-height:30px;border-radius:8px;font-size:15px;cursor:pointer;color:inherit}',
+        '.v259c-row{display:flex;gap:6px;align-items:flex-end}',
+        '.v259c-row textarea{flex:1;min-width:0;min-height:44px;max-height:140px;resize:none;border:1px solid #e3d6c3;border-radius:14px;padding:11px 12px;font:16px/1.35 "DM Sans",system-ui,sans-serif;color:#332824;background:#fff}',
+        '.v259c-row textarea:focus{outline:2px solid #702a40;outline-offset:1px}',
+        '.v259c-icon{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid #e3d6c3;background:#faf6ef;color:#702a40;font-size:22px;line-height:1;cursor:pointer}',
+        '.v259c-send{flex:none;height:44px;border:0;border-radius:999px;background:#702a40;color:#fff;font-weight:700;padding:0 16px;cursor:pointer}',
+        '.v259c-send:disabled,.v259c-icon:disabled{opacity:.45;cursor:not-allowed}',
+        '.v259c-tray{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}',
+        '.v259c-tray button{display:grid;justify-items:center;gap:2px;min-height:56px;border:1px solid #eadfce;border-radius:12px;background:#faf6ef;font-size:11px;font-weight:700;color:#332824;cursor:pointer;padding:6px 2px}',
+        '.v259c-status{margin:0;font-size:12px;color:#7a6a5f;min-height:0}',
+        '.v259c-status:empty{display:none}',
+        '.v259c-status.bad{color:#9e2424}',
+        '.v259c-orders{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:40dvh;overflow:auto}',
+        '.v259c-orders button{width:100%;text-align:left;border:1px solid #eadfce;border-radius:12px;background:#fff;padding:8px 10px;min-height:48px;cursor:pointer;color:#332824}',
+        '.v259c-empty{margin:auto;text-align:center;color:#9a8a7d;font-size:13px;padding:20px}',
+        '@media(max-width:760px){.v259c-panel{inset:0;right:0;bottom:0;width:100%;height:var(--v259c-vh,100dvh);border-radius:0}.v259c-head{padding-top:max(14px,env(safe-area-inset-top))}.v259c-backdrop{display:none}}',
+        '@media(prefers-reduced-motion:reduce){.v259c *{transition:none!important;animation:none!important}}'
+      ].join('\n');
+    }
+
+    function build() {
+      if (els) return els;
+      var style = E('style', { 'data-v259-chat': '6d' }); style.textContent = css();
+      document.head.appendChild(style);
+      var input = E('textarea', { rows: '1', maxlength: '1000', placeholder: 'Message Arabista…', 'aria-label': 'Message', enterkeyhint: 'send' });
+      var send = E('button', { type: 'submit', class: 'v259c-send', text: 'Send' });
+      var attach = B('+', 'v259c-icon', function () { toggleTray(); }, { 'aria-label': 'Add photo, video or order', 'aria-expanded': 'false' });
+      var photo = E('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/heic,image/heif', multiple: true, hidden: true });
+      var camera = E('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true });
+      var video = E('input', { type: 'file', accept: 'video/mp4,video/webm,video/quicktime', hidden: true });
+      var tray = E('div', { class: 'v259c-tray', hidden: true }, [
+        B('🖼\nPhoto', '', function () { photo.click(); }), B('📷\nCamera', '', function () { camera.click(); }),
+        B('🎬\nVideo', '', function () { video.click(); }), B('🧾\nMy order', '', function () { pickOrder(); })
+      ]);
+      Array.prototype.forEach.call(tray.children, function (b) { b.style.whiteSpace = 'pre-line'; });
+      var chips = E('div', { class: 'v259c-chips' });
+      var status = E('p', { class: 'v259c-status', role: 'status', 'aria-live': 'polite' });
+      var form = E('form', { class: 'v259c-composer', autocomplete: 'off' }, [chips, tray, E('div', { class: 'v259c-row' }, [attach, input, send]), status, photo, camera, video]);
+      var log = E('div', { class: 'v259c-log', role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversation' });
+      var gate = E('div', { class: 'v259c-gate', hidden: true });
+      var close = B('×', 'v259c-x', function () { closePanel(); }, { 'aria-label': 'Close chat' });
+      var panel = E('section', { class: 'v259c-panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'v259cTitle', tabindex: '-1' }, [
+        E('header', { class: 'v259c-head' }, [E('div', {}, [E('h2', { id: 'v259cTitle', text: 'Chat with Arabista' }),
+          E('p', { text: 'Your conversation is saved to your account.' })]), close]),
+        gate, log, form
+      ]);
+      var backdrop = B('', 'v259c-backdrop', function () { closePanel(); }, { 'aria-label': 'Close chat', tabindex: '-1' });
+      var rootEl = E('div', { class: 'v259c', id: 'v259Chat', hidden: true }, [backdrop, panel]);
+      document.body.appendChild(rootEl);
+      els = { root: rootEl, panel: panel, log: log, gate: gate, form: form, input: input, send: send, attach: attach, tray: tray, chips: chips, status: status, close: close };
+      input.addEventListener('input', function () { autosize(); saveDraft(); });
+      input.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && !matchMedia('(max-width:760px)').matches) { ev.preventDefault(); form.requestSubmit(); }
+      });
+      form.addEventListener('submit', function (ev) { ev.preventDefault(); submit(); });
+      [photo, camera, video].forEach(function (inp) { inp.addEventListener('change', function () { addFiles(inp.files); inp.value = ''; }); });
+      rootEl.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') { ev.preventDefault(); closePanel(); return; }
+        if (ev.key !== 'Tab') return;
+        var f = Array.prototype.filter.call(panel.querySelectorAll('button,textarea,a[href],input:not([hidden])'), function (n) { return !n.disabled && n.getClientRects().length; });
+        if (!f.length) return;
+        if (ev.shiftKey && document.activeElement === f[0]) { ev.preventDefault(); f[f.length - 1].focus(); }
+        else if (!ev.shiftKey && document.activeElement === f[f.length - 1]) { ev.preventDefault(); f[0].focus(); }
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', function () {
+          if (S.open) rootEl.style.setProperty('--v259c-vh', Math.round(window.visualViewport.height) + 'px');
+        });
+      }
+      return els;
+    }
+    function autosize() { if (!els) return; var t = els.input; t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight + 2) + 'px'; }
+    function say(text, bad) { if (!els) return; els.status.textContent = text || ''; els.status.className = 'v259c-status' + (bad ? ' bad' : ''); }
+    function toggleTray(force) {
+      var open = force != null ? force : els.tray.hidden;
+      els.tray.hidden = !open; els.attach.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    function badge() {
+      var n = $('headerChatCount');
+      if (n) { n.hidden = !S.unread; n.textContent = S.unread > 9 ? '9+' : String(S.unread); }
+      var b = $('headerChat');
+      if (b) b.setAttribute('aria-label', S.unread ? 'Open Chat, ' + S.unread + ' unread' : 'Open Chat');
+    }
+
+    function renderGate() {
+      var signed = isIdentitySignedIn();
+      els.gate.hidden = signed;
+      els.log.hidden = !signed;
+      els.form.hidden = !signed;
+      if (signed) return;
+      els.gate.replaceChildren(E('strong', { text: 'Sign in to chat with us' }),
+        E('p', { text: 'Chat is linked to your verified Arabista account so we can help with your orders. Your message will be kept while you sign in.' }),
+        B('Sign in', 'v259c-primary', function () {
+          S.pendingOpen = { ctx: S.ctx };
+          closePanel(true);
+          if (typeof v248XCloseAll === 'function') v248XCloseAll();
+          show('profile');
+        }));
+    }
+    function chips() {
+      els.chips.replaceChildren();
+      if (S.ctx) {
+        els.chips.appendChild(E('span', { class: 'v259c-chip' }, [E('span', { text: (S.ctx.type === 'ORDER' ? 'Order: ' : 'About: ') + S.ctx.label }),
+          B('×', '', function () { S.ctx = null; saveDraft(); chips(); }, { 'aria-label': 'Remove ' + S.ctx.label })]));
+      }
+      S.atts.forEach(function (a) {
+        var chip = E('span', { class: 'v259c-chip' + (a.state === 'error' ? ' err' : '') }, [E('span', { text: a.name })]);
+        if (a.state === 'uploading') chip.appendChild(a.progress != null ? E('progress', { max: '100', value: String(a.progress), 'aria-label': 'Upload progress' }) : E('span', { text: '…' }));
+        if (a.state === 'error') chip.appendChild(B('↻', '', function () { upload(a); }, { 'aria-label': 'Retry upload of ' + a.name }));
+        chip.appendChild(B('×', '', function () { S.atts = S.atts.filter(function (x) { return x !== a; }); chips(); }, { 'aria-label': 'Remove ' + a.name }));
+        els.chips.appendChild(chip);
+      });
+      els.send.disabled = S.atts.some(function (a) { return a.state !== 'ready'; });
+    }
+
+    function cardNode(c) {
+      var s = c.snapshot || {}, live = c.live || {}, box = E('div', { class: 'v259c-card' });
+      var kind = { PRODUCT: 'Product', ORDER: 'Your order', SHIPMENT: 'Shipping', SIZE_CHART: 'Size chart', PROMOTION: 'Voucher' }[c.type] || '';
+      if (c.type === 'PRODUCT') {
+        box.appendChild(E('div', { class: 'v259c-card-top' + (s.image_url ? '' : ' noimg') }, [
+          s.image_url ? E('img', { src: s.image_url, alt: '', loading: 'lazy' }) : null,
+          E('div', {}, [E('div', { class: 'v259c-kind', text: kind }), E('strong', { text: s.title }),
+            s.options ? E('div', { class: 'v259c-sub', text: s.options }) : null,
+            E('div', { class: 'v259c-sub', text: (live.price_changed ? 'Now ' + rm(live.price_sen) : (s.price_from ? 'From ' : '') + rm(s.price_sen)) })])]));
+        if (live.available === false) box.appendChild(E('div', { class: 'v259c-sub', text: live.label || 'Currently unavailable' }));
+        box.appendChild(B('View product', 'v259c-cta', function () { openProduct(c.ref && c.ref.product_id); }));
+      } else if (c.type === 'ORDER' || c.type === 'SHIPMENT') {
+        box.append(E('div', { class: 'v259c-kind', text: kind }), E('strong', { text: c.type === 'ORDER' ? 'Order ' + (s.order_number || '') : (s.courier || 'Courier') + ' · ' + (s.awb_number || '') }),
+          E('div', { class: 'v259c-sub', text: c.type === 'ORDER' ? [rm(s.payable_sen), s.first_item].filter(Boolean).join(' · ') : 'Order ' + (s.order_number || '') + (live.shipment_status ? ' · ' + live.shipment_status : '') }),
+          B(c.type === 'ORDER' ? 'View in My Order' : 'Track in My Order', 'v259c-cta', function () { closePanel(true); if (typeof v248XCloseAll === 'function') v248XCloseAll(); show('orders'); }));
+      } else if (c.type === 'SIZE_CHART') {
+        box.append(E('div', { class: 'v259c-kind', text: kind }), E('strong', { text: s.title }));
+        (s.sets || []).forEach(function (set) {
+          box.appendChild(E('div', { class: 'v259c-size' }, [E('table', {}, [E('caption', { class: 'v259c-sub', style: 'text-align:left', text: set.label }),
+            E('thead', {}, [E('tr', {}, (s.headers || []).map(function (h) { return E('th', { scope: 'col', text: h }); }))]),
+            E('tbody', {}, (set.rows || []).map(function (r) { return E('tr', {}, r.map(function (v) { return E('td', { text: v }); })); }))])]));
+        });
+        if (s.note) box.appendChild(E('div', { class: 'v259c-sub', text: s.note }));
+        box.appendChild(B('View product', 'v259c-cta', function () { openProduct(c.ref && c.ref.product_id); }));
+      } else if (c.type === 'PROMOTION') {
+        box.append(E('div', { class: 'v259c-kind', text: kind }), E('strong', { text: s.title }),
+          E('div', { class: 'v259c-sub', text: s.discount_label + (s.min_spend_sen ? ' · min. spend ' + rm(s.min_spend_sen) : '') }));
+        if (live.available === false) box.appendChild(E('div', { class: 'v259c-sub', text: 'This voucher has ended.' }));
+        else box.appendChild(B('See deals', 'v259c-cta', function () { closePanel(true); if (typeof v248XCloseAll === 'function') v248XCloseAll(); show('shop'); }));
+      }
+      return box;
+    }
+    function attNode(m, a) {
+      var wrap = E('div', { class: 'v259c-att' });
+      function load() {
+        wrap.replaceChildren(E('div', { class: 'v259c-att-ph', text: 'Loading…' }));
+        var k = m.id + ':' + a.index;
+        var hit = S.media[k];
+        var p = hit ? Promise.resolve(hit) : rpc('media', { message_id: m.id, index: a.index }).then(function (res) {
+          if (!res.ok) throw new Error(res.reason || 'media_unavailable');
+          var md = res.media, out = { mode: md.mode };
+          if (md.mode === 'inline') {
+            var bin = atob(md.data_base64), arr = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i += 1) arr[i] = bin.charCodeAt(i);
+            out.url = URL.createObjectURL(new Blob([arr], { type: md.mime_type || 'image/jpeg' }));
+          } else if (md.mode === 'stream') out.embed = md.embed_url;
+          if (md.mode !== 'processing') S.media[k] = out;
+          return out;
+        });
+        p.then(function (md) {
+          if (md.mode === 'processing') { wrap.replaceChildren(E('div', { class: 'v259c-att-ph' }, [B('Video processing · check again', 'v259c-link', load)])); return; }
+          if (a.media_kind === 'VIDEO' && md.embed) wrap.replaceChildren(E('iframe', { src: md.embed, title: 'Video', allow: 'fullscreen; picture-in-picture', sandbox: 'allow-scripts allow-same-origin allow-presentation' }));
+          else if (a.media_kind === 'VIDEO') wrap.replaceChildren(E('video', { src: md.url, controls: true, playsinline: true, preload: 'metadata', style: 'display:block;max-width:min(260px,70vw)' }));
+          else wrap.replaceChildren(E('img', { src: md.url, alt: 'Photo in conversation' }));
+        }).catch(function () { wrap.replaceChildren(E('div', { class: 'v259c-att-ph' }, [B('Couldn’t load · retry', 'v259c-link', load)])); });
+      }
+      if (a.media_kind === 'VIDEO') wrap.appendChild(E('div', { class: 'v259c-att-ph' }, [B('▶ Play video', 'v259c-link', load)]));
+      else { wrap.appendChild(E('div', { class: 'v259c-att-ph', text: 'Photo' })); setTimeout(load, 0); }
+      return wrap;
+    }
+    function msgNode(m) {
+      var mine = m.mine === true;
+      var node = E('div', { class: 'v259c-msg' + (mine ? ' mine' : '') });
+      if (m.reply_to) node.appendChild(E('div', { class: 'v259c-sub', text: '↩ ' + m.reply_to.preview }));
+      if (m.card) node.appendChild(cardNode(m.card));
+      (m.attachments || []).forEach(function (a) { if (m.local) node.appendChild(E('div', { class: 'v259c-att-ph', text: a.name || 'Attachment' })); else node.appendChild(attNode(m, a)); });
+      if (m.body) node.appendChild(E('div', { class: 'v259c-bub', text: m.body }));
+      var meta = E('div', { class: 'v259c-meta' }, [mine ? null : E('span', { text: 'Arabista' }), E('span', { text: fmtTime.format(new Date(Date.parse(m.created_at) || Date.now())) })]);
+      if (m.local === 'pending') meta.appendChild(E('span', { text: 'Sending…' }));
+      else if (m.local) {
+        meta.appendChild(E('span', { class: 'bad', text: m.local === 'error' ? (m.localText || 'Not sent') : 'Not confirmed' }));
+        meta.appendChild(B('Retry', 'v259c-link', function () { resend(m); }));
+        if (m.local === 'error') meta.appendChild(B('Remove', 'v259c-link', function () { S.outbox = S.outbox.filter(function (x) { return x !== m; }); renderLog(); }));
+      } else if (mine) meta.appendChild(E('span', { text: 'Sent' }));
+      node.appendChild(meta);
+      return node;
+    }
+    function renderLog() {
+      if (!els) return;
+      var log = els.log, atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+      log.replaceChildren();
+      if (S.hasMore) log.appendChild(B('Show earlier messages', 'v259c-cta', function (b) { earlier(b); }, { style: 'align-self:center' }));
+      var all = S.msgs.concat(S.outbox), last = '';
+      if (!all.length && S.loaded) log.appendChild(E('p', { class: 'v259c-empty', text: 'Ask us about sizes, products or your orders. We’ll reply here.' }));
+      all.forEach(function (m) {
+        var d = fmtDay.format(new Date(Date.parse(m.created_at) || Date.now()));
+        if (d !== last) { log.appendChild(E('div', { class: 'v259c-day', text: d })); last = d; }
+        log.appendChild(msgNode(m));
+      });
+      if (atBottom || !S.loaded) requestAnimationFrame(function () { log.scrollTop = log.scrollHeight; });
+    }
+    function merge(list) {
+      var added = 0;
+      (list || []).forEach(function (m) {
+        if (S.index[m.id]) { var i = S.msgs.indexOf(S.index[m.id]); if (i >= 0) S.msgs[i] = m; }
+        else { S.msgs.push(m); added += 1; }
+        S.index[m.id] = m;
+      });
+      S.msgs.sort(function (a, b) { return String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)); });
+      return added;
+    }
+    function resetThread() { S.msgs = []; S.index = {}; S.outbox = []; S.latest = ''; S.hasMore = false; S.loaded = false; S.unread = 0; S.atts = []; badge(); }
+
+    function load() {
+      var seq = ++S.seq;
+      return rpc('thread', {}).then(function (res) {
+        if (seq !== S.seq) return;
+        if (!res.ok) {
+          if (res.sign_in_required) { renderGate(); return; }
+          say(res.transport ? 'Can’t reach chat right now. We’ll keep trying.' : reason(res.reason), true);
+          return;
+        }
+        S.loaded = true;
+        S.msgs = []; S.index = {};
+        merge(res.messages);
+        S.hasMore = !!res.has_more;
+        S.latest = res.cursor_latest || '';
+        renderLog();
+        if (res.unread) markRead();
+      });
+    }
+    function earlier(b) {
+      if (!S.msgs.length) return;
+      b.disabled = true;
+      var log = els.log, prevH = log.scrollHeight;
+      rpc('thread', { before: S.msgs[0].id, limit: 40 }).then(function (res) {
+        if (!res.ok) { b.disabled = false; return; }
+        merge(res.messages); S.hasMore = !!res.has_more; renderLog();
+        log.scrollTop = log.scrollHeight - prevH;
+      });
+    }
+    function poll() {
+      if (!S.loaded) return load().then(function () { return true; });
+      return rpc('thread', { since: S.latest }).then(function (res) {
+        if (!res.ok) return false;
+        if (res.cursor_latest) S.latest = res.cursor_latest;
+        var added = merge(res.messages);
+        if ((res.messages || []).length) renderLog();
+        if (res.unread && S.open && document.visibilityState === 'visible') markRead();
+        return added > 0;
+      });
+    }
+    function markRead() {
+      rpc('read', {}).then(function (res) { if (res.ok) { S.unread = 0; badge(); } });
+    }
+    function checkState() {
+      return rpc('state', {}).then(function (res) {
+        if (!res.ok) return false;
+        S.limits = res.limits || S.limits;
+        var before = S.unread;
+        S.unread = Number(res.unread || 0);
+        badge();
+        if (S.unread > before && !S.open) toast('New reply from Arabista');
+        return S.unread !== before;
+      });
+    }
+    function schedule(ms) { clearTimeout(S.timer); S.timer = setTimeout(tick, ms); }
+    function tick() {
+      if (!isIdentitySignedIn() || document.visibilityState !== 'visible') { schedule(30000); return; }
+      var p = S.open ? poll() : checkState();
+      p.then(function (changed) { S.idle = changed ? 0 : Math.min(S.idle + 1, 5); }, function () { S.idle = Math.min(S.idle + 1, 5); })
+        .then(function () { schedule(S.open ? 4000 + S.idle * 3000 : 30000); });
+    }
+
+    function payload(body) {
+      var args = { client_key: key(), body_text: body, attachments: S.atts.map(function (a) { return a.upload_id; }) };
+      if (S.ctx) args.card = S.ctx.type === 'ORDER' ? { type: 'ORDER', order_id: S.ctx.order_id } : { type: 'PRODUCT', product_id: S.ctx.product_id, sku_id: S.ctx.sku_id || '' };
+      return args;
+    }
+    function submit() {
+      var body = els.input.value.trim();
+      if (!body && !S.ctx && !S.atts.length) { say('Write a message first.'); return; }
+      if (S.atts.some(function (a) { return a.state !== 'ready'; })) return;
+      var args = payload(body);
+      var local = { id: 'local_' + args.client_key, mine: true, body: body, created_at: new Date().toISOString(), local: 'pending', args: args,
+        attachments: S.atts.map(function (a) { return { name: a.name }; }), card: null };
+      if (S.ctx) local.body = (body ? body + '\n' : '') + '[' + S.ctx.label + ']';
+      S.outbox.push(local);
+      els.input.value = ''; autosize();
+      S.ctx = null; S.atts = []; saveDraft(); chips(); toggleTray(false); say('');
+      renderLog();
+      requestAnimationFrame(function () { els.log.scrollTop = els.log.scrollHeight; });
+      deliver(local);
+    }
+    function deliver(local) {
+      rpc('send', local.args).then(function (res) {
+        if (res.ok) {
+          S.outbox = S.outbox.filter(function (x) { return x !== local; });
+          merge([res.message]); renderLog();
+          S.idle = 0; schedule(4000);
+          return;
+        }
+        if (res.sign_in_required) { local.local = 'error'; local.localText = 'Sign in again to send'; renderGate(); renderLog(); return; }
+        local.local = res.transport ? 'uncertain' : 'error';
+        local.localText = res.transport ? '' : reason(res.reason);
+        renderLog();
+      });
+    }
+    function resend(m) { m.local = 'pending'; renderLog(); deliver(m); }
+
+    function isImageOk(t) { return /^image\/(jpeg|png|webp)$/.test(t); }
+    function transcode(file) {
+      return new Promise(function (resolve) {
+        if (!/^image\//.test(file.type)) { resolve(file); return; }
+        if (isImageOk(file.type) && file.size < 1500000) { resolve(file); return; }
+        var img = new Image(), url = URL.createObjectURL(file);
+        img.onload = function () {
+          var r = Math.min(1, 2048 / Math.max(img.naturalWidth, img.naturalHeight));
+          var c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * r)); c.height = Math.max(1, Math.round(img.naturalHeight * r));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          c.toBlob(function (b) {
+            if (b && (b.size < file.size || !isImageOk(file.type))) resolve(new File([b], String(file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
+            else resolve(file);
+          }, 'image/jpeg', 0.85);
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+        img.src = url;
+      });
+    }
+    function addFiles(list) {
+      var lim = S.limits || { attachments: 4, image_bytes: 10485760, video_bytes: 52428800 };
+      Array.prototype.slice.call(list || []).forEach(function (f) {
+        if (S.atts.length >= lim.attachments) { say('Up to ' + lim.attachments + ' photos or videos per message.'); return; }
+        var kind = /^video\//.test(f.type) ? 'VIDEO' : (/^image\//.test(f.type) ? 'IMAGE' : '');
+        if (!kind) { say(reason('media_kind_unsupported'), true); return; }
+        var a = { name: f.name || (kind === 'VIDEO' ? 'Video' : 'Photo'), kind: kind, state: 'uploading', progress: null, file: null };
+        S.atts.push(a); chips();
+        (kind === 'IMAGE' ? transcode(f) : Promise.resolve(f)).then(function (file) {
+          var max = kind === 'VIDEO' ? lim.video_bytes : lim.image_bytes;
+          if (file.size > max || (kind === 'IMAGE' && !isImageOk(file.type))) {
+            a.state = 'error'; a.error = kind === 'IMAGE' && !isImageOk(file.type) ? reason('media_kind_unsupported') : 'Too large (max ' + Math.round(max / 1048576) + ' MB)';
+            say(a.name + ': ' + a.error, true); chips(); return;
+          }
+          a.file = file; a.mime = String(file.type || '').split(';')[0].toLowerCase();
+          upload(a);
+        });
+      });
+      toggleTray(false);
+    }
+    function upload(a) {
+      if (!a.file) return;
+      a.state = 'uploading'; a.progress = null; chips();
+      var start = a.upload_id && a.url ? Promise.resolve({ ok: true }) : rpc('upload_init', { media_kind: a.kind, mime_type: a.mime, file_name: a.name, byte_size: a.file.size }).then(function (res) {
+        if (!res.ok) throw new Error(res.reason || 'upload_failed');
+        a.upload_id = res.upload.upload_id; a.url = res.upload.upload_url; a.sent = false;
+        return res;
+      });
+      start.then(function () {
+        if (a.sent) return null;
+        return new Promise(function (resolve, reject) {
+          var x = new XMLHttpRequest();
+          x.open('POST', a.url);
+          x.upload.onprogress = function (e) { if (e.lengthComputable) { a.progress = Math.round(e.loaded / e.total * 100); chips(); } };
+          x.onload = function () { if (x.status >= 200 && x.status < 300) { a.sent = true; resolve(); } else reject(new Error('upload_failed')); };
+          x.onerror = function () { reject(new Error('upload_failed')); };
+          var fd = new FormData(); fd.append('file', a.file, a.name); x.send(fd);
+        });
+      }).then(function () { return rpc('upload_complete', { upload_id: a.upload_id }); }).then(function (res) {
+        if (!res.ok) throw new Error(res.reason || 'upload_failed');
+        a.state = 'ready'; chips();
+      }).catch(function (e) {
+        if (!a.sent) { a.upload_id = null; a.url = null; }
+        a.state = 'error'; a.error = reason(e && e.message);
+        say(a.name + ': upload failed. Tap ↻ to retry.', true); chips();
+      });
+    }
+    function pickOrder() {
+      toggleTray(false);
+      say('Loading your orders…');
+      rpc('orders', {}).then(function (res) {
+        if (!res.ok) { say(reason(res.reason), true); return; }
+        say('');
+        if (!res.orders.length) { say('No orders on your account yet.'); return; }
+        var list = E('ul', { class: 'v259c-orders', 'aria-label': 'Your orders' });
+        res.orders.forEach(function (o) {
+          list.appendChild(E('li', {}, [B('', '', function () {
+            S.ctx = { type: 'ORDER', order_id: o.order_id, label: o.order_number || 'Order' };
+            list.remove(); saveDraft(); chips(); els.input.focus();
+          })]));
+          var b = list.lastChild.firstChild;
+          b.append(E('strong', { text: 'Order ' + (o.order_number || '') }), E('div', { class: 'v259c-sub', text: [rm(o.payable_sen), o.first_item].filter(Boolean).join(' · ') }));
+        });
+        els.chips.after(list);
+        var cancel = B('Cancel', 'v259c-link', function () { list.remove(); });
+        list.appendChild(E('li', {}, [cancel]));
+      });
+    }
+    function openProduct(pid) {
+      closePanel(true);
+      if (!pid) { show('shop'); return; }
+      if ((state.products || []).some(function (p) { return p.product_id === pid; })) { show('shop'); renderShopDetail(pid); }
+      else { S.pendingProduct = pid; show('shop'); }
+    }
+
+    function openPanel(opts) {
+      opts = opts || {};
+      build();
+      if (opts.product && opts.product.product_id) {
+        var p = opts.product;
+        S.ctx = { type: 'PRODUCT', product_id: String(p.product_id), sku_id: opts.sku_id || '', label: String(p.title || 'Product').slice(0, 80) };
+      } else if (opts.order && opts.order.order_id) {
+        S.ctx = { type: 'ORDER', order_id: String(opts.order.order_id), label: String(opts.order.label || 'Order').slice(0, 80) };
+      }
+      S.returnFocus = document.activeElement;
+      S.open = true;
+      els.root.hidden = false;
+      if (window.visualViewport) els.root.style.setProperty('--v259c-vh', Math.round(window.visualViewport.height) + 'px');
+      document.documentElement.style.overflow = 'hidden';
+      renderGate();
+      if (isIdentitySignedIn()) {
+        if (S.owner !== state.identityCustomerId) { resetThread(); S.owner = state.identityCustomerId; }
+        var ctx = S.ctx; restoreDraft(); if (ctx) S.ctx = ctx;
+        saveDraft(); chips(); renderLog();
+        load().then(function () { S.idle = 0; schedule(4000); });
+        setTimeout(function () { els.input.focus({ preventScroll: true }); }, 30);
+      } else {
+        setTimeout(function () { els.panel.focus({ preventScroll: true }); }, 30);
+      }
+    }
+    function closePanel(silent) {
+      if (!els || !S.open) return;
+      saveDraft();
+      S.open = false;
+      els.root.hidden = true;
+      document.documentElement.style.overflow = '';
+      schedule(30000);
+      if (!silent && S.returnFocus && S.returnFocus.isConnected) { try { S.returnFocus.focus({ preventScroll: true }); } catch (e) {} }
+    }
+    function identityChanged(signedIn) {
+      if (!signedIn) {
+        resetThread(); S.ctx = null; S.owner = '';
+        if (S.open) { renderGate(); }
+        return;
+      }
+      if (S.owner && S.owner !== state.identityCustomerId) resetThread();
+      if (S.pendingOpen) { var p = S.pendingOpen; S.pendingOpen = null; S.ctx = p.ctx || S.ctx; setTimeout(function () { openPanel({}); }, 300); }
+      else if (S.booted) { checkState(); }
+    }
+    function catalogReady() {
+      if (!S.pendingProduct) return;
+      var pid = S.pendingProduct; S.pendingProduct = '';
+      if ((state.products || []).some(function (p) { return p.product_id === pid; })) renderShopDetail(pid);
+    }
+    function boot() {
+      if (S.booted) return;
+      S.booted = true;
+      var hb = $('headerChat');
+      if (hb) { hb.hidden = false; hb.addEventListener('click', function () { openPanel({}); }); }
+      var params;
+      try { params = new URLSearchParams(location.search || ''); } catch (e) { params = null; }
+      var pid = params ? String(params.get('product') || '').trim() : '';
+      if (/^[A-Za-z0-9_-]{3,80}$/.test(pid)) S.pendingProduct = pid;
+      if (state.products && state.products.length) catalogReady();
+      if (params && params.get('chat') === '1') openPanel({});
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { S.idle = 0; schedule(500); } });
+      if (isIdentitySignedIn()) checkState();
+      schedule(30000);
+    }
+    return { boot: boot, open: openPanel, close: closePanel, identityChanged: identityChanged, catalogReady: catalogReady };
+  }());
+
   window.addEventListener('arabista-v247-preview-ready', bootStaffProductPreview_);
   // A — paint approved shell immediately; backend work is asynchronous.
   startShellImmediately();
   // Shop-first visits skip Discover snapshot/media work until needed.
   bootPagesBridgeIfNeeded()
-    .then(function () { startBackendModules(); })
+    .then(function () { startBackendModules(); v259Chat.boot(); })
     .catch(function (err) {
       var bridgeReason = String(err && err.message || err || 'bridge_failed');
       if (shopCatalogPending_) showShopCatalogError('Shop is temporarily unavailable. Please try again later.');

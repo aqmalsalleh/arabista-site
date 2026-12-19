@@ -238,9 +238,15 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
       return s && s.access_token && s.anon_key ? s : null;
     } catch (e) { return null; }
   }
+  // Only the opaque order id survives sign-in; nothing else from the URL is carried.
+  function nextParam() {
+    var o = new URLSearchParams(location.search).get('order') || '';
+    return /^ord_ml_[a-f0-9]{16}$/.test(o) ? 'next=' + encodeURIComponent('?order=' + o) : '';
+  }
   function signIn(reason) {
     try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
-    location.replace(LOGIN_URL + (reason ? '?err=' + encodeURIComponent(reason) : ''));
+    var q = [reason ? 'err=' + encodeURIComponent(reason) : '', nextParam()].filter(Boolean).join('&');
+    location.replace(LOGIN_URL + (q ? '?' + q : ''));
   }
   var initial = readSession();
   if (!initial) { signIn(''); return; }
@@ -288,6 +294,7 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
     <nav class="sc-nav" aria-label="Seller Center sections">
       <div class="sc-nav-label">Workspace</div>
       <a class="sc-nav-item" href="./" aria-current="page">Orders</a>
+      <a class="sc-nav-item" href="../seller-chat/">Chat</a>
       <a class="sc-nav-item" href="../seller-shipping/">Shipping</a>
       <a class="sc-nav-item" href="../seller-products/">Products</a>
       <a class="sc-nav-item" href="../seller-stock/">Stock</a>
@@ -397,6 +404,7 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
     <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseNav" aria-label="Close menu">×</button></div>
   <nav class="sc-dialog-body sc-nav" aria-label="Seller Center sections">
     <a class="sc-nav-item" href="./" aria-current="page">Orders</a>
+    <a class="sc-nav-item" href="../seller-chat/">Chat</a>
     <a class="sc-nav-item" href="../seller-shipping/">Shipping</a>
     <a class="sc-nav-item" href="../seller-products/">Products</a>
     <a class="sc-nav-item" href="../seller-stock/">Stock</a>
@@ -978,7 +986,12 @@ function createOperation(){
   $('btnSignOut').addEventListener('click', signOut);
   $('btnSignOutMob').addEventListener('click', signOut);
 
-  if (window.arabistaOrdersRpcV259) loadList();
+  if (window.arabistaOrdersRpcV259) {
+    loadList();
+    // Deep link from Telegram paid-order alerts and Seller Chat order cards.
+    var deepOrder = new URLSearchParams(location.search).get('order') || '';
+    if (/^ord_ml_[a-f0-9]{16}$/.test(deepOrder)) openOrder(deepOrder);
+  }
 })();
 </script>
 </body>

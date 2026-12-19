@@ -44,6 +44,9 @@ var GATEWAY="https://atgztdsfvjqkerteljpb.supabase.co/functions/v1/staff-reviews
 var ASSET_BASE=(location.pathname.match(/^(\/(?:staging|v259-staging)\/)seller-orders(?:\/|$)/)||[0,"/staging/"])[1];
 var SESSION_KEY="arabista-v256-staff-session";
 var params=new URLSearchParams(location.search);
+// Same-origin return target: only "?order=<order id>" on this module is accepted.
+var nextRaw=String(params.get("next")||"");
+var NEXT=/^\?order=ord_ml_[a-f0-9]{16}$/.test(nextRaw)?nextRaw:"";
 if(params.get("err")) document.getElementById("err").textContent=params.get("err").replaceAll("_"," ");
 function digits(v){var d=String(v||"").replace(/\D/g,""); if(d.indexOf("60")===0)return d; if(d.indexOf("0")===0)return "6"+d; return d}
 function emailFrom(d){return "p"+d+"@identity.arabista.local"}
@@ -88,7 +91,7 @@ document.getElementById("loginForm").addEventListener("submit",async function(ev
       anon_key:caps.supabase_anon_key,
       issued_at_ms:Date.now()
     }));
-    location.replace(ASSET_BASE+"seller-orders/");
+    location.replace(ASSET_BASE+"seller-orders/"+NEXT);
   }catch(e){
     err.textContent=e&&e.message?e.message:"Sign-in failed.";
   }finally{
