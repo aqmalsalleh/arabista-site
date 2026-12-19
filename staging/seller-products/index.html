@@ -2,6 +2,225 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+<script data-scx-guard>(function(){
+"use strict";
+/* Stage 7B shared Seller Center core: routes, return-link validation and the tab-scoped staff session.
+   Never decides authorization; every module request is still verified by the staff gateway. */
+var SCX_SESSION_KEY = 'arabista-v256-staff-session';
+/* Staff identity (token subject) that owns the Seller data kept in this tab. */
+var SCX_OWNER_KEY = SCX_SESSION_KEY + ':owner';
+var SCX_DEFAULT_NEXT = 'seller-orders/';
+var SCX_MODULES = [
+  { id: 'orders', label: 'Orders', group: 'Workspace' },
+  { id: 'products', label: 'Products', group: 'Workspace' },
+  { id: 'stock', label: 'Stock', group: 'Workspace' },
+  { id: 'shipping', label: 'Shipping', group: 'Workspace' },
+  { id: 'chat', label: 'Chat', group: 'Engagement' },
+  { id: 'promotions', label: 'Promotions', group: 'Engagement' },
+  { id: 'discover', label: 'Discover', group: 'Engagement' },
+  { id: 'reviews', label: 'Reviews', group: 'Engagement' },
+  { id: 'settings', label: 'Settings', group: 'Account' }
+];
+/* The only query or fragment each module accepts back after sign-in (opaque ids, never URLs). */
+var SCX_RETURN_SUFFIX = {
+  orders: /^\?order=ord_ml_[a-f0-9]{16}$/,
+  chat: /^\?c=cv_[a-f0-9]{16}$/,
+  settings: /^#[a-z]{4,20}$/
+};
+/* Every Seller tab key, listed exactly: the customer storefront uses look-alike keys such as
+   "arabista-v259-chat-draft:<id>". Products' persistent save-recovery records are deliberately excluded. */
+var SCX_STAFF_VIEW_KEYS = ['arabista-v259-orders-view', 'arabista-v259-shipping-view', 'arabista-v259-shipping-batch',
+  'arabista-v259-stock-view', 'arabista-v259-stock-draft', 'arabista-v259-chat-view', 'arabista-v259-chat-drafts',
+  'arabista-v259-discover-draft'];
+
+function scxBase(pathname) {
+  var m = String(pathname || '').match(/^(\/(?:staging|v259-staging)\/)/);
+  return m ? m[1] : '/staging/';
+}
+
+/** A same-origin Seller module path ("seller-orders/?order=…"), or '' when not an authorised internal route. */
+function scxSafeNext(raw) {
+  var m = /^seller-([a-z]+)\/(.*)$/.exec(String(raw || ''));
+  if (!m) return '';
+  var known = SCX_MODULES.some(function (x) { return x.id === m[1]; });
+  if (!known) return '';
+  var route = 'seller-' + m[1] + '/';
+  var rest = m[2];
+  if (!rest) return route;
+  var allowed = SCX_RETURN_SUFFIX[m[1]];
+  return allowed && allowed.test(rest) ? route + rest : route;
+}
+
+function scxReadSession(storage) {
+  try {
+    var s = JSON.parse(storage.getItem(SCX_SESSION_KEY) || 'null');
+    return s && typeof s.access_token === 'string' && s.access_token ? s : null;
+  } catch (e) { return null; }
+}
+
+/** Token claims for routing only (expiry, which staff identity owns local data); the server verifies tokens. */
+function scxTokenClaims(token) {
+  try {
+    var part = String(token || '').split('.')[1] || '';
+    var claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4)));
+    return claims && typeof claims === 'object' ? claims : null;
+  } catch (e) { return null; }
+}
+
+function scxTokenExpiryMs(session) {
+  if (!session) return 0;
+  var claims = scxTokenClaims(session.access_token);
+  var exp = claims && Number(claims.exp) > 0 ? Number(claims.exp) : Number(session.expires_at) || 0;
+  return exp > 0 ? exp * 1000 : 0;
+}
+
+function scxSessionOwner(session) {
+  var claims = session ? scxTokenClaims(session.access_token) : null;
+  return claims && typeof claims.sub === 'string' ? claims.sub : '';
+}
+
+function scxSessionUsable(session, now) {
+  if (!session) return false;
+  var exp = scxTokenExpiryMs(session);
+  return !(exp && (now || Date.now()) >= exp - 30000);
+}
+
+function scxIsStaffKey(key) {
+  return key === SCX_SESSION_KEY || key.indexOf(SCX_SESSION_KEY + ':') === 0 || SCX_STAFF_VIEW_KEYS.indexOf(key) >= 0;
+}
+
+/** Sign-out and account switch: remove every Seller tab key, nothing else. */
+function scxClearStaffStorage(storage) {
+  var keys = [];
+  for (var i = 0; i < storage.length; i += 1) {
+    var k = storage.key(i);
+    if (k && scxIsStaffKey(k)) keys.push(k);
+  }
+  keys.forEach(function (k) { try { storage.removeItem(k); } catch (e) { /* best effort */ } });
+  return keys.length;
+}
+
+/** Expiry or refusal: drop the credential but keep drafts and their owner, for the same staff member only. */
+function scxForgetSession(storage) {
+  try { storage.removeItem(SCX_SESSION_KEY); } catch (e) { /* best effort */ }
+}
+
+/** Store a verified session. Data left by another (or an unknown) staff identity is cleared first. */
+function scxAdoptSession(storage, session) {
+  var owner = scxSessionOwner(session);
+  var previous = storage.getItem(SCX_OWNER_KEY);
+  var cleared = !owner || previous !== owner;
+  if (cleared) scxClearStaffStorage(storage);
+  storage.setItem(SCX_SESSION_KEY, JSON.stringify(session));
+  if (owner) storage.setItem(SCX_OWNER_KEY, owner);
+  return cleared;
+}
+
+function scxLoginUrl(base, next, reason) {
+  var q = [];
+  var safe = scxSafeNext(next);
+  if (safe && safe !== SCX_DEFAULT_NEXT) q.push('next=' + encodeURIComponent(safe));
+  if (reason) q.push((reason === 'signed_out' ? 'signed_out=1' : 'err=' + encodeURIComponent(reason)));
+  return base + 'seller-center/' + (q.length ? '?' + q.join('&') : '');
+}
+
+/* Runs in <head> (after core.js) before any module content paints, and owns the page's session lifecycle.
+   Routing only: the staff gateway still authorises every request. */
+var MODULE = "products";
+var root = document.documentElement;
+var base = scxBase(location.pathname);
+var pageOwner = null;
+var pageToken = '';
+var leaving = false;
+var timer = 0;
+
+function here() { return 'seller-' + MODULE + '/' + location.search + location.hash; }
+function hide() { root.classList.add('scx-pending'); }
+
+/** Leave once. Pending unsaved-edit prompts are suppressed: the decision was already made (or the session is gone). */
+function leave(url, reload) {
+  if (leaving) return;
+  leaving = true;
+  clearTimeout(timer);
+  hide();
+  root.classList.add('scx-exit');
+  if (reload) location.reload(); else location.replace(url);
+}
+
+/** Session ended: keep module drafts (restored only for the same staff identity), drop the credential, hide the page. */
+function expire() {
+  if (leaving) return;
+  if (typeof window.ArabistaDiscoverBeforeSignIn === 'function') {
+    try { window.ArabistaDiscoverBeforeSignIn(); } catch (e) { /* draft is best effort */ }
+  }
+  scxForgetSession(sessionStorage);
+  leave(scxLoginUrl(base, here(), 'session_expired'));
+}
+
+/** True while this page may stay visible for the session currently in the tab. A page restored from the
+    back/forward cache must still hold the exact session it was rendered for; otherwise it reloads. */
+function check(restored) {
+  if (leaving) return false;
+  var s = scxReadSession(sessionStorage);
+  if (!s) { leave(scxLoginUrl(base, here(), 'signin_required')); return false; }
+  if (!scxSessionUsable(s)) { expire(); return false; }
+  var owner = scxSessionOwner(s);
+  if (pageOwner === null) {
+    pageOwner = owner;
+    if (sessionStorage.getItem(SCX_OWNER_KEY) !== owner) scxAdoptSession(sessionStorage, s);
+  } else if (owner !== pageOwner || (restored === true && s.access_token !== pageToken)) {
+    leave('', true);
+    return false;
+  }
+  pageToken = s.access_token;
+  schedule(s);
+  return true;
+}
+
+/* Module draft and view stores (Chat's pagehide saveDraft, delayed callbacks, Stock, Discover…) may only write
+   for the staff session this page was rendered for. After sign-out, a staff change or while leaving they are
+   dropped; after expiry the drafts already saved stay with their owner. */
+function draftsWritable() {
+  if (leaving || !pageOwner) return false;
+  var s = scxReadSession(sessionStorage);
+  return !!s && s.access_token === pageToken && sessionStorage.getItem(SCX_OWNER_KEY) === pageOwner;
+}
+if (typeof Storage === 'function' && Storage.prototype && typeof Storage.prototype.setItem === 'function') {
+  var storageSet = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) {
+    if (this === window.sessionStorage && SCX_STAFF_VIEW_KEYS.indexOf(String(key)) >= 0 && !draftsWritable()) return;
+    return storageSet.call(this, key, value);
+  };
+}
+
+/* Recomputed from whatever session is current, so a timer set for an earlier token never ends a renewed one. */
+function schedule(s) {
+  clearTimeout(timer);
+  var exp = scxTokenExpiryMs(s);
+  if (!exp) return;
+  timer = setTimeout(check, Math.min(Math.max(exp - 30000 - Date.now(), 0) + 250, 2147483000));
+}
+
+window.addEventListener('beforeunload', function (e) { if (leaving) e.stopImmediatePropagation(); }, true);
+window.addEventListener('pageshow', function (e) {
+  if (!e.persisted) return;
+  leaving = false;
+  hide();
+  if (check(true)) root.classList.remove('scx-pending', 'scx-exit');
+});
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
+window.addEventListener('focus', function () { check(); });
+
+window.__scxSession = {
+  check: check,
+  leaving: function () { return leaving; },
+  leave: leave
+};
+
+hide();
+if (check()) root.classList.remove('scx-pending');
+
+})();</script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow">
   <meta name="color-scheme" content="light">
@@ -780,8 +999,94 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
   });
 })();
 </script>
+<style data-scx-shell>
+/* Stage 7B Seller Center shell: the approved 7A navigation, scoped to .scx-* so module interiors keep their own styles. */
+html.scx-pending body{visibility:hidden}
+html.scx-exit::before{content:"Opening Seller Center sign-in…";position:fixed;inset:0;display:grid;place-items:center;font:500 15px/1.4 "DM Sans",system-ui,sans-serif;color:#71655c;background:#f6f3ed}
+body.scx-on{--scx-wine:#702a40;--scx-rail:#241d1b;--scx-rail-ink:#e6dcd2;--scx-canvas:#f6f3ed;--scx-ink:#29221f;--scx-dim:#71655c;--scx-line:#e7ddcf;--scx-serif:"Cormorant Garamond",Georgia,serif;--scx-sans:"DM Sans",system-ui,sans-serif;--scx-fast:140ms;--scx-short:180ms;--scx-panel:240ms;--scx-ease:cubic-bezier(.2,.72,.24,1);--scx-side:232px;--scx-bar:60px}
+
+/* Each module's former navigation, menu and sign-out controls stay in the DOM (bindings intact) but are not shown. */
+.scx-on .sc-sidebar:not(.scx-rail),.scx-on .sc-mobile-bar,.scx-on #navDialog,.scx-on #moduleMenu,.scx-on #menu,
+.scx-on .shell>.side,.scx-on .mobile-nav,.scx-m-promotions #signout{display:none!important}
+.scx-on .sc-shell,.scx-on .shell{grid-template-columns:minmax(0,1fr)!important;min-height:calc(100dvh - var(--scx-bar))}
+body.scx-m-chat .ch-app{height:calc(100dvh - 32px - var(--scx-bar))}
+
+.scx-rail,.scx-top,.scx-drawer{box-sizing:border-box;font:14px/1.5 var(--scx-sans);-webkit-text-size-adjust:100%}
+.scx-rail *,.scx-top *,.scx-drawer *{box-sizing:border-box}
+.scx-rail,.scx-drawer{background:var(--scx-rail);color:var(--scx-rail-ink);display:flex;flex-direction:column;gap:16px;scrollbar-width:thin;scrollbar-color:#5d4140 transparent}
+.scx-ic{display:block;width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.scx-brand{font:500 27px/1 var(--scx-serif);letter-spacing:.12em;text-indent:.12em;color:#fff8e9;margin:0 0 10px 10px;text-decoration:none;display:block}
+.scx-brand small{font:500 9px/1.3 var(--scx-sans);display:block;letter-spacing:.25em;color:#d6b98a;margin-top:8px;text-indent:0}
+.scx-nav{display:flex;flex-direction:column;gap:3px}
+.scx-label{display:block;font:600 10px/1.5 var(--scx-sans);color:#bdad99;letter-spacing:.17em;text-transform:uppercase;padding:15px 12px 8px}
+.scx-item{display:flex;align-items:center;gap:13px;width:100%;min-height:44px;padding:8px 13px;border-radius:9px;color:var(--scx-rail-ink);text-decoration:none;font:500 14px/1.3 var(--scx-sans);transition:background var(--scx-fast),color var(--scx-fast),transform var(--scx-fast);-webkit-tap-highlight-color:transparent}
+.scx-item:hover,.scx-person:hover{background:#ffffff0f;color:#fff}
+.scx-item:active{transform:scale(.98)}
+.scx-item[aria-current=page]{background:#653045;box-shadow:inset 3px 0 #d9b481;color:#fff}
+.scx-item b{margin-left:auto;font-size:11px;font-weight:600;color:#f5dbac}
+.scx-item b:empty{display:none}
+.scx-person{margin-top:auto;display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:15px 6px 2px;border:0;border-top:1px solid #ffffff22;border-radius:0;background:transparent;color:#fff8e9;font:500 14px/1.4 var(--scx-sans);text-align:left;cursor:pointer;transition:background var(--scx-fast)}
+.scx-person>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.scx-person small{display:block;color:#cdbeae;font-size:11px}
+.scx-avatar{display:grid;place-content:center;flex:none;border-radius:50%;width:36px;height:36px;color:#f9e5b9;background:#5d4140;font:600 21px/1 var(--scx-serif)}
+.scx-rail :focus-visible,.scx-drawer :focus-visible{outline:2px solid #efce94;outline-offset:2px}
+.scx-top :focus-visible{outline:2px solid var(--scx-wine);outline-offset:3px}
+
+.scx-top{display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--scx-line);background:var(--scx-canvas);color:var(--scx-ink)}
+.scx-crumb{display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:var(--scx-dim);font-size:13px}
+.scx-crumb strong{color:var(--scx-ink);font-weight:600}
+.scx-crumb .scx-ic{width:14px;height:14px}
+.scx-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--scx-ink);font:500 12px/1 var(--scx-sans);text-decoration:none;cursor:pointer;transition:background var(--scx-fast),color var(--scx-fast),transform var(--scx-fast);-webkit-tap-highlight-color:transparent}
+.scx-btn:hover{background:#f0eae1}
+.scx-btn:active{transform:scale(.98)}
+.scx-site{border-radius:22px;padding:0 12px;color:var(--scx-dim);white-space:nowrap}
+.scx-site:hover{color:var(--scx-wine)}
+.scx-site .scx-ic{width:15px;height:15px}
+.scx-menu,.scx-mini{display:none}
+
+.scx-drawer{position:fixed;inset:0 auto 0 0;margin:0;width:min(310px,89vw);height:100%;height:100dvh;max-height:100dvh;max-width:100%;border:0;border-radius:0;outline:0;padding:max(env(safe-area-inset-top),18px) 16px max(env(safe-area-inset-bottom),18px) max(16px,env(safe-area-inset-left));overflow:auto;overscroll-behavior:contain}
+.scx-drawer:not([open]){display:none}
+.scx-drawer[open]{animation:scx-slide var(--scx-panel) var(--scx-ease)}
+.scx-drawer[open]::backdrop{background:#1f141380;animation:scx-fade var(--scx-short)}
+.scx-drawer.scx-leaving{animation:scx-slide-back var(--scx-short) var(--scx-ease) forwards}
+.scx-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.scx-drawer .scx-brand{margin-bottom:0}
+.scx-drawer .scx-btn{color:var(--scx-rail-ink)}
+.scx-drawer .scx-btn:hover{background:#ffffff15}
+body.scx-on:has(.scx-drawer[open]){overflow:hidden}
+@keyframes scx-slide{from{transform:translateX(-100%)}}
+@keyframes scx-slide-back{to{transform:translateX(-100%)}}
+@keyframes scx-fade{from{opacity:0}}
+
+@media(min-width:761px){
+body.scx-on{padding-left:var(--scx-side)}
+.scx-rail{position:fixed;inset:0 auto 0 0;z-index:30;width:var(--scx-side);padding:28px 16px 18px;overflow:auto;overscroll-behavior:contain}
+.scx-top{min-height:var(--scx-bar);padding:0 clamp(20px,3.5vw,48px)}
+.scx-drawer{display:none!important}
+}
+@media(min-width:761px) and (max-width:930px){body.scx-on{--scx-side:200px}.scx-rail{padding-inline:12px}}
+@media(max-width:760px){
+.scx-rail{display:none}
+.scx-top{position:sticky;top:0;z-index:40;gap:10px;min-height:calc(var(--scx-bar) + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.scx-menu{display:inline-flex;margin-left:-10px}
+.scx-menu .scx-ic{width:23px;height:23px}
+.scx-mini{display:block;flex:1;min-width:0;font:500 21px/1 var(--scx-serif);letter-spacing:.07em;color:var(--scx-ink);text-decoration:none}
+.scx-crumb{display:none}
+.scx-site span{display:none}
+.scx-site{padding:0;border-radius:50%}
+.scx-m-products .topbar{top:calc(var(--scx-bar) + env(safe-area-inset-top))!important;padding-top:8px!important}
+.scx-m-products #app[data-view=list] .topbar{display:none!important}
+.scx-on .sc-shell,.scx-on .shell{min-height:calc(100dvh - var(--scx-bar) - env(safe-area-inset-top))}
+body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inset-top))}
+.scx-m-products .product-bulk-bar{top:calc(var(--scx-bar) + env(safe-area-inset-top) + 62px)!important}
+}
+@media(max-width:360px){.scx-mini{font-size:17px}.scx-top{padding-inline:12px}}
+@media(prefers-reduced-motion:reduce){.scx-drawer[open],.scx-drawer.scx-leaving,.scx-drawer[open]::backdrop{animation:none!important}.scx-item,.scx-btn,.scx-person{transition:none!important}}
+
+</style>
 </head>
-<body class="sc">
+<body class="sc scx-on scx-m-products">
+<aside class="scx-rail" aria-label="Seller Center"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-reviews/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="../seller-settings/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></aside><header class="scx-top"><button type="button" class="scx-btn scx-menu" aria-label="Open Seller Center menu" aria-haspopup="dialog" aria-controls="scxDrawer" aria-expanded="false"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H16"/></svg></button><div class="scx-mini" aria-hidden="true">ARABISTA</div><div class="scx-crumb">Seller Center <svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><strong>Products</strong></div><a class="scx-btn scx-site" href="../" aria-label="Open customer website"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Customer site</span></a></header>
 <div class="page sc-shell" id="app" data-view="list">
   <div class="module-menu sc-sidebar" id="moduleMenu" hidden>
     <div class="sc-brand">Arabista<small>Seller Center</small></div>
@@ -3793,6 +4098,248 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
   }
 }());
 </script>
+<dialog class="scx-drawer" id="scxDrawer" aria-label="Seller Center menu"><div class="scx-drawer-head"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><button type="button" class="scx-btn" data-scx-close aria-label="Close menu"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12m0-12L6 18"/></svg></button></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-reviews/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="../seller-settings/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></dialog>
+<script data-scx-shell>(function(){
+"use strict";
+/* Stage 7B shared Seller Center core: routes, return-link validation and the tab-scoped staff session.
+   Never decides authorization; every module request is still verified by the staff gateway. */
+var SCX_SESSION_KEY = 'arabista-v256-staff-session';
+/* Staff identity (token subject) that owns the Seller data kept in this tab. */
+var SCX_OWNER_KEY = SCX_SESSION_KEY + ':owner';
+var SCX_DEFAULT_NEXT = 'seller-orders/';
+var SCX_MODULES = [
+  { id: 'orders', label: 'Orders', group: 'Workspace' },
+  { id: 'products', label: 'Products', group: 'Workspace' },
+  { id: 'stock', label: 'Stock', group: 'Workspace' },
+  { id: 'shipping', label: 'Shipping', group: 'Workspace' },
+  { id: 'chat', label: 'Chat', group: 'Engagement' },
+  { id: 'promotions', label: 'Promotions', group: 'Engagement' },
+  { id: 'discover', label: 'Discover', group: 'Engagement' },
+  { id: 'reviews', label: 'Reviews', group: 'Engagement' },
+  { id: 'settings', label: 'Settings', group: 'Account' }
+];
+/* The only query or fragment each module accepts back after sign-in (opaque ids, never URLs). */
+var SCX_RETURN_SUFFIX = {
+  orders: /^\?order=ord_ml_[a-f0-9]{16}$/,
+  chat: /^\?c=cv_[a-f0-9]{16}$/,
+  settings: /^#[a-z]{4,20}$/
+};
+/* Every Seller tab key, listed exactly: the customer storefront uses look-alike keys such as
+   "arabista-v259-chat-draft:<id>". Products' persistent save-recovery records are deliberately excluded. */
+var SCX_STAFF_VIEW_KEYS = ['arabista-v259-orders-view', 'arabista-v259-shipping-view', 'arabista-v259-shipping-batch',
+  'arabista-v259-stock-view', 'arabista-v259-stock-draft', 'arabista-v259-chat-view', 'arabista-v259-chat-drafts',
+  'arabista-v259-discover-draft'];
+
+function scxBase(pathname) {
+  var m = String(pathname || '').match(/^(\/(?:staging|v259-staging)\/)/);
+  return m ? m[1] : '/staging/';
+}
+
+/** A same-origin Seller module path ("seller-orders/?order=…"), or '' when not an authorised internal route. */
+function scxSafeNext(raw) {
+  var m = /^seller-([a-z]+)\/(.*)$/.exec(String(raw || ''));
+  if (!m) return '';
+  var known = SCX_MODULES.some(function (x) { return x.id === m[1]; });
+  if (!known) return '';
+  var route = 'seller-' + m[1] + '/';
+  var rest = m[2];
+  if (!rest) return route;
+  var allowed = SCX_RETURN_SUFFIX[m[1]];
+  return allowed && allowed.test(rest) ? route + rest : route;
+}
+
+function scxReadSession(storage) {
+  try {
+    var s = JSON.parse(storage.getItem(SCX_SESSION_KEY) || 'null');
+    return s && typeof s.access_token === 'string' && s.access_token ? s : null;
+  } catch (e) { return null; }
+}
+
+/** Token claims for routing only (expiry, which staff identity owns local data); the server verifies tokens. */
+function scxTokenClaims(token) {
+  try {
+    var part = String(token || '').split('.')[1] || '';
+    var claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4)));
+    return claims && typeof claims === 'object' ? claims : null;
+  } catch (e) { return null; }
+}
+
+function scxTokenExpiryMs(session) {
+  if (!session) return 0;
+  var claims = scxTokenClaims(session.access_token);
+  var exp = claims && Number(claims.exp) > 0 ? Number(claims.exp) : Number(session.expires_at) || 0;
+  return exp > 0 ? exp * 1000 : 0;
+}
+
+function scxSessionOwner(session) {
+  var claims = session ? scxTokenClaims(session.access_token) : null;
+  return claims && typeof claims.sub === 'string' ? claims.sub : '';
+}
+
+function scxSessionUsable(session, now) {
+  if (!session) return false;
+  var exp = scxTokenExpiryMs(session);
+  return !(exp && (now || Date.now()) >= exp - 30000);
+}
+
+function scxIsStaffKey(key) {
+  return key === SCX_SESSION_KEY || key.indexOf(SCX_SESSION_KEY + ':') === 0 || SCX_STAFF_VIEW_KEYS.indexOf(key) >= 0;
+}
+
+/** Sign-out and account switch: remove every Seller tab key, nothing else. */
+function scxClearStaffStorage(storage) {
+  var keys = [];
+  for (var i = 0; i < storage.length; i += 1) {
+    var k = storage.key(i);
+    if (k && scxIsStaffKey(k)) keys.push(k);
+  }
+  keys.forEach(function (k) { try { storage.removeItem(k); } catch (e) { /* best effort */ } });
+  return keys.length;
+}
+
+/** Expiry or refusal: drop the credential but keep drafts and their owner, for the same staff member only. */
+function scxForgetSession(storage) {
+  try { storage.removeItem(SCX_SESSION_KEY); } catch (e) { /* best effort */ }
+}
+
+/** Store a verified session. Data left by another (or an unknown) staff identity is cleared first. */
+function scxAdoptSession(storage, session) {
+  var owner = scxSessionOwner(session);
+  var previous = storage.getItem(SCX_OWNER_KEY);
+  var cleared = !owner || previous !== owner;
+  if (cleared) scxClearStaffStorage(storage);
+  storage.setItem(SCX_SESSION_KEY, JSON.stringify(session));
+  if (owner) storage.setItem(SCX_OWNER_KEY, owner);
+  return cleared;
+}
+
+function scxLoginUrl(base, next, reason) {
+  var q = [];
+  var safe = scxSafeNext(next);
+  if (safe && safe !== SCX_DEFAULT_NEXT) q.push('next=' + encodeURIComponent(safe));
+  if (reason) q.push((reason === 'signed_out' ? 'signed_out=1' : 'err=' + encodeURIComponent(reason)));
+  return base + 'seller-center/' + (q.length ? '?' + q.join('&') : '');
+}
+
+(function () {
+  'use strict';
+  /* Stage 7B shared Seller Center navigation runtime. Module behaviour, data and authorization are untouched. */
+  var SUPABASE_URL = 'https://atgztdsfvjqkerteljpb.supabase.co';
+  var base = scxBase(location.pathname);
+  var drawer = document.getElementById('scxDrawer');
+  var menu = document.querySelector('.scx-menu');
+  var reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  var session = window.__scxSession;
+
+  function openDrawer() {
+    if (!drawer || drawer.open || typeof drawer.showModal !== 'function') return;
+    drawer.classList.remove('scx-leaving');
+    drawer.showModal();
+    menu.setAttribute('aria-expanded', 'true');
+    var current = drawer.querySelector('[aria-current=page]') || drawer.querySelector('.scx-item');
+    if (current) current.focus();
+  }
+  function closeDrawer() {
+    if (!drawer || !drawer.open || drawer.classList.contains('scx-leaving')) return;
+    var finish = function () {
+      drawer.classList.remove('scx-leaving');
+      drawer.close();
+      menu.setAttribute('aria-expanded', 'false');
+      if (menu.getClientRects().length) menu.focus();
+    };
+    if (reduced.matches) { finish(); return; }
+    drawer.classList.add('scx-leaving');
+    setTimeout(finish, 175);
+  }
+  if (menu && drawer) {
+    menu.addEventListener('click', openDrawer);
+    drawer.addEventListener('cancel', function (e) { e.preventDefault(); closeDrawer(); });
+    drawer.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); closeDrawer(); } });
+    drawer.addEventListener('click', function (e) {
+      if (e.target.closest('[data-scx-close]')) { closeDrawer(); return; }
+      if (e.target !== drawer) return;
+      var r = drawer.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDrawer();
+    });
+    window.matchMedia('(min-width: 761px)').addEventListener('change', function (e) {
+      if (e.matches && drawer.open) { drawer.classList.remove('scx-leaving'); drawer.close(); menu.setAttribute('aria-expanded', 'false'); }
+    });
+  }
+
+  /* Unsaved-edit protection for every module: a field counts as edited while it is still shown and differs
+     from its value when first focused. Searches and filters never count. Module guards stay in place. */
+  var baseline = new Map();
+  var NOT_EDITS = /search|filter|query|sort|find/i;
+  function tracked(el) {
+    if (!el || !el.matches || !el.matches('input,textarea,select,[contenteditable=true]')) return false;
+    if (el.closest('.scx-rail,.scx-top,.scx-drawer,[role=search]')) return false;
+    if (el.matches('[type=search],[type=hidden],[type=file],[type=button],[type=submit],[type=reset],[readonly],[role=searchbox]')) return false;
+    return !NOT_EDITS.test([el.id, el.name, el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.className].join(' '));
+  }
+  function valueOf(el) {
+    if (el.isContentEditable) return el.textContent;
+    if (el.type === 'checkbox' || el.type === 'radio') return String(el.checked);
+    return String(el.value);
+  }
+  document.addEventListener('focusin', function (e) {
+    if (tracked(e.target) && !baseline.has(e.target)) baseline.set(e.target, valueOf(e.target));
+  }, true);
+  document.addEventListener('submit', function (e) {
+    baseline.forEach(function (_, el) { if (e.target.contains(el)) baseline.set(el, valueOf(el)); });
+  }, true);
+  function unsavedEdits() {
+    var dirty = false;
+    baseline.forEach(function (initial, el) {
+      if (!el.isConnected) { baseline.delete(el); return; }
+      if (!dirty && !el.disabled && el.getClientRects().length && valueOf(el) !== initial) dirty = true;
+    });
+    return dirty;
+  }
+  window.addEventListener('beforeunload', function (e) {
+    if (session.leaving() || !unsavedEdits()) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+
+  /* The one Seller sign-out. Nothing is removed until the staff member has confirmed, so cancelling keeps
+     the session; afterwards every Seller key is gone before the page leaves. Expiry lives in the head guard. */
+  function signOut(confirmed) {
+    if (session.leaving()) return;
+    if (confirmed !== true && unsavedEdits() && !window.confirm('You have unsaved changes. Sign out and discard them?')) return;
+    var s = scxReadSession(sessionStorage);
+    if (s && s.anon_key) {
+      try {
+        fetch(SUPABASE_URL + '/auth/v1/logout?scope=local', {
+          method: 'POST', keepalive: true,
+          headers: { 'Authorization': 'Bearer ' + s.access_token, 'apikey': s.anon_key }
+        }).catch(function () { /* local session is cleared either way */ });
+      } catch (e) { /* best effort */ }
+    }
+    scxClearStaffStorage(sessionStorage);
+    session.leave(scxLoginUrl(base, '', 'signed_out'));
+  }
+  document.querySelectorAll('[data-scx-signout]').forEach(function (b) { b.addEventListener('click', signOut); });
+  /* Module sign-out entry points (including Settings › Account, which confirms its own unsaved changes)
+     resolve to the shared sign-out, also when a module assigns them after start-up. */
+  [['arabistaSettingsSignOutV259', true], ['arabistaChatSignOutV259', false],
+    ['arabistaReviewsSignOutV257', false], ['arabistaReviewsLogoutV257', false]].forEach(function (entry) {
+    var fn = function () { signOut(entry[1]); };
+    try { Object.defineProperty(window, entry[0], { configurable: true, get: function () { return fn; }, set: function () {} }); } catch (e) { /* keep module default */ }
+  });
+
+  /* Chat keeps computing its unread count in its own (hidden) navigation; show it on the shared Chat link. */
+  var count = document.getElementById('navCount');
+  if (count) {
+    var mirror = function () {
+      var text = count.hidden ? '' : String(count.textContent || '').trim();
+      document.querySelectorAll('[data-scx-count=chat]').forEach(function (b) { b.textContent = text; });
+    };
+    new MutationObserver(mirror).observe(count, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    mirror();
+  }
+})();
+
+})();</script>
 </body>
 </html>
 
