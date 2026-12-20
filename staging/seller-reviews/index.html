@@ -345,6 +345,225 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
 @media(max-width:360px){.sc-main{padding-inline:12px}.sc-mobile-bar{margin-inline:-12px;padding-inline:12px}.sc-page-head .sc-btn{padding-inline:12px}.sc-title{font-size:34px}}
 
 </style>
+<style data-sc-foundation="stage7d/operations.css">
+/* Stage 7D shared presentation for operational modules (7D.1: Orders, Shipping, Stock).
+   Scoped to body.sc-7d: modules opt in with that class, the other modules are unaffected.
+   Refines the Stage 2 foundation to the approved 7A / 7C standard and adds reusable sc-* parts. */
+.sc-7d{--sc-fast:140ms;--sc-short:180ms;--sc-panel:240ms;--sc-ease:cubic-bezier(.2,.72,.24,1);
+  --sc-dim:#71655c;--sc-hover:#f0eae1;--sc-row-hover:#f9f4ec;--sc-row-press:#f4ede2;--sc-divider:#eee8df;
+  --sc-box-radius:18px;--sc-elev:0 3px 8px #3b251004;font-variant-numeric:tabular-nums}
+
+/* Page frame: the shell top bar replaces the module mobile bar. */
+.sc-7d .sc-main{padding-top:0}
+.sc-7d .sc-page-head{margin:28px 0 22px}
+.sc-7d .sc-title{font-size:clamp(36px,3.4vw,48px);line-height:1.05;letter-spacing:-.035em}
+.sc-7d .sc-subtitle{margin-top:7px;color:var(--sc-dim);font-size:13px}
+
+/* Actions */
+.sc-7d .sc-btn{padding:8px 18px;transition:background var(--sc-fast),color var(--sc-fast),border-color var(--sc-fast),box-shadow var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-btn:hover:not(:disabled){background:#5a1f32}
+.sc-7d .sc-btn--outline:hover:not(:disabled){background:var(--sc-hover);border-color:#dccfbf}
+.sc-7d .sc-btn--secondary:hover:not(:disabled){background:#e7dccc}
+.sc-7d .sc-btn--danger:hover:not(:disabled){background:#ecd9d4}
+.sc-7d .sc-btn:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-btn[aria-busy=true]{opacity:1;cursor:progress}
+.sc-7d .sc-btn--icon{padding:0;border-radius:50%}
+.sc-7d .sc-close{background:transparent;border-color:transparent;color:var(--sc-ink)!important}
+.sc-7d .sc-close .sc-icon{width:20px;height:20px}
+.sc-7d .sc-link{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:13px;font-weight:700;transition:background var(--sc-fast)}
+.sc-7d .sc-link:hover{background:#f4e9e9}
+.sc-7d .sc-copy{display:inline-flex;align-items:center;min-height:44px;min-width:44px;margin:-11px 0 -11px 4px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:12px;font-weight:700;vertical-align:middle;transition:background var(--sc-fast)}
+.sc-7d .sc-copy:hover{background:#f4e9e9}
+
+/* Fields, search and filters */
+.sc-7d .sc-field{background:#fffefa;transition:border-color var(--sc-fast),box-shadow var(--sc-fast)}
+.sc-7d .sc-field:hover:not(:disabled):not(:focus){border-color:#cbb9a6}
+.sc-7d .sc-field:focus{border-color:var(--sc-wine);outline:none;box-shadow:0 0 0 3px #702a4016}
+.sc-7d .sc-field:disabled{background:var(--sc-canvas);color:var(--sc-muted);cursor:not-allowed}
+.sc-7d .sc-field::placeholder{color:#a3968b}
+.sc-7d .sc-search .sc-field{background:var(--sc-surface)}
+.sc-7d .sc-label{font-weight:600}
+.sc-7d .sc-filter-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--sc-wine);color:#fff;font-size:11px;font-weight:700}
+.sc-7d .sc-collapsible:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+
+/* Tabs and counts */
+.sc-7d .sc-tabs{padding:2px 2px 8px;overscroll-behavior-x:contain}
+.sc-7d .sc-tab{padding:0 14px;transition:background var(--sc-fast),color var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-tab:hover:not([aria-pressed=true]):not(:disabled){background:#eee6db;color:var(--sc-ink)!important}
+.sc-7d .sc-tab:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-count{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:7px;padding:0 6px;border-radius:999px;background:#eee5d7;color:var(--sc-ink);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.sc-7d .sc-count:empty{display:none}
+.sc-7d .sc-tab[aria-pressed=true] .sc-count{background:#ffffff2b;color:#fff}
+
+/* Status, panels and feedback */
+.sc-7d .sc-tag{font-size:11px;font-weight:600}
+.sc-7d .sc-panel{border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .sc-message[data-tone=good]:not(:empty),.sc-7d .sc-message[data-tone=danger]:not(:empty),.sc-7d .sc-message[data-tone=warning]:not(:empty){padding:10px 14px;border-radius:12px;border:1px solid;line-height:1.5}
+.sc-7d .sc-message[data-tone=good]:not(:empty){background:var(--sc-good-bg);border-color:#cfe0c8}
+.sc-7d .sc-message[data-tone=danger]:not(:empty){background:var(--sc-danger-bg);border-color:#e3c8c3}
+.sc-7d .sc-message[data-tone=warning]:not(:empty){background:var(--sc-warn-bg);border-color:#ead7bd}
+.sc-7d .sc-message:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+.sc-7d .sc-note{margin:0;font-size:12px;line-height:1.5;color:var(--sc-muted)}
+.sc-7d .sc-note[data-tone=good]{color:var(--sc-good)}
+.sc-7d .sc-note[data-tone=danger]{color:var(--sc-danger);font-weight:600}
+.sc-7d .sc-note[data-tone=warning]{color:var(--sc-warn);font-weight:600}
+.sc-7d .sc-empty{border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);padding:38px 16px;box-shadow:var(--sc-elev)}
+.sc-7d .sc-banner{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:0 0 14px;padding:14px 16px;border-radius:16px;border:1px solid #ead7bd;background:var(--sc-warn-bg);box-shadow:inset 3px 0 var(--sc-gold);font-size:13px;line-height:1.5}
+.sc-7d .sc-banner[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-banner>div{flex:1 1 260px;min-width:0}
+.sc-7d .sc-banner strong{display:block;font-size:14px;margin-bottom:2px}
+.sc-7d .sc-banner .sc-btn{flex:none}
+
+/* Summary metrics: the grid gap draws the dividers, so any count wraps cleanly. */
+.sc-7d .sc-metrics{display:grid;grid-template-columns:repeat(var(--sc-metric-cols,4),minmax(0,1fr));gap:1px;margin:0 0 14px;background:var(--sc-line);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-metric{position:relative;min-width:0;min-height:74px;padding:13px 16px;display:flex;flex-direction:column;justify-content:center;gap:3px;border:0;border-radius:0;background:var(--sc-surface);color:inherit;font:inherit;text-align:left}
+.sc-7d .sc-metric strong{font:600 24px/1.15 var(--sc-sans);letter-spacing:-.02em;color:var(--sc-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-7d .sc-metric span{font-size:12px;font-weight:600;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d button.sc-metric{cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d button.sc-metric:hover{background:#fbf7f1}
+.sc-7d button.sc-metric:active{background:var(--sc-row-press)}
+.sc-7d .sc-metric:focus-visible{outline-offset:-3px}
+.sc-7d .sc-metric[aria-pressed=true]{background:#f8efea}
+.sc-7d .sc-metric[aria-pressed=true]::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--sc-wine)}
+.sc-7d .sc-metric[aria-pressed=true] span{color:var(--sc-wine)}
+.sc-7d .sc-metric[data-alert=true] strong{color:var(--sc-danger)}
+.sc-7d .sc-resultline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-height:28px;margin:6px 2px 10px;font-size:13px;color:var(--sc-muted)}
+
+/* One list surface with divided rows, as in the 7A reference. */
+.sc-7d .sc-list{display:grid;list-style:none;margin:0;padding:0;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-list:empty{display:none}
+.sc-7d .sc-list>li+li{border-top:1px solid var(--sc-divider)}
+.sc-7d .sc-card{display:flex;align-items:stretch;gap:14px;width:100%;min-width:0;padding:14px 18px;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d .sc-card::after{content:"";flex:none;align-self:center;width:7px;height:7px;margin:0 4px 0 2px;border-top:1.6px solid #a09284;border-right:1.6px solid #a09284;transform:rotate(45deg)}
+.sc-7d .sc-card:hover{background:var(--sc-row-hover)}
+.sc-7d .sc-card:active{background:var(--sc-row-press)}
+.sc-7d .sc-card:focus-visible{outline-offset:-3px}
+.sc-7d .sc-card.is-current{background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+.sc-7d .sc-card.is-alert{box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-next{display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:999px;background:#f4e9e9;color:var(--sc-wine);font-size:12px;font-weight:700;white-space:nowrap}
+.sc-7d .sc-pager{display:flex;justify-content:center;align-items:center;gap:10px;margin:18px 0 0}
+.sc-7d .sc-pager span{min-width:104px;text-align:center;font-size:13px;color:var(--sc-muted);font-variant-numeric:tabular-nums}
+
+/* Detail sheets */
+.sc-7d .sc-section{display:grid;gap:10px;min-width:0}
+.sc-7d .sc-section+.sc-section{padding-top:18px;border-top:1px solid var(--sc-line)}
+.sc-7d .sc-section h3{margin:0;font:600 22px/1.2 var(--sc-serif);letter-spacing:-.01em;color:var(--sc-ink)}
+.sc-7d .sc-kv{display:grid;grid-template-columns:minmax(0,var(--sc-kv-label,150px)) minmax(0,1fr);gap:8px 16px;margin:0;font-size:13px}
+.sc-7d .sc-kv dt{color:var(--sc-muted)}
+.sc-7d .sc-kv dd{margin:0;min-width:0;overflow-wrap:anywhere;font-weight:500}
+.sc-7d .sc-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.sc-7d .sc-steps li{display:grid;gap:6px;min-width:0;font-size:11px;font-weight:700;text-align:center;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d .sc-steps li::before{content:"";height:4px;border-radius:4px;background:var(--sc-soft)}
+.sc-7d .sc-steps li.done{color:var(--sc-good)}
+.sc-7d .sc-steps li.done::before{background:var(--sc-good)}
+.sc-7d .sc-steps li.halt{color:var(--sc-danger)}
+.sc-7d .sc-steps li.halt::before{background:var(--sc-danger)}
+.sc-7d .sc-callout{display:grid;gap:10px;padding:16px;border-radius:14px;border:1px solid var(--sc-line);background:#fbf7f1;box-shadow:inset 3px 0 var(--sc-gold)}
+.sc-7d .sc-callout[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-callout[data-tone=good]{background:var(--sc-good-bg);border-color:#cfe0c8;box-shadow:inset 3px 0 var(--sc-good)}
+.sc-7d .sc-callout>strong{font-size:15px}
+.sc-7d .sc-callout>p{margin:0;font-size:13px;line-height:1.55;color:var(--sc-muted)}
+.sc-7d .sc-callout>.sc-btn{justify-self:start}
+.sc-7d .sc-timeline{display:grid;list-style:none;margin:0;padding:0}
+.sc-7d .sc-timeline li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:10px;padding-bottom:12px;font-size:13px;overflow-wrap:anywhere}
+.sc-7d .sc-timeline li>span:first-child{width:10px;height:10px;margin-top:4px;border-radius:50%;border:2px solid var(--sc-surface);background:var(--sc-line);box-shadow:0 0 0 1px var(--sc-line)}
+.sc-7d .sc-timeline li[data-tone=ok]>span:first-child{background:var(--sc-good)}
+.sc-7d .sc-timeline li[data-tone=warn]>span:first-child{background:var(--sc-gold)}
+.sc-7d .sc-timeline li[data-tone=bad]>span:first-child{background:var(--sc-danger)}
+.sc-7d .sc-timeline time{display:block;font-size:12px;color:var(--sc-muted)}
+.sc-7d .sc-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.sc-7d .sc-table th,.sc-7d .sc-table td{padding:9px 8px;border-bottom:1px solid var(--sc-divider);text-align:left}
+.sc-7d .sc-table th{font-size:12px;font-weight:700;color:var(--sc-muted)}
+.sc-7d .sc-table tbody tr:last-child td{border-bottom:0}
+
+/* Dialogs and mobile sheets: open at 240 ms, backdrop at 180 ms; closing stays immediate. */
+.sc-7d .sc-dialog{box-shadow:0 12px 60px #2b0c142b}
+.sc-7d .sc-dialog[open]{animation:sc7d-sheet-in var(--sc-panel) var(--sc-ease)}
+.sc-7d .sc-dialog[open]::backdrop{animation:sc7d-fade var(--sc-short) ease-out}
+.sc-7d .sc-dialog-head{min-height:64px;padding-block:10px}
+.sc-7d .sc-dialog-head h2{min-width:0;font-size:28px}
+.sc-7d .sc-dialog-body{gap:18px}
+.sc-7d .sc-dialog-foot{gap:12px;padding-top:14px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.sc-7d .sc-dialog-foot .sc-btn{min-height:48px}
+body.sc-7d:has(dialog.sc-dialog[open]){overflow:hidden}
+
+/* Sticky bulk actions stay above content without covering the end of the list. */
+.sc-7d .sc-batch{border-radius:var(--sc-box-radius);padding:10px 12px;box-shadow:0 8px 28px #211b191f;animation:sc7d-rise var(--sc-short) var(--sc-ease)}
+
+@keyframes sc7d-sheet-in{from{transform:translateY(25px);opacity:0}}
+@keyframes sc7d-fade{from{opacity:0}}
+@keyframes sc7d-reveal{from{transform:translateY(-4px);opacity:0}}
+@keyframes sc7d-rise{from{transform:translateY(12px);opacity:0}}
+
+@media(max-width:760px){
+  .sc-7d .sc-page-head{margin:23px 0 18px}
+  .sc-7d .sc-title{font-size:36px}
+  .sc-7d .sc-subtitle{font-size:12.5px;margin-top:5px}
+  .sc-7d .sc-metrics{--sc-metric-cols:2}
+  .sc-7d .sc-metric{min-height:68px;padding:12px 14px}
+  .sc-7d .sc-metric strong{font-size:22px}
+  .sc-7d .sc-card{padding:13px 14px;gap:12px}
+  .sc-7d .sc-kv{--sc-kv-label:120px}
+  .sc-7d .sc-callout>.sc-btn{justify-self:stretch}
+  .sc-7d .sc-dialog-head h2{font-size:26px}
+  .sc-7d .sc-batch-actions .sc-btn{padding-inline:8px;line-height:1.15}
+}
+@media(max-width:380px){
+  .sc-7d .sc-metric{padding:10px 12px}
+  .sc-7d .sc-metric strong{font-size:20px}
+  .sc-7d .sc-card{padding:12px 11px;gap:10px}
+  .sc-7d .sc-card::after{display:none}
+  .sc-7d .sc-kv{grid-template-columns:1fr;gap:0}
+  .sc-7d .sc-kv dd{margin-bottom:8px}
+}
+@media(max-width:360px){.sc-7d .sc-title{font-size:31px}}
+@media(prefers-reduced-motion:reduce){.sc-7d .sc-dialog[open]::backdrop{animation:none!important}}
+
+</style>
+<style data-sc-foundation="stage7d/content.css">
+/* Stage 7D.3 shared parts for the content and messaging modules (Discover, Reviews, Chat).
+   Loaded after stage7d/operations.css and scoped to body.sc-7d. Kept separate so the
+   completed 7D.1 and 7D.2 modules, and the inline copy in the Products Apps Script source, stay unchanged. */
+
+/* Step strip with a variable count and a current step (Reviews CSV import). */
+.sc-7d .sc-steps{grid-template-columns:repeat(var(--sc-step-count,5),minmax(0,1fr))}
+.sc-7d .sc-steps li.now{color:var(--sc-wine)}
+.sc-7d .sc-steps li.now::before{background:var(--sc-wine)}
+
+/* File drop zone (Discover media, Reviews CSV): the label wraps or targets a visually hidden file input. */
+.sc-7d .sc-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:28px 18px;border:1.5px dashed #d3c2b0;border-radius:var(--sc-box-radius);background:#fbf8f3;color:var(--sc-ink);text-align:center;cursor:pointer;overflow-wrap:anywhere;transition:background var(--sc-fast),border-color var(--sc-fast)}
+.sc-7d .sc-drop:hover{background:#f8f1e8;border-color:#bfa78d}
+.sc-7d .sc-drop:focus-within{outline:2px solid var(--sc-focus);outline-offset:3px}
+.sc-7d .sc-drop-icon{display:grid;place-items:center;width:56px;height:56px;margin-bottom:6px;border-radius:50%;background:#f1e6e2;color:var(--sc-wine)}
+.sc-7d .sc-drop-icon .sc-icon{width:26px;height:26px}
+.sc-7d .sc-drop strong{font-size:16px}
+.sc-7d .sc-drop>span,.sc-7d .sc-drop>div{font-size:13px;color:var(--sc-muted)}
+
+/* Removable chip: a 28px control whose hit area extends to 44px. */
+.sc-7d .sc-chip{display:inline-flex;align-items:center;gap:2px;max-width:100%;min-width:0;padding:3px 3px 3px 12px;border:1px solid var(--sc-line);border-radius:999px;background:var(--sc-surface);color:var(--sc-ink);font-size:13px;font-weight:600;line-height:1.35}
+.sc-7d .sc-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-7d .sc-chip>button{position:relative;display:inline-grid;place-items:center;flex:none;width:28px;height:28px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--sc-muted);font-size:16px;line-height:1;transition:background var(--sc-fast),color var(--sc-fast)}
+.sc-7d .sc-chip>button::after{content:"";position:absolute;inset:-8px}
+.sc-7d .sc-chip>button:hover{background:#f1e6e2;color:var(--sc-wine)}
+
+/* Divided selection list inside a panel or dialog; rows are buttons or labels. */
+.sc-7d .sc-picklist{list-style:none;margin:0;padding:0;border:1px solid var(--sc-line);border-radius:14px;background:var(--sc-surface);overflow:auto;overscroll-behavior:contain}
+.sc-7d .sc-picklist:empty{display:none}
+.sc-7d .sc-picklist>li{border:0}
+.sc-7d .sc-picklist>li+li{border-top:1px solid var(--sc-divider)}
+.sc-7d .sc-picklist>li>button,.sc-7d .sc-picklist>li>label{width:100%;min-height:56px;padding:10px 14px;border:0;border-radius:0;background:transparent;color:inherit;text-align:left;cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d .sc-picklist>li>button:hover,.sc-7d .sc-picklist>li>label:hover{background:var(--sc-row-hover)}
+.sc-7d .sc-picklist>li>button:focus-visible{outline-offset:-3px}
+.sc-7d .sc-picklist>li>[aria-current=true],.sc-7d .sc-picklist>li>label:has(input:checked){background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+
+/* Placeholder rows while an empty list loads its first page (aria-busy=true); an empty result shows the module's empty state instead. */
+.sc-7d .sc-loading-rows[aria-busy=true]:empty{display:block;min-height:216px;border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);background:
+  linear-gradient(#e9e0d5,#e9e0d5) 18px 26px/42% 12px no-repeat,linear-gradient(#efe8de,#efe8de) 18px 48px/64% 10px no-repeat,
+  linear-gradient(#e9e0d5,#e9e0d5) 18px 98px/38% 12px no-repeat,linear-gradient(#efe8de,#efe8de) 18px 120px/58% 10px no-repeat,
+  linear-gradient(#e9e0d5,#e9e0d5) 18px 170px/46% 12px no-repeat,linear-gradient(#efe8de,#efe8de) 18px 192px/52% 10px no-repeat,var(--sc-surface);
+  animation:sc-breathe calc(var(--sc-panel) * 5) ease-in-out infinite alternate}
+
+</style>
 <style data-sc-reviews="v259-stage5-refine">
 .sc .sc-muted{color:var(--sc-muted)}
 .sc .sc-nav-item{text-decoration:none}
@@ -455,6 +674,93 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
   .sc .rv-stat{padding:10px}
   .sc .rv-stat strong{font-size:22px}
   .sc .rv-card{padding:12px}
+}
+</style>
+<style data-sc-reviews="v259-7d3">
+/* Stage 7D.3: a management workspace. Stage 5 rules above keep the structure; these refine it inside body.sc-7d. */
+.sc-7d .rv-controls{padding:16px;gap:14px;border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .rv-pick{min-height:48px;gap:10px;background:#fffefa}
+.sc-7d .rv-pick:hover{border-color:#cbb9a6}
+.sc-7d .rv-pick-code{padding:3px 9px;border-radius:999px;background:#f4e9e9}
+.sc-7d .rv-pick-chev{width:8px;height:8px;margin:0 4px 3px auto;font-size:0;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg)}
+
+/* Counts use the shared metric strip; three columns at every width. */
+.sc-7d .rv-stats{gap:1px;margin:0 0 14px;background:var(--sc-line);border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .rv-stat+.rv-stat{border-left:0}
+.sc-7d .rv-stat strong{font:600 24px/1.15 var(--sc-sans);letter-spacing:-.02em}
+
+/* Background deletion: spinner while queued or running, a progress meter from processed/selected. */
+.sc-7d .rv-job-banner{align-items:center;gap:12px 14px;margin:0 0 14px;padding:14px 16px;border:1px solid #ead7bd;border-radius:16px;background:var(--sc-warn-bg);box-shadow:inset 3px 0 var(--sc-gold);color:var(--sc-ink)}
+.sc-7d .rv-job-banner>.rv-job-spin{flex:none;min-width:0;color:var(--sc-wine)}
+.sc-7d .rv-job-banner:not([data-state=queued]):not([data-state=running])>.rv-job-spin{display:none}
+.sc-7d .rv-job-banner[data-state=failed]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .rv-job-body{flex:1 1 240px;min-width:0;display:grid;gap:8px;font-size:13px;overflow-wrap:anywhere}
+.sc-7d .rv-job-meter{display:block;height:6px;border-radius:99px;background:#eadcc6;overflow:hidden}
+.sc-7d #jobMeter{display:block;height:100%;width:0;border-radius:inherit;background:var(--sc-wine);transition:width var(--sc-panel) var(--sc-ease)}
+.sc-7d .rv-job-actions .sc-btn{flex:none}
+
+/* One review list surface with divided rows */
+.sc-7d .rv-list{gap:0;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .rv-list:empty{display:none}
+.sc-7d .rv-list>li+li{border-top:1px solid var(--sc-divider)}
+.sc-7d .rv-card{padding:16px 18px;border:0;border-radius:0;background:transparent;transition:background var(--sc-fast)}
+.sc-7d .rv-card.selected{background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+.sc-7d .rv-card.is-located{background:#fcf7ee;box-shadow:inset 3px 0 var(--sc-gold)}
+.sc-7d .rv-cover{width:64px;height:80px;border-radius:10px}
+.sc-7d .rv-main{gap:6px}
+.sc-7d .rv-badges{gap:10px}
+.sc-7d .rv-stars{font-size:15px;letter-spacing:.04em}
+.sc-7d .rv-meta{font-variant-numeric:tabular-nums}
+.sc-7d .rv-meta>span+span::before{content:"·";margin-right:8px}
+.sc-7d .rv-actions{padding-top:6px;border-top:0}
+.sc-7d .rv-order-btn{display:inline-grid;place-items:center;width:44px;padding:0;border-radius:50%;background:transparent;font-size:17px;transition:background var(--sc-fast),border-color var(--sc-fast)}
+.sc-7d .rv-order-btn:hover:not(:disabled){background:var(--sc-hover);border-color:#dccfbf}
+.sc-7d .sc-batch[id=bulkBar]{position:sticky;top:auto}
+
+/* Product picker dialog */
+.sc-7d .rv-pick-list{max-height:min(56vh,520px)}
+.sc-7d .rv-pick-list li{border-bottom:0}
+.sc-7d .rv-pick-tick{padding:3px 9px;border-radius:999px;background:#f4e9e9}
+
+/* Review editor */
+.sc-7d .rv-star-picker{gap:2px}
+.sc-7d .rv-star-picker button{border-radius:50%;font-size:26px;transition:color var(--sc-fast),background var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .rv-star-picker button:hover{background:#f6efe3}
+.sc-7d .rv-star-picker button:active{transform:scale(.94)}
+.sc-7d .rv-photos{gap:10px;padding-bottom:6px}
+.sc-7d .rv-photo{flex-basis:112px;width:112px;gap:6px;border-radius:14px}
+.sc-7d .rv-photo.is-cover{border-color:var(--sc-gold);box-shadow:0 0 0 1px var(--sc-gold)}
+.sc-7d .rv-photo img{height:112px;border-radius:10px;background:var(--sc-soft)}
+.sc-7d .rv-photo img[src=""]{visibility:hidden}
+.sc-7d .rv-library>summary{border-radius:10px}
+.sc-7d .rv-gallery{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.sc-7d .rv-gallery button{border-radius:12px;transition:border-color var(--sc-fast)}
+.sc-7d .rv-gallery button:hover{border-color:#cbb9a6}
+.sc-7d .rv-foot{display:grid;gap:10px}
+.sc-7d .rv-foot-row .sc-btn{flex:1 1 0}
+
+/* CSV import: a visible Upload → Configure → Preview → Save progression */
+.sc-7d .rv-steps{--sc-step-count:4;margin:0 0 14px;padding:14px 16px;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d #panelImport>.sc-panel{padding:18px;border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .rv-step-title{display:flex;align-items:center;gap:10px}
+.sc-7d .rv-step-num{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#f1e6e2;color:var(--sc-wine);font:700 14px/1 var(--sc-sans)}
+.sc-7d .rv-drop{position:relative;min-height:190px}
+.sc-7d .rv-drop input{display:block;position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
+.sc-7d .rv-stat-bar{gap:8px;margin:14px 0 6px}
+.sc-7d .rv-stat-pill{padding:6px 12px;background:#fbf8f3;font-variant-numeric:tabular-nums}
+.sc-7d .rv-stat-pill strong{color:var(--sc-wine)}
+.sc-7d .rv-generate{gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--sc-divider)}
+.sc-7d #aiStatusNote{font-size:13px}
+.sc-7d .rv-batch-head{align-items:center}
+.sc-7d .rv-batch-row{padding:16px 18px;border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .rv-batch-row.is-saved{border-color:#cfe0c8;box-shadow:inset 3px 0 var(--sc-good),var(--sc-elev)}
+.sc-7d .rv-batch-row.is-failed{border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger),var(--sc-elev)}
+.sc-7d .rv-source summary{border-radius:10px}
+.sc-7d .rv-save-stats strong{font-variant-numeric:tabular-nums}
+@media(max-width:760px){
+  .sc-7d .rv-controls{padding:14px}
+  .sc-7d .rv-card{padding:14px}
+  .sc-7d .rv-steps{padding:12px}
 }
 </style>
 <script>
@@ -597,7 +903,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 </style>
 </head>
-<body class="sc scx-on scx-m-reviews">
+<body class="sc sc-7d scx-on scx-m-reviews">
 <aside class="scx-rail" aria-label="Seller Center"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-overview/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Overview</a><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="../seller-products/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="../seller-settings/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></aside><header class="scx-top"><button type="button" class="scx-btn scx-menu" aria-label="Open Seller Center menu" aria-haspopup="dialog" aria-controls="scxDrawer" aria-expanded="false"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H16"/></svg></button><div class="scx-mini" aria-hidden="true">ARABISTA</div><div class="scx-crumb">Seller Center <svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><strong>Reviews</strong></div><a class="scx-btn scx-site" href="../" aria-label="Open customer website"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Customer site</span></a></header>
 <div class="sc-shell">
   <aside class="sc-sidebar" aria-label="Seller Center">
@@ -628,7 +934,6 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
     <header class="sc-page-head">
       <div>
-        <div class="sc-eyebrow">Content</div>
         <h1 class="sc-title">Reviews</h1>
         <p class="sc-subtitle">Manage product reviews or import and lightly edit CSV review batches.</p>
       </div>
@@ -668,14 +973,18 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
         </div>
       </div>
 
-      <div class="rv-stats" role="group" aria-label="Review counts">
-        <div class="rv-stat"><strong id="cntPublished">0</strong><span>Published</span></div>
-        <div class="rv-stat"><strong id="cntDraft">0</strong><span>Drafts</span></div>
-        <div class="rv-stat"><strong id="cntArchived">0</strong><span>Archived</span></div>
+      <div class="rv-stats sc-metrics" role="group" aria-label="Review counts">
+        <div class="rv-stat sc-metric"><strong id="cntPublished">0</strong><span>Published</span></div>
+        <div class="rv-stat sc-metric"><strong id="cntDraft">0</strong><span>Drafts</span></div>
+        <div class="rv-stat sc-metric"><strong id="cntArchived">0</strong><span>Archived</span></div>
       </div>
 
       <div class="rv-job-banner" id="jobBanner" hidden>
-        <span id="jobText"></span>
+        <span class="sc-spinner rv-job-spin" aria-hidden="true"></span>
+        <div class="rv-job-body">
+          <span id="jobText"></span>
+          <span class="rv-job-meter" aria-hidden="true"><span id="jobMeter"></span></span>
+        </div>
         <div class="rv-job-actions">
           <button type="button" class="sc-btn sc-btn--outline" id="btnJobRefresh">Refresh status</button>
           <button type="button" class="sc-btn sc-btn--secondary" id="btnJobRecover" hidden>Retry cleanup</button>
@@ -694,7 +1003,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
       </div>
 
       <p class="sc-message" id="manageMsg" role="status" aria-live="polite"></p>
-      <ul class="rv-list" id="reviewList"></ul>
+      <ul class="rv-list sc-loading-rows" id="reviewList"></ul>
       <div class="sc-empty" id="manageEmpty" hidden><strong>No reviews found</strong><span>Adjust filters or import a CSV batch.</span></div>
       <div style="text-align:center;margin-top:16px">
         <button type="button" class="sc-btn sc-btn--outline" id="btnLoadMore" hidden>Load more</button>
@@ -703,11 +1012,15 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
     <!-- ===================== PANEL 2: IMPORT CSV BATCH ===================== -->
     <section id="panelImport" aria-label="Import CSV batch" hidden style="margin-top:14px">
+      <ol class="sc-steps rv-steps" id="impSteps" aria-label="Import progress">
+        <li>Upload</li><li>Configure</li><li>Preview</li><li>Save</li>
+      </ol>
       <div class="sc-panel">
-        <h2 class="sc-section-title" style="margin-top:0">1. Upload CSV files</h2>
+        <h2 class="sc-section-title rv-step-title" style="margin-top:0"><span class="rv-step-num" aria-hidden="true">1</span>Upload CSV files</h2>
         <p class="sc-muted" style="margin:4px 0 12px">Upload one or more TikTok review CSV exports. Additional uploads accumulate into the same pool until you clear them. Reads the <code>Text</code> column and skips blank, emoji-only, punctuation-only, too-short and duplicate entries.</p>
-        <label class="rv-drop" for="csvFiles">
+        <label class="rv-drop sc-drop" for="csvFiles">
           <input type="file" id="csvFiles" accept=".csv,text/csv" multiple>
+          <span class="sc-drop-icon" aria-hidden="true"><svg class="sc-icon" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg></span>
           <strong>Tap to add one or more CSV files</strong>
           <div class="sc-muted rv-file-names" id="csvFileNames">No files uploaded yet</div>
         </label>
@@ -726,7 +1039,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
       </div>
 
       <div class="sc-panel" style="margin-top:14px">
-        <h2 class="sc-section-title" style="margin-top:0">2. Batch controls</h2>
+        <h2 class="sc-section-title rv-step-title" style="margin-top:0"><span class="rv-step-num" aria-hidden="true">2</span>Batch controls</h2>
         <div class="rv-grid-2">
           <div class="rv-field">
             <label class="sc-label" for="btnImpProduct">Destination product (any product)</label>
@@ -768,7 +1081,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
       <div id="previewSection" hidden style="margin-top:14px">
         <div class="rv-batch-head">
           <div>
-            <h2 class="sc-section-title" style="margin:0">Batch preview</h2>
+            <h2 class="sc-section-title rv-step-title" style="margin:0"><span class="rv-step-num" aria-hidden="true">3</span>Batch preview</h2>
             <p class="sc-muted">Edit any row before saving. Saved rows stay locked.</p>
           </div>
           <div class="rv-batch-tools">
@@ -798,7 +1111,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 <!-- Mobile navigation drawer (structure matches Seller Discover) -->
 <dialog class="sc-dialog sc-drawer" id="navDialog" aria-labelledby="navTitle">
   <div class="sc-dialog-head"><h2 id="navTitle">Seller Center</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseNav" aria-label="Close menu">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseNav" aria-label="Close menu"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <nav class="sc-dialog-body sc-nav" aria-label="Seller Center sections">
     <a class="sc-nav-item" href="../seller-products/">Products</a>
     <a class="sc-nav-item" href="../seller-promotions/">Promotions</a>
@@ -812,7 +1125,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 <!-- Searchable product selector (shared by Manage and Import) -->
 <dialog class="sc-dialog" id="productDialog" aria-labelledby="productDialogTitle">
   <div class="sc-dialog-head"><h2 id="productDialogTitle">Choose product</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseProduct" aria-label="Close">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseProduct" aria-label="Close product list"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sc-dialog-body">
     <div class="rv-field">
       <label class="sc-label" for="productFilter">Search products</label>
@@ -822,7 +1135,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
       </div>
     </div>
     <p class="sc-message" id="productPickNote" role="status" aria-live="polite" style="margin:0"></p>
-    <ul class="rv-pick-list" id="productList" aria-label="Products"></ul>
+    <ul class="rv-pick-list sc-picklist" id="productList" aria-label="Products"></ul>
   </div>
 </dialog>
 
@@ -830,7 +1143,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 <dialog class="sc-dialog rv-edit" id="editDialog" aria-labelledby="editTitle">
   <div class="sc-dialog-head">
     <h2 id="editTitle">Edit review</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseEdit" aria-label="Close">×</button>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseEdit" aria-label="Close review editor"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="sc-dialog-body">
     <div class="rv-edit-grid">
@@ -1154,11 +1467,12 @@ function calculateAverage(rows) {
     aiModel: ''
   };
 
-  function askConfirm(title, body, okLabel) {
+  function askConfirm(title, body, okLabel, danger) {
     return new Promise(function (resolve) {
       $('confirmTitle').textContent = title;
       $('confirmBody').textContent = body;
       $('confirmOk').textContent = okLabel || 'Confirm';
+      $('confirmOk').className = 'sc-btn' + (danger ? ' sc-btn--danger' : '');
       var dlg = $('confirmDialog');
       var done = false;
       function finish(val) {
@@ -1398,6 +1712,7 @@ function calculateAverage(rows) {
     if (!state.productId) return false;
     var seq = ++state.pageSeq;
     say($('manageMsg'), append ? 'Loading more…' : 'Loading reviews…');
+    if (!append) $('reviewList').setAttribute('aria-busy', 'true');
     try {
       var r = await rpc('arabistaDevSellerReviewPageV257', {
         product_id: state.productId,
@@ -1423,7 +1738,19 @@ function calculateAverage(rows) {
     } catch (e) {
       if (seq === state.pageSeq && !(e && e.sessionExpired)) say($('manageMsg'), String(e && e.message || e), 'danger');
       return false;
+    } finally {
+      if (seq === state.pageSeq) $('reviewList').removeAttribute('aria-busy');
     }
+  }
+
+  // A refresh replaces the review that held focus: return to the same review's control, otherwise to Select.
+  function refocusReview(id, selector) {
+    var a = document.activeElement;
+    if (a && a !== document.body && a.isConnected && a.getClientRects().length) return;
+    var card = id ? $('reviewList').querySelector('[data-content-id="' + String(id).replace(/["\\]/g, '') + '"]') : null;
+    var target = card && (card.querySelector((selector || '.rv-actions .sc-btn') + ':not(:disabled)') || card.querySelector('.rv-actions .sc-btn:not(:disabled)'));
+    if (!target) target = $('btnSelectMode');
+    if (target) target.focus({ preventScroll: true });
   }
 
   function renderReviews() {
@@ -1558,6 +1885,7 @@ function calculateAverage(rows) {
       });
       if (!r || !r.ok) { say($('manageMsg'), (r && r.reason) || 'Status update failed.', 'danger'); return; }
       await loadPage(false);
+      refocusReview(item.content_id, '.rv-actions .sc-btn--secondary');
     } catch (e) { if (!(e && e.sessionExpired)) say($('manageMsg'), String(e && e.message || e), 'danger'); }
   }
 
@@ -1572,6 +1900,7 @@ function calculateAverage(rows) {
       });
       if (!r || !r.ok) { say($('manageMsg'), (r && r.reason) || 'Reorder failed.', 'danger'); return; }
       await loadPage(false);
+      refocusReview(item.content_id, dir === 'up' ? '[aria-label="Move review up"]' : '[aria-label="Move review down"]');
     } catch (e) { if (!(e && e.sessionExpired)) say($('manageMsg'), String(e && e.message || e), 'danger'); }
   }
 
@@ -1610,7 +1939,7 @@ function calculateAverage(rows) {
       return;
     }
     state.edMediaIds.forEach(function (mid) {
-      var box = document.createElement('div'); box.className = 'rv-photo';
+      var box = document.createElement('div'); box.className = 'rv-photo' + (state.edCover === mid ? ' is-cover' : '');
       var lib = state.libraryMedia.find(function (x) { return x.media_id === mid; });
       var img = document.createElement('img'); img.src = (lib && (lib.delivery_url || lib.url)) || ''; img.alt = '';
       box.appendChild(img);
@@ -1649,8 +1978,10 @@ function calculateAverage(rows) {
 
   $('btnCloseEdit').addEventListener('click', function () { $('editDialog').close(); });
   $('btnEdSave').addEventListener('click', async function () {
-    if (!state.editing) return;
+    if (!state.editing || this.dataset.busy === 'true') return;
+    var saveBtn = this, savedId = state.editing.content_id;
     say($('edMsg'), 'Saving…');
+    setButtonBusy(saveBtn, true, 'Saving…');
     try {
       var r = await rpc('arabistaDevSellerReviewSaveV257', {
         product_id: state.productId,
@@ -1666,7 +1997,9 @@ function calculateAverage(rows) {
       if (!r || !r.ok) { say($('edMsg'), (r && r.reason) || 'Save failed.', 'danger'); return; }
       $('editDialog').close();
       await loadPage(false);
+      refocusReview(savedId);
     } catch (e) { if (!(e && e.sessionExpired)) say($('edMsg'), String(e && e.message || e), 'danger'); }
+    finally { setButtonBusy(saveBtn, false); }
   });
   $('btnEdStatus').addEventListener('click', async function () {
     if (!state.editing) return;
@@ -1681,10 +2014,12 @@ function calculateAverage(rows) {
     await quickStatus(state.editing, next);
   });
   $('btnEdDelete').addEventListener('click', async function () {
-    if (!state.editing) return;
-    var ok = await askConfirm('Delete review?', 'This permanently removes the review from DEV preview.', 'Delete');
+    if (!state.editing || this.dataset.busy === 'true') return;
+    var delBtn = this;
+    var ok = await askConfirm('Delete review?', 'This permanently removes the review from DEV preview.', 'Delete', true);
     if (!ok) return;
     say($('edMsg'), 'Deleting…');
+    setButtonBusy(delBtn, true, 'Deleting…');
     try {
       var r = await rpc('arabistaDevSellerReviewDeleteV257', {
         product_id: state.productId, content_id: state.editing.content_id,
@@ -1693,7 +2028,9 @@ function calculateAverage(rows) {
       if (!r || !r.ok) { say($('edMsg'), (r && r.reason) || 'Delete failed.', 'danger'); return; }
       $('editDialog').close();
       await loadPage(false);
+      refocusReview('');
     } catch (e) { if (!(e && e.sessionExpired)) say($('edMsg'), String(e && e.message || e), 'danger'); }
+    finally { setButtonBusy(delBtn, false); }
   });
 
   /* ---- Bulk Background Delete (v2.59 exact contract) ---- */
@@ -1766,6 +2103,7 @@ function calculateAverage(rows) {
       if (!(e && e.sessionExpired)) say($('manageMsg'), String(e && e.message || e), 'danger');
     } finally {
       renderBulkBar();
+      refocusReview('');
     }
   });
   $('btnBulkDelete').addEventListener('click', async function () {
@@ -1798,7 +2136,8 @@ function calculateAverage(rows) {
       var ok = await askConfirm(
         'Delete ' + prev.selected_count + ' review(s)?',
         'Deletion runs in the background so you can close this tab safely.',
-        'Start background delete'
+        'Start background delete',
+        true
       );
       if (!ok) { say($('manageMsg'), ''); return; }
       var started = await rpc('arabistaDevSellerReviewBulkDeleteV258', {
@@ -1814,6 +2153,7 @@ function calculateAverage(rows) {
       showJobBanner(started.job);
       scheduleJobPoll();
     } catch (e) { if (!(e && e.sessionExpired)) say($('manageMsg'), String(e && e.message || e), 'danger'); }
+    refocusReview('');
   });
 
   function clearJobBanner() {
@@ -1831,6 +2171,9 @@ function calculateAverage(rows) {
       clearJobBanner(); return;
     }
     $('jobBanner').hidden = false;
+    $('jobBanner').dataset.state = st.toLowerCase();
+    var total = Number(job.selected_count) || 0;
+    $('jobMeter').style.width = (total ? Math.min(100, Math.round((Number(job.processed_count) || 0) / total * 100)) : 0) + '%';
     $('jobText').textContent = 'Background delete (' + st + '): '
       + (job.processed_count || 0) + '/' + (job.selected_count || 0) + ' processed, '
       + (job.deleted_count || 0) + ' deleted'
@@ -1919,6 +2262,20 @@ function calculateAverage(rows) {
     $('statEmpty').textContent = String(state.csvEmpty);
     $('statUnusable').textContent = String(state.csvUnusable);
     $('statDup').textContent = String(state.csvDup);
+    renderImportSteps();
+  }
+
+  // Upload → Configure → Preview → Save, derived only from the local pool and preview rows.
+  function renderImportSteps() {
+    var rows = state.batchRows;
+    var saved = rows.filter(function (r) { return r.saved; }).length;
+    var pending = rows.filter(function (r) { return r.selected && !r.saved; }).length;
+    var done = [state.csvPool.length > 0, rows.length > 0, saved > 0, saved > 0 && pending === 0];
+    var current = done.indexOf(false);
+    Array.prototype.forEach.call($('impSteps').children, function (li, i) {
+      li.className = done[i] ? 'done' : (i === current ? 'now' : '');
+      if (i === current) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
   }
 
   function updateTargetHint() {
@@ -1934,6 +2291,7 @@ function calculateAverage(rows) {
   $('impQty').addEventListener('input', updateTargetHint);
   $('impTargetAvg').addEventListener('input', updateTargetHint);
   updateTargetHint();
+  renderImportSteps();
 
   $('csvFiles').addEventListener('change', async function () {
     var files = Array.prototype.slice.call($('csvFiles').files || []);
@@ -2072,6 +2430,7 @@ function calculateAverage(rows) {
     $('btnSaveSelected').disabled = avg.count === 0;
     var failedCount = state.batchRows.filter(function (r) { return !r.saved && r.error; }).length;
     $('btnRetryFailed').hidden = failedCount === 0;
+    renderImportSteps();
   }
 
   function batchField(labelText, id, control) {

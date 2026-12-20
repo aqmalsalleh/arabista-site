@@ -345,104 +345,236 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
 @media(max-width:360px){.sc-main{padding-inline:12px}.sc-mobile-bar{margin-inline:-12px;padding-inline:12px}.sc-page-head .sc-btn{padding-inline:12px}.sc-title{font-size:34px}}
 
 </style>
+<style data-sc-foundation="stage7d/operations.css">
+/* Stage 7D shared presentation for operational modules (7D.1: Orders, Shipping, Stock).
+   Scoped to body.sc-7d: modules opt in with that class, the other modules are unaffected.
+   Refines the Stage 2 foundation to the approved 7A / 7C standard and adds reusable sc-* parts. */
+.sc-7d{--sc-fast:140ms;--sc-short:180ms;--sc-panel:240ms;--sc-ease:cubic-bezier(.2,.72,.24,1);
+  --sc-dim:#71655c;--sc-hover:#f0eae1;--sc-row-hover:#f9f4ec;--sc-row-press:#f4ede2;--sc-divider:#eee8df;
+  --sc-box-radius:18px;--sc-elev:0 3px 8px #3b251004;font-variant-numeric:tabular-nums}
+
+/* Page frame: the shell top bar replaces the module mobile bar. */
+.sc-7d .sc-main{padding-top:0}
+.sc-7d .sc-page-head{margin:28px 0 22px}
+.sc-7d .sc-title{font-size:clamp(36px,3.4vw,48px);line-height:1.05;letter-spacing:-.035em}
+.sc-7d .sc-subtitle{margin-top:7px;color:var(--sc-dim);font-size:13px}
+
+/* Actions */
+.sc-7d .sc-btn{padding:8px 18px;transition:background var(--sc-fast),color var(--sc-fast),border-color var(--sc-fast),box-shadow var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-btn:hover:not(:disabled){background:#5a1f32}
+.sc-7d .sc-btn--outline:hover:not(:disabled){background:var(--sc-hover);border-color:#dccfbf}
+.sc-7d .sc-btn--secondary:hover:not(:disabled){background:#e7dccc}
+.sc-7d .sc-btn--danger:hover:not(:disabled){background:#ecd9d4}
+.sc-7d .sc-btn:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-btn[aria-busy=true]{opacity:1;cursor:progress}
+.sc-7d .sc-btn--icon{padding:0;border-radius:50%}
+.sc-7d .sc-close{background:transparent;border-color:transparent;color:var(--sc-ink)!important}
+.sc-7d .sc-close .sc-icon{width:20px;height:20px}
+.sc-7d .sc-link{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:13px;font-weight:700;transition:background var(--sc-fast)}
+.sc-7d .sc-link:hover{background:#f4e9e9}
+.sc-7d .sc-copy{display:inline-flex;align-items:center;min-height:44px;min-width:44px;margin:-11px 0 -11px 4px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:12px;font-weight:700;vertical-align:middle;transition:background var(--sc-fast)}
+.sc-7d .sc-copy:hover{background:#f4e9e9}
+
+/* Fields, search and filters */
+.sc-7d .sc-field{background:#fffefa;transition:border-color var(--sc-fast),box-shadow var(--sc-fast)}
+.sc-7d .sc-field:hover:not(:disabled):not(:focus){border-color:#cbb9a6}
+.sc-7d .sc-field:focus{border-color:var(--sc-wine);outline:none;box-shadow:0 0 0 3px #702a4016}
+.sc-7d .sc-field:disabled{background:var(--sc-canvas);color:var(--sc-muted);cursor:not-allowed}
+.sc-7d .sc-field::placeholder{color:#a3968b}
+.sc-7d .sc-search .sc-field{background:var(--sc-surface)}
+.sc-7d .sc-label{font-weight:600}
+.sc-7d .sc-filter-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--sc-wine);color:#fff;font-size:11px;font-weight:700}
+.sc-7d .sc-collapsible:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+
+/* Tabs and counts */
+.sc-7d .sc-tabs{padding:2px 2px 8px;overscroll-behavior-x:contain}
+.sc-7d .sc-tab{padding:0 14px;transition:background var(--sc-fast),color var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-tab:hover:not([aria-pressed=true]):not(:disabled){background:#eee6db;color:var(--sc-ink)!important}
+.sc-7d .sc-tab:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-count{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:7px;padding:0 6px;border-radius:999px;background:#eee5d7;color:var(--sc-ink);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.sc-7d .sc-count:empty{display:none}
+.sc-7d .sc-tab[aria-pressed=true] .sc-count{background:#ffffff2b;color:#fff}
+
+/* Status, panels and feedback */
+.sc-7d .sc-tag{font-size:11px;font-weight:600}
+.sc-7d .sc-panel{border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .sc-message[data-tone=good]:not(:empty),.sc-7d .sc-message[data-tone=danger]:not(:empty),.sc-7d .sc-message[data-tone=warning]:not(:empty){padding:10px 14px;border-radius:12px;border:1px solid;line-height:1.5}
+.sc-7d .sc-message[data-tone=good]:not(:empty){background:var(--sc-good-bg);border-color:#cfe0c8}
+.sc-7d .sc-message[data-tone=danger]:not(:empty){background:var(--sc-danger-bg);border-color:#e3c8c3}
+.sc-7d .sc-message[data-tone=warning]:not(:empty){background:var(--sc-warn-bg);border-color:#ead7bd}
+.sc-7d .sc-message:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+.sc-7d .sc-note{margin:0;font-size:12px;line-height:1.5;color:var(--sc-muted)}
+.sc-7d .sc-note[data-tone=good]{color:var(--sc-good)}
+.sc-7d .sc-note[data-tone=danger]{color:var(--sc-danger);font-weight:600}
+.sc-7d .sc-note[data-tone=warning]{color:var(--sc-warn);font-weight:600}
+.sc-7d .sc-empty{border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);padding:38px 16px;box-shadow:var(--sc-elev)}
+.sc-7d .sc-banner{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:0 0 14px;padding:14px 16px;border-radius:16px;border:1px solid #ead7bd;background:var(--sc-warn-bg);box-shadow:inset 3px 0 var(--sc-gold);font-size:13px;line-height:1.5}
+.sc-7d .sc-banner[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-banner>div{flex:1 1 260px;min-width:0}
+.sc-7d .sc-banner strong{display:block;font-size:14px;margin-bottom:2px}
+.sc-7d .sc-banner .sc-btn{flex:none}
+
+/* Summary metrics: the grid gap draws the dividers, so any count wraps cleanly. */
+.sc-7d .sc-metrics{display:grid;grid-template-columns:repeat(var(--sc-metric-cols,4),minmax(0,1fr));gap:1px;margin:0 0 14px;background:var(--sc-line);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-metric{position:relative;min-width:0;min-height:74px;padding:13px 16px;display:flex;flex-direction:column;justify-content:center;gap:3px;border:0;border-radius:0;background:var(--sc-surface);color:inherit;font:inherit;text-align:left}
+.sc-7d .sc-metric strong{font:600 24px/1.15 var(--sc-sans);letter-spacing:-.02em;color:var(--sc-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-7d .sc-metric span{font-size:12px;font-weight:600;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d button.sc-metric{cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d button.sc-metric:hover{background:#fbf7f1}
+.sc-7d button.sc-metric:active{background:var(--sc-row-press)}
+.sc-7d .sc-metric:focus-visible{outline-offset:-3px}
+.sc-7d .sc-metric[aria-pressed=true]{background:#f8efea}
+.sc-7d .sc-metric[aria-pressed=true]::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--sc-wine)}
+.sc-7d .sc-metric[aria-pressed=true] span{color:var(--sc-wine)}
+.sc-7d .sc-metric[data-alert=true] strong{color:var(--sc-danger)}
+.sc-7d .sc-resultline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-height:28px;margin:6px 2px 10px;font-size:13px;color:var(--sc-muted)}
+
+/* One list surface with divided rows, as in the 7A reference. */
+.sc-7d .sc-list{display:grid;list-style:none;margin:0;padding:0;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-list:empty{display:none}
+.sc-7d .sc-list>li+li{border-top:1px solid var(--sc-divider)}
+.sc-7d .sc-card{display:flex;align-items:stretch;gap:14px;width:100%;min-width:0;padding:14px 18px;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d .sc-card::after{content:"";flex:none;align-self:center;width:7px;height:7px;margin:0 4px 0 2px;border-top:1.6px solid #a09284;border-right:1.6px solid #a09284;transform:rotate(45deg)}
+.sc-7d .sc-card:hover{background:var(--sc-row-hover)}
+.sc-7d .sc-card:active{background:var(--sc-row-press)}
+.sc-7d .sc-card:focus-visible{outline-offset:-3px}
+.sc-7d .sc-card.is-current{background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+.sc-7d .sc-card.is-alert{box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-next{display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:999px;background:#f4e9e9;color:var(--sc-wine);font-size:12px;font-weight:700;white-space:nowrap}
+.sc-7d .sc-pager{display:flex;justify-content:center;align-items:center;gap:10px;margin:18px 0 0}
+.sc-7d .sc-pager span{min-width:104px;text-align:center;font-size:13px;color:var(--sc-muted);font-variant-numeric:tabular-nums}
+
+/* Detail sheets */
+.sc-7d .sc-section{display:grid;gap:10px;min-width:0}
+.sc-7d .sc-section+.sc-section{padding-top:18px;border-top:1px solid var(--sc-line)}
+.sc-7d .sc-section h3{margin:0;font:600 22px/1.2 var(--sc-serif);letter-spacing:-.01em;color:var(--sc-ink)}
+.sc-7d .sc-kv{display:grid;grid-template-columns:minmax(0,var(--sc-kv-label,150px)) minmax(0,1fr);gap:8px 16px;margin:0;font-size:13px}
+.sc-7d .sc-kv dt{color:var(--sc-muted)}
+.sc-7d .sc-kv dd{margin:0;min-width:0;overflow-wrap:anywhere;font-weight:500}
+.sc-7d .sc-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.sc-7d .sc-steps li{display:grid;gap:6px;min-width:0;font-size:11px;font-weight:700;text-align:center;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d .sc-steps li::before{content:"";height:4px;border-radius:4px;background:var(--sc-soft)}
+.sc-7d .sc-steps li.done{color:var(--sc-good)}
+.sc-7d .sc-steps li.done::before{background:var(--sc-good)}
+.sc-7d .sc-steps li.halt{color:var(--sc-danger)}
+.sc-7d .sc-steps li.halt::before{background:var(--sc-danger)}
+.sc-7d .sc-callout{display:grid;gap:10px;padding:16px;border-radius:14px;border:1px solid var(--sc-line);background:#fbf7f1;box-shadow:inset 3px 0 var(--sc-gold)}
+.sc-7d .sc-callout[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-callout[data-tone=good]{background:var(--sc-good-bg);border-color:#cfe0c8;box-shadow:inset 3px 0 var(--sc-good)}
+.sc-7d .sc-callout>strong{font-size:15px}
+.sc-7d .sc-callout>p{margin:0;font-size:13px;line-height:1.55;color:var(--sc-muted)}
+.sc-7d .sc-callout>.sc-btn{justify-self:start}
+.sc-7d .sc-timeline{display:grid;list-style:none;margin:0;padding:0}
+.sc-7d .sc-timeline li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:10px;padding-bottom:12px;font-size:13px;overflow-wrap:anywhere}
+.sc-7d .sc-timeline li>span:first-child{width:10px;height:10px;margin-top:4px;border-radius:50%;border:2px solid var(--sc-surface);background:var(--sc-line);box-shadow:0 0 0 1px var(--sc-line)}
+.sc-7d .sc-timeline li[data-tone=ok]>span:first-child{background:var(--sc-good)}
+.sc-7d .sc-timeline li[data-tone=warn]>span:first-child{background:var(--sc-gold)}
+.sc-7d .sc-timeline li[data-tone=bad]>span:first-child{background:var(--sc-danger)}
+.sc-7d .sc-timeline time{display:block;font-size:12px;color:var(--sc-muted)}
+.sc-7d .sc-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.sc-7d .sc-table th,.sc-7d .sc-table td{padding:9px 8px;border-bottom:1px solid var(--sc-divider);text-align:left}
+.sc-7d .sc-table th{font-size:12px;font-weight:700;color:var(--sc-muted)}
+.sc-7d .sc-table tbody tr:last-child td{border-bottom:0}
+
+/* Dialogs and mobile sheets: open at 240 ms, backdrop at 180 ms; closing stays immediate. */
+.sc-7d .sc-dialog{box-shadow:0 12px 60px #2b0c142b}
+.sc-7d .sc-dialog[open]{animation:sc7d-sheet-in var(--sc-panel) var(--sc-ease)}
+.sc-7d .sc-dialog[open]::backdrop{animation:sc7d-fade var(--sc-short) ease-out}
+.sc-7d .sc-dialog-head{min-height:64px;padding-block:10px}
+.sc-7d .sc-dialog-head h2{min-width:0;font-size:28px}
+.sc-7d .sc-dialog-body{gap:18px}
+.sc-7d .sc-dialog-foot{gap:12px;padding-top:14px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.sc-7d .sc-dialog-foot .sc-btn{min-height:48px}
+body.sc-7d:has(dialog.sc-dialog[open]){overflow:hidden}
+
+/* Sticky bulk actions stay above content without covering the end of the list. */
+.sc-7d .sc-batch{border-radius:var(--sc-box-radius);padding:10px 12px;box-shadow:0 8px 28px #211b191f;animation:sc7d-rise var(--sc-short) var(--sc-ease)}
+
+@keyframes sc7d-sheet-in{from{transform:translateY(25px);opacity:0}}
+@keyframes sc7d-fade{from{opacity:0}}
+@keyframes sc7d-reveal{from{transform:translateY(-4px);opacity:0}}
+@keyframes sc7d-rise{from{transform:translateY(12px);opacity:0}}
+
+@media(max-width:760px){
+  .sc-7d .sc-page-head{margin:23px 0 18px}
+  .sc-7d .sc-title{font-size:36px}
+  .sc-7d .sc-subtitle{font-size:12.5px;margin-top:5px}
+  .sc-7d .sc-metrics{--sc-metric-cols:2}
+  .sc-7d .sc-metric{min-height:68px;padding:12px 14px}
+  .sc-7d .sc-metric strong{font-size:22px}
+  .sc-7d .sc-card{padding:13px 14px;gap:12px}
+  .sc-7d .sc-kv{--sc-kv-label:120px}
+  .sc-7d .sc-callout>.sc-btn{justify-self:stretch}
+  .sc-7d .sc-dialog-head h2{font-size:26px}
+  .sc-7d .sc-batch-actions .sc-btn{padding-inline:8px;line-height:1.15}
+}
+@media(max-width:380px){
+  .sc-7d .sc-metric{padding:10px 12px}
+  .sc-7d .sc-metric strong{font-size:20px}
+  .sc-7d .sc-card{padding:12px 11px;gap:10px}
+  .sc-7d .sc-card::after{display:none}
+  .sc-7d .sc-kv{grid-template-columns:1fr;gap:0}
+  .sc-7d .sc-kv dd{margin-bottom:8px}
+}
+@media(max-width:360px){.sc-7d .sc-title{font-size:31px}}
+@media(prefers-reduced-motion:reduce){.sc-7d .sc-dialog[open]::backdrop{animation:none!important}}
+
+</style>
 <style data-sc-shipping="v259-stage6b">
 .sc .sc-nav-item{text-decoration:none}
 .sc .sh-signout{margin-top:8px;color:#d9cfc0!important;background:transparent;border:1px solid #4a3c37;width:100%}
 .sc .sh-menu-btn{display:none}
 .sc .sh-head-actions{display:flex;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end}
-.sc .sh-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 12px;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-panel-radius);overflow:hidden}
-.sc .sh-stat{min-width:0;min-height:44px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;border:0;background:transparent;text-align:left}
-.sc .sh-stat+.sh-stat{border-left:1px solid var(--sc-line)}
-.sc .sh-stat strong{font:600 26px/1.1 var(--sc-serif);font-variant-numeric:lining-nums tabular-nums;color:var(--sc-ink)}
-.sc .sh-stat span{font-size:12px;font-weight:600;color:var(--sc-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sc .sh-stat[data-alert=true] strong{color:var(--sc-danger)}
-.sc .sh-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:12px 14px;border-radius:var(--sc-panel-radius);background:var(--sc-warn-bg);border:1px solid #ead7bd;font-size:13px}
-.sc .sh-banner[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3}
-.sc .sh-banner strong{display:block;font-size:14px}
 .sc .sh-controls{display:grid;gap:12px;padding:14px;margin-bottom:12px}
 .sc .sh-toolbar{display:flex;gap:8px;align-items:center;min-width:0}
 .sc .sh-toolbar .sc-search{flex:1 1 auto}
 .sc .sh-toolbar .sc-btn{flex:none}
-.sc .sh-filter-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--sc-wine);color:#fff;font-size:11px}
 .sc .sh-filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;min-width:0}
 .sc .sh-field{display:grid;min-width:0;align-content:start}
 .sc .sh-filter-foot{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}
-.sc .sh-tab-count{margin-left:6px;font-variant-numeric:tabular-nums;opacity:.8}
-.sc .sh-resultline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--sc-muted);margin:4px 0 10px}
 .sc .sh-selectall{display:flex;align-items:center;gap:2px;min-width:0}
-.sc .sh-link{border:0;background:transparent;color:var(--sc-wine);font-weight:700;font-size:13px;min-height:44px;padding:0 6px}
-.sc .sh-list{display:grid;gap:10px;list-style:none;margin:0;padding:0}
-.sc .sh-item{display:flex;align-items:stretch;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-panel-radius);min-width:0;transition:border-color var(--sc-motion)}
-.sc .sh-item:hover{border-color:#d7c9ba}
-.sc .sh-item.is-selected{border-color:var(--sc-wine);box-shadow:inset 3px 0 var(--sc-wine)}
-.sc .sh-item .sc-check{flex:none;align-self:center;margin-left:4px}
-.sc .sh-card{flex:1 1 auto;min-width:0;display:grid;gap:6px;padding:12px 16px 12px 6px;border:0;background:transparent;text-align:left}
-.sc .sh-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;min-width:0}
+.sc .sh-item{display:flex;align-items:stretch;min-width:0;transition:background var(--sc-fast)}
+.sc .sh-item:hover{background:var(--sc-row-hover)}
+.sc .sh-item.is-current{background:#fbf6f0}
+.sc .sh-item.is-selected{background:#faf1ee;box-shadow:inset 3px 0 var(--sc-wine)}
+.sc .sh-item .sc-check{flex:none;align-self:center;margin-left:6px}
+.sc .sh-card{display:grid;gap:6px;padding:13px 18px 13px 4px}
+.sc .sh-card::after{display:none}
+.sc .sh-card:hover,.sc .sh-card:active{background:transparent}
+.sc .sh-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:2px 8px;min-width:0}
 .sc .sh-inv{font-weight:700;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
 .sc .sh-awb{flex:none;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;color:var(--sc-ink)}
 .sc .sh-sub{font-size:13px;color:var(--sc-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc .sh-tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.sc .sh-next{font-size:12px;font-weight:700;color:var(--sc-wine);white-space:nowrap}
 .sc .sh-issue{font-size:12px;font-weight:700;color:var(--sc-danger);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sc .sh-pager{display:flex;justify-content:center;align-items:center;gap:8px;margin:16px 0 0}
-.sc .sh-pager span{font-size:13px;color:var(--sc-muted);min-width:96px;text-align:center}
-.sc .sh-skel{display:grid;gap:10px}
-.sc .sh-skel .sc-panel{display:grid;gap:10px}
+.sc .sh-skel>li{display:grid;gap:10px;padding:16px 18px}
 .sc .sc-batch{bottom:max(12px,env(safe-area-inset-bottom))}
 .sc .sh-bulk-count{font-weight:700;font-size:14px;white-space:nowrap}
 .sc .sh-bulk-count small{display:block;font-weight:600;font-size:12px;color:var(--sc-muted)}
 .sc .sh-dialog{width:min(100% - 32px,760px)}
-.sc .sh-dialog .sc-dialog-head h2{font-size:26px;font-variant-numeric:lining-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.sc .sh-section{display:grid;gap:10px;min-width:0}
-.sc .sh-section+.sh-section{padding-top:16px;border-top:1px solid var(--sc-line)}
-.sc .sh-section h3{margin:0;font:600 21px/1.2 var(--sc-serif);color:var(--sc-ink)}
-.sc .sh-kv{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:6px 14px;margin:0;font-size:13px}
-.sc .sh-kv dt{color:var(--sc-muted)}
-.sc .sh-kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
-.sc .sh-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
-.sc .sh-steps li{display:grid;gap:6px;font-size:11px;font-weight:700;color:var(--sc-muted);text-align:center;min-width:0}
-.sc .sh-steps li::before{content:"";height:4px;border-radius:4px;background:var(--sc-soft)}
-.sc .sh-steps li.done{color:var(--sc-good)}
-.sc .sh-steps li.done::before{background:var(--sc-good)}
-.sc .sh-steps li.halt{color:var(--sc-danger)}
-.sc .sh-steps li.halt::before{background:var(--sc-danger)}
-.sc .sh-action{display:grid;gap:10px;padding:14px;border-radius:var(--sc-radius);background:var(--sc-canvas);border:1px solid var(--sc-line)}
-.sc .sh-action[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3}
-.sc .sh-action[data-tone=good]{background:var(--sc-good-bg);border-color:#cfe0c8}
-.sc .sh-action strong{font-size:14px}
-.sc .sh-action p{margin:0;font-size:13px;color:var(--sc-muted)}
+.sc .sh-dialog .sc-dialog-head h2{font-variant-numeric:lining-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc .sh-buttons{display:flex;gap:8px;flex-wrap:wrap}
 .sc .sh-buttons .sc-btn{flex:1 1 160px}
 .sc .sh-issues{display:grid;gap:8px;list-style:none;margin:0;padding:0}
-.sc .sh-issues li{padding:10px 12px;border-radius:10px;background:var(--sc-danger-bg);font-size:13px}
+.sc .sh-issues li{padding:10px 12px;border-radius:12px;background:var(--sc-danger-bg);font-size:13px;overflow-wrap:anywhere}
 .sc .sh-issues li strong{display:block;color:var(--sc-danger)}
-.sc .sh-timeline{list-style:none;margin:0;padding:0;display:grid}
-.sc .sh-timeline li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:10px;padding-bottom:12px;font-size:13px}
-.sc .sh-timeline li::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--sc-line);margin-top:4px;border:2px solid var(--sc-surface);box-shadow:0 0 0 1px var(--sc-line)}
-.sc .sh-timeline li[data-tone=ok]::before{background:var(--sc-good)}
-.sc .sh-timeline li[data-tone=warn]::before{background:var(--sc-gold)}
-.sc .sh-timeline li[data-tone=bad]::before{background:var(--sc-danger)}
-.sc .sh-timeline time{display:block;font-size:12px;color:var(--sc-muted)}
-.sc .sh-note{font-size:12px;color:var(--sc-muted);margin:0}
-.sc .sh-copy{border:0;background:transparent;padding:0 0 0 6px;color:var(--sc-wine);font-size:12px;font-weight:700;min-height:24px}
 .sc .sh-progress{height:8px;border-radius:8px;background:var(--sc-soft);overflow:hidden}
-.sc .sh-progress span{display:block;height:100%;width:0;background:var(--sc-wine);transition:width 300ms ease}
+.sc .sh-progress span{display:block;height:100%;width:0;background:var(--sc-wine);transition:width var(--sc-panel) var(--sc-ease)}
 .sc .sh-chips{display:flex;gap:6px;flex-wrap:wrap}
-.sc .sh-results{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:min(46dvh,420px);overflow:auto;overscroll-behavior:contain}
-.sc .sh-results li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--sc-canvas);font-size:13px;min-width:0}
+.sc .sh-results{list-style:none;margin:0;padding:0;display:grid;max-height:min(46dvh,420px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--sc-line);border-radius:14px;background:var(--sc-surface)}
+.sc .sh-results li{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;padding:8px 12px;font-size:13px;min-width:0}
+.sc .sh-results li+li{border-top:1px solid var(--sc-divider)}
 .sc .sh-results li>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc .sh-results li>span:last-child{flex:none;display:flex;gap:6px;align-items:center}
 .sc .sh-results small{display:block;color:var(--sc-muted);font-size:12px;white-space:normal}
-.sc .sh-profile{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--sc-line);border-radius:var(--sc-radius);background:var(--sc-canvas)}
-.sc .sh-profile-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;min-width:0}
+.sc .sh-profile{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--sc-line);border-radius:14px;background:#fbf7f1}
+.sc .sh-profile-head{display:flex;justify-content:space-between;gap:8px;align-items:center;min-width:0}
 .sc .sh-profile-head strong{min-width:0;overflow-wrap:anywhere}
 .sc .sh-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.sc .sh-form>.sh-field{align-content:end}
 .sc .sh-form .sh-wide{grid-column:1/-1}
 .sc .sh-toggle{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px;font-weight:600}
 .sc .sh-toggle input{width:19px;height:19px;accent-color:var(--sc-wine)}
-.sc .sh-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
-.sc .sh-table th,.sc .sh-table td{padding:8px 6px;border-bottom:1px solid var(--sc-line);text-align:left}
-.sc .sh-table th{font-size:12px;color:var(--sc-muted);font-weight:700}
 .sc .sh-scroll{overflow-x:auto;min-width:0}
 @media(max-width:960px){.sc .sh-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){
@@ -454,22 +586,16 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
   .sc .sh-toolbar{flex-wrap:wrap}
   .sc .sh-toolbar .sc-search{flex:1 1 100%}
   .sc .sh-toolbar .sc-btn{flex:1 1 0}
-  .sc .sh-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .sc .sh-stat:nth-child(3){border-left:0}
-  .sc .sh-stat:nth-child(n+3){border-top:1px solid var(--sc-line)}
-  .sc .sh-card{padding:10px 12px 10px 2px}
-  .sc .sh-kv{grid-template-columns:minmax(0,120px) minmax(0,1fr)}
+  .sc .sh-item .sc-check{margin-left:2px}
+  .sc .sh-card{padding:12px 14px 12px 0}
   .sc .sh-dialog{width:100%}
   .sc .sh-form{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sc .sc-batch .sh-bulk-count{width:100%}
+  .sc .sc-batch-actions .sc-btn--icon{flex:none}
 }
 @media(max-width:380px){
-  .sc .sh-stat{padding:10px}
-  .sc .sh-stat strong{font-size:22px}
   .sc .sh-filters{grid-template-columns:1fr}
-  .sc .sh-kv{grid-template-columns:1fr;gap:0}
-  .sc .sh-kv dd{margin-bottom:6px}
-  .sc .sh-awb{display:none}
+  .sc .sh-card{padding:11px 11px 11px 0}
 }
 </style>
 <script>
@@ -614,7 +740,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 </style>
 </head>
-<body class="sc scx-on scx-m-shipping">
+<body class="sc sc-7d scx-on scx-m-shipping">
 <aside class="scx-rail" aria-label="Seller Center"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-overview/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Overview</a><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="../seller-products/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-reviews/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="../seller-settings/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></aside><header class="scx-top"><button type="button" class="scx-btn scx-menu" aria-label="Open Seller Center menu" aria-haspopup="dialog" aria-controls="scxDrawer" aria-expanded="false"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H16"/></svg></button><div class="scx-mini" aria-hidden="true">ARABISTA</div><div class="scx-crumb">Seller Center <svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><strong>Shipping</strong></div><a class="scx-btn scx-site" href="../" aria-label="Open customer website"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Customer site</span></a></header>
 <div class="sc-shell">
   <aside class="sc-sidebar" aria-label="Seller Center">
@@ -649,7 +775,6 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
     <header class="sc-page-head">
       <div>
-        <div class="sc-eyebrow">Operations</div>
         <h1 class="sc-title">Shipping</h1>
         <p class="sc-subtitle">Book J&amp;T, print AWB labels and follow every parcel.</p>
       </div>
@@ -662,15 +787,15 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
       </div>
     </header>
 
-    <div class="sh-stats" role="group" aria-label="Shipping summary">
-      <button type="button" class="sh-stat" data-jump="AWAITING_PREPARATION,READY_TO_BOOK"><strong id="stBook">–</strong><span>To book</span></button>
-      <button type="button" class="sh-stat" data-jump="BOOKED"><strong id="stPrint">–</strong><span>Labels to print</span></button>
-      <button type="button" class="sh-stat" data-jump="AWAITING_COLLECTION"><strong id="stPickup">–</strong><span>Awaiting pickup</span></button>
-      <button type="button" class="sh-stat" data-jump="EXCEPTION" id="stExceptionBtn"><strong id="stException">–</strong><span>Exceptions</span></button>
+    <div class="sc-metrics sh-stats" role="group" aria-label="Shipping summary">
+      <button type="button" class="sc-metric" aria-pressed="false" data-jump="AWAITING_PREPARATION,READY_TO_BOOK"><strong id="stBook">–</strong><span>To book</span></button>
+      <button type="button" class="sc-metric" aria-pressed="false" data-jump="BOOKED"><strong id="stPrint">–</strong><span>Labels to print</span></button>
+      <button type="button" class="sc-metric" aria-pressed="false" data-jump="AWAITING_COLLECTION"><strong id="stPickup">–</strong><span>Awaiting pickup</span></button>
+      <button type="button" class="sc-metric" aria-pressed="false" data-jump="EXCEPTION" id="stExceptionBtn"><strong id="stException">–</strong><span>Exceptions</span></button>
     </div>
 
-    <div class="sh-banner" id="capBanner" data-tone="danger" hidden></div>
-    <div class="sh-banner" id="batchBanner" hidden>
+    <div class="sc-banner" id="capBanner" data-tone="danger" hidden></div>
+    <div class="sc-banner" id="batchBanner" hidden>
       <div><strong id="batchBannerTitle">Booking in progress</strong><span id="batchBannerBody"></span></div>
       <button type="button" class="sc-btn" id="btnBatchView">View progress</button>
     </div>
@@ -682,9 +807,9 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
           <input id="txtSearch" class="sc-field" type="search" placeholder="Invoice, recipient, phone or AWB" autocomplete="off" enterkeyhint="search" aria-label="Search shipments" maxlength="80">
         </div>
         <button type="submit" class="sc-btn sc-btn--outline">Search</button>
-        <button type="button" class="sc-btn sc-btn--outline" id="btnFilters" aria-expanded="false" aria-controls="filters">Filters<span class="sh-filter-count" id="filterCount" hidden></span></button>
+        <button type="button" class="sc-btn sc-btn--outline" id="btnFilters" aria-expanded="false" aria-controls="filters">Filters<span class="sc-filter-count" id="filterCount" hidden></span></button>
       </form>
-      <div class="sh-filters" id="filters" hidden>
+      <div class="sh-filters sc-collapsible" id="filters" hidden>
         <div class="sh-field"><label class="sc-label" for="selPrinted">Label</label>
           <select id="selPrinted" class="sc-field">
             <option value="ALL">Any label state</option><option value="UNPRINTED">Not printed yet</option><option value="PRINTED">Printed</option>
@@ -708,21 +833,21 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
     </div>
 
     <p class="sc-message" id="listMsg" role="status" aria-live="polite" hidden></p>
-    <div class="sh-resultline">
+    <div class="sc-resultline">
       <span class="sh-selectall">
         <label class="sc-check" title="Select this page"><input type="checkbox" id="chkPage" aria-label="Select all shipments on this page"></label>
         <span id="resultLine" aria-live="polite"></span>
       </span>
-      <button type="button" class="sh-link" id="btnSelectMatching" hidden></button>
+      <button type="button" class="sc-link" id="btnSelectMatching" hidden></button>
     </div>
-    <div class="sh-skel" id="skeleton" aria-hidden="true">
-      <div class="sc-panel"><div class="sc-skeleton" style="width:40%"></div><div class="sc-skeleton" style="width:70%"></div></div>
-      <div class="sc-panel"><div class="sc-skeleton" style="width:35%"></div><div class="sc-skeleton" style="width:60%"></div></div>
-      <div class="sc-panel"><div class="sc-skeleton" style="width:45%"></div><div class="sc-skeleton" style="width:65%"></div></div>
-    </div>
-    <ul class="sh-list" id="shipList" aria-label="Shipments"></ul>
+    <ul class="sc-list sh-skel" id="skeleton" aria-hidden="true">
+      <li><div class="sc-skeleton" style="width:40%"></div><div class="sc-skeleton" style="width:70%"></div></li>
+      <li><div class="sc-skeleton" style="width:35%"></div><div class="sc-skeleton" style="width:60%"></div></li>
+      <li><div class="sc-skeleton" style="width:45%"></div><div class="sc-skeleton" style="width:65%"></div></li>
+    </ul>
+    <ul class="sc-list" id="shipList" aria-label="Shipments"></ul>
     <div class="sc-empty" id="emptyState" hidden><strong id="emptyTitle">Nothing to ship</strong><span id="emptyBody">Paid orders appear here, ready to book.</span></div>
-    <nav class="sh-pager" id="pager" aria-label="Pages" hidden>
+    <nav class="sc-pager" id="pager" aria-label="Pages" hidden>
       <button type="button" class="sc-btn sc-btn--outline" id="btnPrev">Previous</button>
       <span id="pageLabel"></span>
       <button type="button" class="sc-btn sc-btn--outline" id="btnNext">Next</button>
@@ -734,7 +859,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
         <button type="button" class="sc-btn" id="btnBulkBook">Book J&amp;T</button>
         <button type="button" class="sc-btn sc-btn--secondary" id="btnBulkPrint">Print labels</button>
         <button type="button" class="sc-btn sc-btn--outline" id="btnBulkTrack">Track</button>
-        <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnBulkClear" aria-label="Clear selection">×</button>
+        <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnBulkClear" aria-label="Clear selection"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
     </div>
   </div></div>
@@ -742,7 +867,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 <dialog class="sc-dialog sc-drawer" id="navDialog" aria-labelledby="navTitle">
   <div class="sc-dialog-head"><h2 id="navTitle">Seller Center</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseNav" aria-label="Close menu">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseNav" aria-label="Close menu"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <nav class="sc-dialog-body sc-nav" aria-label="Seller Center sections">
     <a class="sc-nav-item" href="../seller-orders/">Orders</a>
     <a class="sc-nav-item" href="../seller-chat/">Chat</a>
@@ -759,27 +884,27 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 <dialog class="sc-dialog sh-dialog" id="detailDialog" aria-labelledby="detailTitle">
   <div class="sc-dialog-head"><h2 id="detailTitle">Shipment</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseDetail" aria-label="Close shipment">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseDetail" aria-label="Close shipment"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sc-dialog-body" id="detailBody"></div>
 </dialog>
 
 <dialog class="sc-dialog sh-dialog" id="bookDialog" aria-labelledby="bookTitle">
   <div class="sc-dialog-head"><h2 id="bookTitle">Book with J&amp;T</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseBook" aria-label="Close">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseBook" aria-label="Close"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sc-dialog-body" id="bookBody"></div>
   <div class="sc-dialog-foot" id="bookFoot"></div>
 </dialog>
 
 <dialog class="sc-dialog sh-dialog" id="printDialog" aria-labelledby="printTitle">
   <div class="sc-dialog-head"><h2 id="printTitle">AWB labels</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnClosePrint" aria-label="Close">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnClosePrint" aria-label="Close"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sc-dialog-body" id="printBody"></div>
   <div class="sc-dialog-foot" id="printFoot"></div>
 </dialog>
 
 <dialog class="sc-dialog sh-dialog" id="profilesDialog" aria-labelledby="profilesTitle">
   <div class="sc-dialog-head"><h2 id="profilesTitle">Parcels &amp; sender</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseProfiles" aria-label="Close">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseProfiles" aria-label="Close"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sc-dialog-body" id="profilesBody"></div>
 </dialog>
 
@@ -954,7 +1079,7 @@ function createOperation(){
   /* ------------------------------ list ------------------------------ */
   GROUPS.forEach(function (g) {
     $('groupTabs').appendChild(el('button', { type: 'button', class: 'sc-tab', 'data-group': g[0], 'aria-pressed': 'false' },
-      [g[1], el('span', { class: 'sh-tab-count', 'data-count': g[0] })]));
+      [g[1], el('span', { class: 'sc-count', 'data-count': g[0] })]));
   });
   function syncControls() {
     $('txtSearch').value = state.q;
@@ -965,6 +1090,9 @@ function createOperation(){
     $('selSort').value = state.sort;
     document.querySelectorAll('#groupTabs [data-group]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.group === state.group));
+    });
+    document.querySelectorAll('.sh-stats [data-jump]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.jump.split(',').indexOf(state.group) >= 0));
     });
     var n = (state.printed !== 'ALL') + (state.origin !== 'ALL') + !!state.date_from + !!state.date_to + (state.sort !== 'oldest_paid');
     $('filterCount').hidden = !n;
@@ -986,7 +1114,7 @@ function createOperation(){
     var foot = r.last_event && r.last_event.at
       ? (STATUS_LABEL[r.last_event.type] || r.last_event.type.replace(/_/g, ' ').toLowerCase()) + ' · ' + when(r.last_event.at)
       : 'Paid ' + when(r.paid_at || r.created_at);
-    var card = el('button', { type: 'button', class: 'sh-card', 'data-order': r.order_id, 'aria-label': 'Open shipment ' + (r.invoice_no || r.order_id) }, [
+    var card = el('button', { type: 'button', class: 'sc-card sh-card', 'data-order': r.order_id, 'aria-label': 'Open shipment ' + (r.invoice_no || r.order_id) }, [
       el('span', { class: 'sh-row' }, [
         el('span', { class: 'sh-inv', text: r.invoice_no || r.order_id }),
         r.awb ? el('span', { class: 'sh-awb', text: r.awb }) : null
@@ -997,7 +1125,7 @@ function createOperation(){
       r.issue_label ? el('span', { class: 'sh-issue', text: r.issue_label }) : null,
       el('span', { class: 'sh-row' }, [
         el('span', { class: 'sh-sub', text: foot }),
-        NEXT_LABEL[r.next_action] ? el('span', { class: 'sh-next', text: NEXT_LABEL[r.next_action] }) : null
+        NEXT_LABEL[r.next_action] ? el('span', { class: 'sc-next', text: NEXT_LABEL[r.next_action] }) : null
       ])
     ]);
     return el('li', { class: 'sh-item' + (selected ? ' is-selected' : '') + (r.order_id === state.currentId ? ' is-current' : '') }, [
@@ -1181,15 +1309,15 @@ function createOperation(){
     var reasons = Object.keys(res.ineligible_by_reason || {});
     var blocks = [
       note ? el('p', { class: 'sc-message', 'data-tone': 'warning', style: 'margin:0', text: note }) : null,
-      el('div', { class: 'sh-action', 'data-tone': n ? null : 'danger' }, [
+      el('div', { class: 'sc-callout', 'data-tone': n ? null : 'danger' }, [
         el('strong', { text: n ? n + ' ready to book · ' + kg(res.total_weight_g) + ' total' : 'Nothing in this selection can be booked' }),
         el('p', { text: 'Each order is booked once with the J&T sandbox and gets its own AWB from J&T. Booking takes the order’s units out of stock, does not change payment or the customer’s order, and printing a label does not mark it shipped.' })
       ]),
-      reasons.length ? el('div', { class: 'sh-section' }, [
+      reasons.length ? el('div', { class: 'sc-section' }, [
         el('h3', { text: (res.ineligible || []).length + ' will be skipped' }),
         el('div', { class: 'sh-chips' }, reasons.map(function (k) { return tag(reasonText(k) + ' · ' + res.ineligible_by_reason[k], 'warning'); }))
       ]) : null,
-      res.limited_to_max ? el('p', { class: 'sh-note', text: 'Only the first ' + res.batch_max + ' eligible orders are included. Book the rest in another batch.' }) : null,
+      res.limited_to_max ? el('p', { class: 'sc-note', text: 'Only the first ' + res.batch_max + ' eligible orders are included. Book the rest in another batch.' }) : null,
       n ? bookRows(res.eligible || []) : null
     ];
     body.replaceChildren.apply(body, blocks.filter(Boolean));
@@ -1269,7 +1397,7 @@ function createOperation(){
     var note = b.pending
       ? 'You can close this window. Booking continues in the background and each order is booked at most once.'
       : (b.uncertain ? 'Orders that need a check may already exist at J&T. Reconcile them before any retry.' : '');
-    $('bookBody').replaceChildren.apply($('bookBody'), [bar, el('div', { class: 'sh-chips', 'aria-live': 'polite' }, chips), note ? el('p', { class: 'sh-note', text: note }) : null, list].filter(Boolean));
+    $('bookBody').replaceChildren.apply($('bookBody'), [bar, el('div', { class: 'sh-chips', 'aria-live': 'polite' }, chips), note ? el('p', { class: 'sc-note', text: note }) : null, list].filter(Boolean));
     var foot = $('bookFoot');
     foot.hidden = false;
     var buttons = [];
@@ -1416,7 +1544,7 @@ function createOperation(){
     foot.hidden = true;
     $('printTitle').textContent = rows.length === 1 ? 'AWB label' : rows.length + ' AWB labels';
     var bar = el('div', { class: 'sh-progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(rows.length), 'aria-label': 'Label download progress' }, [el('span')]);
-    var status = el('p', { class: 'sh-note', 'aria-live': 'polite', text: 'Fetching labels from J&T…' });
+    var status = el('p', { class: 'sc-note', 'aria-live': 'polite', text: 'Fetching labels from J&T…' });
     body.replaceChildren(bar, status);
     if (!$('printDialog').open) openDialog($('printDialog'), trigger);
     var labels = [];
@@ -1475,7 +1603,7 @@ function createOperation(){
           save.addEventListener('click', markOnce);
           foot.replaceChildren(save, open);
           foot.hidden = false;
-          blocks.push(el('div', { class: 'sh-action', 'data-tone': 'good' }, [
+          blocks.push(el('div', { class: 'sc-callout', 'data-tone': 'good' }, [
             el('strong', { text: labels.length + (labels.length === 1 ? ' label' : ' labels') + ' ready · ' + pages + (pages === 1 ? ' page' : ' pages') }),
             el('p', { text: 'Original J&T label pages, unscaled. Print at 100% (actual size). Opening the PDF records the labels as printed; shipment status does not change until J&T scans the parcel.' })
           ]));
@@ -1489,15 +1617,15 @@ function createOperation(){
         }
       }
       if (failed.length) {
-        blocks.push(el('div', { class: 'sh-section' }, [
+        blocks.push(el('div', { class: 'sc-section' }, [
           el('h3', { text: failed.length + ' label' + (failed.length === 1 ? '' : 's') + ' not available' }),
           el('ul', { class: 'sh-results' }, failed.map(function (f) {
             return el('li', {}, [el('span', {}, [f.invoice_no || f.order_id, el('small', { text: f.provider_msg || reasonText(f.reason) })])]);
           })),
-          el('p', { class: 'sh-note', text: 'No label is ever generated locally. Retry these later or check the shipment.' })
+          el('p', { class: 'sc-note', text: 'No label is ever generated locally. Retry these later or check the shipment.' })
         ]));
       }
-      if (!labels.length && !failed.length) blocks.push(el('p', { class: 'sh-note', text: 'No labels returned.' }));
+      if (!labels.length && !failed.length) blocks.push(el('p', { class: 'sc-note', text: 'No labels returned.' }));
       body.replaceChildren.apply(body, blocks);
     } finally {
       state.busy = false;
@@ -1525,7 +1653,7 @@ function createOperation(){
 
   /* ------------------------------ detail ------------------------------ */
   function kv(rows) {
-    var dl = el('dl', { class: 'sh-kv' });
+    var dl = el('dl', { class: 'sc-kv' });
     rows.forEach(function (r) {
       if (r[1] == null || r[1] === '') return;
       dl.appendChild(el('dt', { text: r[0] }));
@@ -1534,11 +1662,11 @@ function createOperation(){
     return dl;
   }
   function section(title, children) {
-    return el('section', { class: 'sh-section', 'aria-label': title }, [el('h3', { text: title })].concat(children));
+    return el('section', { class: 'sc-section', 'aria-label': title }, [el('h3', { text: title })].concat(children));
   }
   function copyable(text) {
     if (!text) return null;
-    var b = el('button', { type: 'button', class: 'sh-copy', 'aria-label': 'Copy ' + text, text: 'Copy' });
+    var b = el('button', { type: 'button', class: 'sc-copy', 'aria-label': 'Copy ' + text, text: 'Copy' });
     b.addEventListener('click', function () {
       if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () {});
     });
@@ -1556,7 +1684,7 @@ function createOperation(){
     ];
     var halted = s.group === 'EXCEPTION' || s.group === 'CANCELLED';
     var haltIdx = halted ? defs.findIndex(function (d) { return !d[1]; }) : -1;
-    return el('ol', { class: 'sh-steps', 'aria-label': 'Shipment progress' }, defs.map(function (d, i) {
+    return el('ol', { class: 'sc-steps', 'aria-label': 'Shipment progress' }, defs.map(function (d, i) {
       return el('li', { class: d[1] ? 'done' : (i === haltIdx ? 'halt' : ''), text: i === haltIdx ? (GROUP_LABEL[s.group] || d[0]) : d[0] });
     }));
   }
@@ -1588,10 +1716,10 @@ function createOperation(){
     if (a.cancel) buttons.push(button('Cancel J&T booking', 'sc-btn--danger', function (b) { askCancel(s, b); }));
     if (a.requeue) buttons.push(button('Book again', 'sc-btn--outline', function (b) { askRequeue(s, b); }));
     if (!cap.jt_sandbox_configured) buttons.forEach(function (b) { if (/J&T|label|tracking/i.test(b.textContent)) b.disabled = true; });
-    return el('div', { class: 'sh-action', 'data-tone': tone }, [
+    return el('div', { class: 'sc-callout', 'data-tone': tone }, [
       el('strong', { text: t[0] }), t[1] ? el('p', { text: t[1] }) : null,
       buttons.length ? el('div', { class: 'sh-buttons' }, buttons) : null,
-      el('p', { class: 'sh-note', id: 'detailMsg', role: 'status', 'aria-live': 'polite' })
+      el('p', { class: 'sc-note', id: 'detailMsg', role: 'status', 'aria-live': 'polite' })
     ]);
   }
   function renderShipment(s) {
@@ -1617,7 +1745,7 @@ function createOperation(){
       try { sessionStorage.setItem(ORDERS_STORE_KEY, JSON.stringify({ q: o.invoice_no || o.order_id, bucket: 'ALL', page: 1 })); } catch (e) {}
     });
     body.replaceChildren.apply(body, [
-      el('div', { class: 'sh-section' }, [el('div', { class: 'sh-tags' }, tags), steps(s), actionBox(s)]),
+      el('div', { class: 'sc-section' }, [el('div', { class: 'sh-tags' }, tags), steps(s), actionBox(s)]),
       issues,
       section('Shipment', [kv([
         ['Carrier', s.carrier || 'J&T Express (sandbox)'],
@@ -1629,12 +1757,12 @@ function createOperation(){
         ['Booking attempts', s.booking_attempts ? String(s.booking_attempts) : null],
         ['Label', s.awb ? (lbl.printed_at ? 'Printed ' + lbl.print_count + '× · last ' + when(lbl.printed_at) : 'Not printed yet') : null]
       ])]),
-      section('Tracking', timeline.length ? [el('ol', { class: 'sh-timeline' }, timeline.map(function (e) {
+      section('Tracking', timeline.length ? [el('ol', { class: 'sc-timeline' }, timeline.map(function (e) {
         return el('li', { 'data-tone': EVENT_TONE[e.type] || null }, [el('span'), el('div', {}, [
           el('strong', { text: e.label }), e.detail ? el('span', { class: 'sc-muted', text: ' · ' + e.detail }) : null,
           el('time', { datetime: e.at, text: when(e.at) })
         ])]);
-      }))] : [el('p', { class: 'sh-note', text: 'No shipment events yet.' })]),
+      }))] : [el('p', { class: 'sc-note', text: 'No shipment events yet.' })]),
       section('Parcel', [kv([
         ['Weight', kg(p.weight_g) + (p.packaging_weight_g ? ' (incl. ' + p.packaging_weight_g + ' g packaging)' : '')],
         ['Dimensions', dims],
@@ -1779,7 +1907,7 @@ function createOperation(){
     var l = numberField('Length (mm)', p ? p.length_mm : 300);
     var wd = numberField('Width (mm)', p ? p.width_mm : 250);
     var h = numberField('Height (mm)', p ? p.height_mm : 50);
-    var msg = el('p', { class: 'sh-note', role: 'status', 'aria-live': 'polite' });
+    var msg = el('p', { class: 'sc-note', role: 'status', 'aria-live': 'polite' });
     var save = button(p ? 'Save profile' : 'Create profile', '', async function (b) {
       setButtonBusy(b, true, 'Saving…');
       try {
@@ -1798,7 +1926,7 @@ function createOperation(){
     });
     return el('div', { class: 'sh-form' }, [name.wrap, w.wrap, l.wrap, wd.wrap, h.wrap,
       el('div', { class: 'sh-wide sh-buttons' }, [save]), el('div', { class: 'sh-wide' }, [msg]),
-      p && p.source === 'PRODUCT' ? el('p', { class: 'sh-note sh-wide', text: 'Also updates this product’s SKU parcel values in Seller Products. Orders already placed keep their own weight snapshot.' }) : null]);
+      p && p.source === 'PRODUCT' ? el('p', { class: 'sc-note sh-wide', text: 'Also updates this product’s SKU parcel values in Seller Products. Orders already placed keep their own weight snapshot.' }) : null]);
   }
   function renderProfiles(res) {
     var body = $('profilesBody');
@@ -1817,7 +1945,7 @@ function createOperation(){
     var overdue = numberField('Flag pickup after (hours)', st.collection_overdue_hours || 48, { min: '6', max: '240' });
     var auto = el('input', { type: 'checkbox', id: 'setAuto' });
     auto.checked = !!st.auto_tracking;
-    var setMsg = el('p', { class: 'sh-note', role: 'status', 'aria-live': 'polite' });
+    var setMsg = el('p', { class: 'sc-note', role: 'status', 'aria-live': 'polite' });
     var saveSettings = button('Save defaults', '', async function (b) {
       setButtonBusy(b, true, 'Saving…');
       try {
@@ -1835,7 +1963,7 @@ function createOperation(){
     var sAddr = textField('Pickup address', sender.address, { maxlength: '200' });
     sAddr.wrap.classList.add('sh-wide');
     var sPost = textField('Postcode', sender.postcode, { inputmode: 'numeric', maxlength: '5' });
-    var senderMsg = el('p', { class: 'sh-note', role: 'status', 'aria-live': 'polite' });
+    var senderMsg = el('p', { class: 'sc-note', role: 'status', 'aria-live': 'polite' });
     var saveSender = button('Save sender', '', async function (b) {
       setButtonBusy(b, true, 'Saving…');
       try {
@@ -1862,7 +1990,7 @@ function createOperation(){
         el('div', { class: 'sh-tags' }, [tag(p.parcel_weight_g + ' g'), p.length_mm ? tag(p.length_mm + '×' + p.width_mm + '×' + p.height_mm + ' mm') : null,
           p.is_default ? tag('Default', 'good') : null, !p.enabled ? tag('Disabled', 'warning') : null,
           tag(p.source === 'PRODUCT' ? 'From Seller Products' : p.source === 'SHIPPING' ? 'Shipping profile' : 'Fixture')].filter(Boolean)),
-        used ? el('p', { class: 'sh-note', text: 'Used by ' + used + (p.products.length ? ': ' + p.products.join(', ') : '') }) : null,
+        used ? el('p', { class: 'sc-note', text: 'Used by ' + used + (p.products.length ? ': ' + p.products.join(', ') : '') }) : null,
         editWrap
       ]);
     });
@@ -1874,23 +2002,23 @@ function createOperation(){
         pack.wrap, overdue.wrap,
         el('label', { class: 'sh-toggle sh-wide', for: 'setAuto' }, [auto, 'Refresh tracking automatically every 2 hours']),
         el('div', { class: 'sh-wide sh-buttons' }, [saveSettings]), el('div', { class: 'sh-wide' }, [setMsg])
-      ]), el('p', { class: 'sh-note', text: 'Parcel weight comes from the order snapshot, then the SKU parcel, the product profile, and finally this fallback. Packaging weight is added to every new booking.' })]),
+      ]), el('p', { class: 'sc-note', text: 'Parcel weight comes from the order snapshot, then the SKU parcel, the product profile, and finally this fallback. Packaging weight is added to every new booking.' })]),
       section('Sender (pickup origin)', [el('div', { class: 'sh-form' }, [sName.wrap, sPhone.wrap, sAddr.wrap, sPost.wrap,
         el('div', { class: 'sh-wide sh-buttons' }, [saveSender]), el('div', { class: 'sh-wide' }, [senderMsg])])]),
       section('Parcel profiles', [el('div', { class: 'sh-buttons' }, [newBtn]), newWrap].concat(cards)),
-      section('SKU parcel overrides', overrides.length ? [el('div', { class: 'sh-scroll' }, [el('table', { class: 'sh-table' }, [
+      section('SKU parcel overrides', overrides.length ? [el('div', { class: 'sh-scroll' }, [el('table', { class: 'sc-table' }, [
         el('thead', {}, [el('tr', {}, [el('th', { text: 'SKU' }), el('th', { text: 'Product' }), el('th', { text: 'Weight' }), el('th', { text: 'Size (mm)' })])]),
         el('tbody', {}, overrides.map(function (o) {
           return el('tr', {}, [el('td', { text: o.sku }), el('td', { text: o.product }), el('td', { text: o.weight_g + ' g' }),
             el('td', { text: o.length_mm ? o.length_mm + '×' + o.width_mm + '×' + o.height_mm : '—' })]);
         }))
-      ])]), el('p', { class: 'sh-note', text: 'Edit SKU parcels in Seller Products.' })] : [el('p', { class: 'sh-note', text: 'No SKU differs from its profile.' })]),
-      section('J&T rates', [el('div', { class: 'sh-scroll' }, [el('table', { class: 'sh-table' }, [
+      ])]), el('p', { class: 'sc-note', text: 'Edit SKU parcels in Seller Products.' })] : [el('p', { class: 'sc-note', text: 'No SKU differs from its profile.' })]),
+      section('J&T rates', [el('div', { class: 'sh-scroll' }, [el('table', { class: 'sc-table' }, [
         el('thead', {}, [el('tr', {}, [el('th', { text: 'Weight' }), el('th', { text: 'Peninsular' }), el('th', { text: 'Sabah / Sarawak' })])]),
         el('tbody', {}, rates.map(function (r) {
           return el('tr', {}, [el('td', { text: kg(r.weight_g) }), el('td', { text: money(r.peninsular_sen) }), el('td', { text: money(r.east_malaysia_sen) })]);
         }))
-      ])]), el('p', { class: 'sh-note', text: 'The checkout shipping tariff (incl. SST). It is not a live J&T invoice amount.' })])
+      ])]), el('p', { class: 'sc-note', text: 'The checkout shipping tariff (incl. SST). It is not a live J&T invoice amount.' })])
     );
   }
   async function loadProfiles() {

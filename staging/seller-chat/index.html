@@ -345,6 +345,225 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
 @media(max-width:360px){.sc-main{padding-inline:12px}.sc-mobile-bar{margin-inline:-12px;padding-inline:12px}.sc-page-head .sc-btn{padding-inline:12px}.sc-title{font-size:34px}}
 
 </style>
+<style data-sc-foundation="stage7d/operations.css">
+/* Stage 7D shared presentation for operational modules (7D.1: Orders, Shipping, Stock).
+   Scoped to body.sc-7d: modules opt in with that class, the other modules are unaffected.
+   Refines the Stage 2 foundation to the approved 7A / 7C standard and adds reusable sc-* parts. */
+.sc-7d{--sc-fast:140ms;--sc-short:180ms;--sc-panel:240ms;--sc-ease:cubic-bezier(.2,.72,.24,1);
+  --sc-dim:#71655c;--sc-hover:#f0eae1;--sc-row-hover:#f9f4ec;--sc-row-press:#f4ede2;--sc-divider:#eee8df;
+  --sc-box-radius:18px;--sc-elev:0 3px 8px #3b251004;font-variant-numeric:tabular-nums}
+
+/* Page frame: the shell top bar replaces the module mobile bar. */
+.sc-7d .sc-main{padding-top:0}
+.sc-7d .sc-page-head{margin:28px 0 22px}
+.sc-7d .sc-title{font-size:clamp(36px,3.4vw,48px);line-height:1.05;letter-spacing:-.035em}
+.sc-7d .sc-subtitle{margin-top:7px;color:var(--sc-dim);font-size:13px}
+
+/* Actions */
+.sc-7d .sc-btn{padding:8px 18px;transition:background var(--sc-fast),color var(--sc-fast),border-color var(--sc-fast),box-shadow var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-btn:hover:not(:disabled){background:#5a1f32}
+.sc-7d .sc-btn--outline:hover:not(:disabled){background:var(--sc-hover);border-color:#dccfbf}
+.sc-7d .sc-btn--secondary:hover:not(:disabled){background:#e7dccc}
+.sc-7d .sc-btn--danger:hover:not(:disabled){background:#ecd9d4}
+.sc-7d .sc-btn:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-btn[aria-busy=true]{opacity:1;cursor:progress}
+.sc-7d .sc-btn--icon{padding:0;border-radius:50%}
+.sc-7d .sc-close{background:transparent;border-color:transparent;color:var(--sc-ink)!important}
+.sc-7d .sc-close .sc-icon{width:20px;height:20px}
+.sc-7d .sc-link{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:13px;font-weight:700;transition:background var(--sc-fast)}
+.sc-7d .sc-link:hover{background:#f4e9e9}
+.sc-7d .sc-copy{display:inline-flex;align-items:center;min-height:44px;min-width:44px;margin:-11px 0 -11px 4px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:12px;font-weight:700;vertical-align:middle;transition:background var(--sc-fast)}
+.sc-7d .sc-copy:hover{background:#f4e9e9}
+
+/* Fields, search and filters */
+.sc-7d .sc-field{background:#fffefa;transition:border-color var(--sc-fast),box-shadow var(--sc-fast)}
+.sc-7d .sc-field:hover:not(:disabled):not(:focus){border-color:#cbb9a6}
+.sc-7d .sc-field:focus{border-color:var(--sc-wine);outline:none;box-shadow:0 0 0 3px #702a4016}
+.sc-7d .sc-field:disabled{background:var(--sc-canvas);color:var(--sc-muted);cursor:not-allowed}
+.sc-7d .sc-field::placeholder{color:#a3968b}
+.sc-7d .sc-search .sc-field{background:var(--sc-surface)}
+.sc-7d .sc-label{font-weight:600}
+.sc-7d .sc-filter-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--sc-wine);color:#fff;font-size:11px;font-weight:700}
+.sc-7d .sc-collapsible:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+
+/* Tabs and counts */
+.sc-7d .sc-tabs{padding:2px 2px 8px;overscroll-behavior-x:contain}
+.sc-7d .sc-tab{padding:0 14px;transition:background var(--sc-fast),color var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-tab:hover:not([aria-pressed=true]):not(:disabled){background:#eee6db;color:var(--sc-ink)!important}
+.sc-7d .sc-tab:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-count{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:7px;padding:0 6px;border-radius:999px;background:#eee5d7;color:var(--sc-ink);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.sc-7d .sc-count:empty{display:none}
+.sc-7d .sc-tab[aria-pressed=true] .sc-count{background:#ffffff2b;color:#fff}
+
+/* Status, panels and feedback */
+.sc-7d .sc-tag{font-size:11px;font-weight:600}
+.sc-7d .sc-panel{border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .sc-message[data-tone=good]:not(:empty),.sc-7d .sc-message[data-tone=danger]:not(:empty),.sc-7d .sc-message[data-tone=warning]:not(:empty){padding:10px 14px;border-radius:12px;border:1px solid;line-height:1.5}
+.sc-7d .sc-message[data-tone=good]:not(:empty){background:var(--sc-good-bg);border-color:#cfe0c8}
+.sc-7d .sc-message[data-tone=danger]:not(:empty){background:var(--sc-danger-bg);border-color:#e3c8c3}
+.sc-7d .sc-message[data-tone=warning]:not(:empty){background:var(--sc-warn-bg);border-color:#ead7bd}
+.sc-7d .sc-message:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+.sc-7d .sc-note{margin:0;font-size:12px;line-height:1.5;color:var(--sc-muted)}
+.sc-7d .sc-note[data-tone=good]{color:var(--sc-good)}
+.sc-7d .sc-note[data-tone=danger]{color:var(--sc-danger);font-weight:600}
+.sc-7d .sc-note[data-tone=warning]{color:var(--sc-warn);font-weight:600}
+.sc-7d .sc-empty{border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);padding:38px 16px;box-shadow:var(--sc-elev)}
+.sc-7d .sc-banner{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:0 0 14px;padding:14px 16px;border-radius:16px;border:1px solid #ead7bd;background:var(--sc-warn-bg);box-shadow:inset 3px 0 var(--sc-gold);font-size:13px;line-height:1.5}
+.sc-7d .sc-banner[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-banner>div{flex:1 1 260px;min-width:0}
+.sc-7d .sc-banner strong{display:block;font-size:14px;margin-bottom:2px}
+.sc-7d .sc-banner .sc-btn{flex:none}
+
+/* Summary metrics: the grid gap draws the dividers, so any count wraps cleanly. */
+.sc-7d .sc-metrics{display:grid;grid-template-columns:repeat(var(--sc-metric-cols,4),minmax(0,1fr));gap:1px;margin:0 0 14px;background:var(--sc-line);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-metric{position:relative;min-width:0;min-height:74px;padding:13px 16px;display:flex;flex-direction:column;justify-content:center;gap:3px;border:0;border-radius:0;background:var(--sc-surface);color:inherit;font:inherit;text-align:left}
+.sc-7d .sc-metric strong{font:600 24px/1.15 var(--sc-sans);letter-spacing:-.02em;color:var(--sc-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-7d .sc-metric span{font-size:12px;font-weight:600;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d button.sc-metric{cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d button.sc-metric:hover{background:#fbf7f1}
+.sc-7d button.sc-metric:active{background:var(--sc-row-press)}
+.sc-7d .sc-metric:focus-visible{outline-offset:-3px}
+.sc-7d .sc-metric[aria-pressed=true]{background:#f8efea}
+.sc-7d .sc-metric[aria-pressed=true]::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--sc-wine)}
+.sc-7d .sc-metric[aria-pressed=true] span{color:var(--sc-wine)}
+.sc-7d .sc-metric[data-alert=true] strong{color:var(--sc-danger)}
+.sc-7d .sc-resultline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-height:28px;margin:6px 2px 10px;font-size:13px;color:var(--sc-muted)}
+
+/* One list surface with divided rows, as in the 7A reference. */
+.sc-7d .sc-list{display:grid;list-style:none;margin:0;padding:0;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-list:empty{display:none}
+.sc-7d .sc-list>li+li{border-top:1px solid var(--sc-divider)}
+.sc-7d .sc-card{display:flex;align-items:stretch;gap:14px;width:100%;min-width:0;padding:14px 18px;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d .sc-card::after{content:"";flex:none;align-self:center;width:7px;height:7px;margin:0 4px 0 2px;border-top:1.6px solid #a09284;border-right:1.6px solid #a09284;transform:rotate(45deg)}
+.sc-7d .sc-card:hover{background:var(--sc-row-hover)}
+.sc-7d .sc-card:active{background:var(--sc-row-press)}
+.sc-7d .sc-card:focus-visible{outline-offset:-3px}
+.sc-7d .sc-card.is-current{background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+.sc-7d .sc-card.is-alert{box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-next{display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:999px;background:#f4e9e9;color:var(--sc-wine);font-size:12px;font-weight:700;white-space:nowrap}
+.sc-7d .sc-pager{display:flex;justify-content:center;align-items:center;gap:10px;margin:18px 0 0}
+.sc-7d .sc-pager span{min-width:104px;text-align:center;font-size:13px;color:var(--sc-muted);font-variant-numeric:tabular-nums}
+
+/* Detail sheets */
+.sc-7d .sc-section{display:grid;gap:10px;min-width:0}
+.sc-7d .sc-section+.sc-section{padding-top:18px;border-top:1px solid var(--sc-line)}
+.sc-7d .sc-section h3{margin:0;font:600 22px/1.2 var(--sc-serif);letter-spacing:-.01em;color:var(--sc-ink)}
+.sc-7d .sc-kv{display:grid;grid-template-columns:minmax(0,var(--sc-kv-label,150px)) minmax(0,1fr);gap:8px 16px;margin:0;font-size:13px}
+.sc-7d .sc-kv dt{color:var(--sc-muted)}
+.sc-7d .sc-kv dd{margin:0;min-width:0;overflow-wrap:anywhere;font-weight:500}
+.sc-7d .sc-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.sc-7d .sc-steps li{display:grid;gap:6px;min-width:0;font-size:11px;font-weight:700;text-align:center;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d .sc-steps li::before{content:"";height:4px;border-radius:4px;background:var(--sc-soft)}
+.sc-7d .sc-steps li.done{color:var(--sc-good)}
+.sc-7d .sc-steps li.done::before{background:var(--sc-good)}
+.sc-7d .sc-steps li.halt{color:var(--sc-danger)}
+.sc-7d .sc-steps li.halt::before{background:var(--sc-danger)}
+.sc-7d .sc-callout{display:grid;gap:10px;padding:16px;border-radius:14px;border:1px solid var(--sc-line);background:#fbf7f1;box-shadow:inset 3px 0 var(--sc-gold)}
+.sc-7d .sc-callout[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-callout[data-tone=good]{background:var(--sc-good-bg);border-color:#cfe0c8;box-shadow:inset 3px 0 var(--sc-good)}
+.sc-7d .sc-callout>strong{font-size:15px}
+.sc-7d .sc-callout>p{margin:0;font-size:13px;line-height:1.55;color:var(--sc-muted)}
+.sc-7d .sc-callout>.sc-btn{justify-self:start}
+.sc-7d .sc-timeline{display:grid;list-style:none;margin:0;padding:0}
+.sc-7d .sc-timeline li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:10px;padding-bottom:12px;font-size:13px;overflow-wrap:anywhere}
+.sc-7d .sc-timeline li>span:first-child{width:10px;height:10px;margin-top:4px;border-radius:50%;border:2px solid var(--sc-surface);background:var(--sc-line);box-shadow:0 0 0 1px var(--sc-line)}
+.sc-7d .sc-timeline li[data-tone=ok]>span:first-child{background:var(--sc-good)}
+.sc-7d .sc-timeline li[data-tone=warn]>span:first-child{background:var(--sc-gold)}
+.sc-7d .sc-timeline li[data-tone=bad]>span:first-child{background:var(--sc-danger)}
+.sc-7d .sc-timeline time{display:block;font-size:12px;color:var(--sc-muted)}
+.sc-7d .sc-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.sc-7d .sc-table th,.sc-7d .sc-table td{padding:9px 8px;border-bottom:1px solid var(--sc-divider);text-align:left}
+.sc-7d .sc-table th{font-size:12px;font-weight:700;color:var(--sc-muted)}
+.sc-7d .sc-table tbody tr:last-child td{border-bottom:0}
+
+/* Dialogs and mobile sheets: open at 240 ms, backdrop at 180 ms; closing stays immediate. */
+.sc-7d .sc-dialog{box-shadow:0 12px 60px #2b0c142b}
+.sc-7d .sc-dialog[open]{animation:sc7d-sheet-in var(--sc-panel) var(--sc-ease)}
+.sc-7d .sc-dialog[open]::backdrop{animation:sc7d-fade var(--sc-short) ease-out}
+.sc-7d .sc-dialog-head{min-height:64px;padding-block:10px}
+.sc-7d .sc-dialog-head h2{min-width:0;font-size:28px}
+.sc-7d .sc-dialog-body{gap:18px}
+.sc-7d .sc-dialog-foot{gap:12px;padding-top:14px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.sc-7d .sc-dialog-foot .sc-btn{min-height:48px}
+body.sc-7d:has(dialog.sc-dialog[open]){overflow:hidden}
+
+/* Sticky bulk actions stay above content without covering the end of the list. */
+.sc-7d .sc-batch{border-radius:var(--sc-box-radius);padding:10px 12px;box-shadow:0 8px 28px #211b191f;animation:sc7d-rise var(--sc-short) var(--sc-ease)}
+
+@keyframes sc7d-sheet-in{from{transform:translateY(25px);opacity:0}}
+@keyframes sc7d-fade{from{opacity:0}}
+@keyframes sc7d-reveal{from{transform:translateY(-4px);opacity:0}}
+@keyframes sc7d-rise{from{transform:translateY(12px);opacity:0}}
+
+@media(max-width:760px){
+  .sc-7d .sc-page-head{margin:23px 0 18px}
+  .sc-7d .sc-title{font-size:36px}
+  .sc-7d .sc-subtitle{font-size:12.5px;margin-top:5px}
+  .sc-7d .sc-metrics{--sc-metric-cols:2}
+  .sc-7d .sc-metric{min-height:68px;padding:12px 14px}
+  .sc-7d .sc-metric strong{font-size:22px}
+  .sc-7d .sc-card{padding:13px 14px;gap:12px}
+  .sc-7d .sc-kv{--sc-kv-label:120px}
+  .sc-7d .sc-callout>.sc-btn{justify-self:stretch}
+  .sc-7d .sc-dialog-head h2{font-size:26px}
+  .sc-7d .sc-batch-actions .sc-btn{padding-inline:8px;line-height:1.15}
+}
+@media(max-width:380px){
+  .sc-7d .sc-metric{padding:10px 12px}
+  .sc-7d .sc-metric strong{font-size:20px}
+  .sc-7d .sc-card{padding:12px 11px;gap:10px}
+  .sc-7d .sc-card::after{display:none}
+  .sc-7d .sc-kv{grid-template-columns:1fr;gap:0}
+  .sc-7d .sc-kv dd{margin-bottom:8px}
+}
+@media(max-width:360px){.sc-7d .sc-title{font-size:31px}}
+@media(prefers-reduced-motion:reduce){.sc-7d .sc-dialog[open]::backdrop{animation:none!important}}
+
+</style>
+<style data-sc-foundation="stage7d/content.css">
+/* Stage 7D.3 shared parts for the content and messaging modules (Discover, Reviews, Chat).
+   Loaded after stage7d/operations.css and scoped to body.sc-7d. Kept separate so the
+   completed 7D.1 and 7D.2 modules, and the inline copy in the Products Apps Script source, stay unchanged. */
+
+/* Step strip with a variable count and a current step (Reviews CSV import). */
+.sc-7d .sc-steps{grid-template-columns:repeat(var(--sc-step-count,5),minmax(0,1fr))}
+.sc-7d .sc-steps li.now{color:var(--sc-wine)}
+.sc-7d .sc-steps li.now::before{background:var(--sc-wine)}
+
+/* File drop zone (Discover media, Reviews CSV): the label wraps or targets a visually hidden file input. */
+.sc-7d .sc-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:28px 18px;border:1.5px dashed #d3c2b0;border-radius:var(--sc-box-radius);background:#fbf8f3;color:var(--sc-ink);text-align:center;cursor:pointer;overflow-wrap:anywhere;transition:background var(--sc-fast),border-color var(--sc-fast)}
+.sc-7d .sc-drop:hover{background:#f8f1e8;border-color:#bfa78d}
+.sc-7d .sc-drop:focus-within{outline:2px solid var(--sc-focus);outline-offset:3px}
+.sc-7d .sc-drop-icon{display:grid;place-items:center;width:56px;height:56px;margin-bottom:6px;border-radius:50%;background:#f1e6e2;color:var(--sc-wine)}
+.sc-7d .sc-drop-icon .sc-icon{width:26px;height:26px}
+.sc-7d .sc-drop strong{font-size:16px}
+.sc-7d .sc-drop>span,.sc-7d .sc-drop>div{font-size:13px;color:var(--sc-muted)}
+
+/* Removable chip: a 28px control whose hit area extends to 44px. */
+.sc-7d .sc-chip{display:inline-flex;align-items:center;gap:2px;max-width:100%;min-width:0;padding:3px 3px 3px 12px;border:1px solid var(--sc-line);border-radius:999px;background:var(--sc-surface);color:var(--sc-ink);font-size:13px;font-weight:600;line-height:1.35}
+.sc-7d .sc-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-7d .sc-chip>button{position:relative;display:inline-grid;place-items:center;flex:none;width:28px;height:28px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--sc-muted);font-size:16px;line-height:1;transition:background var(--sc-fast),color var(--sc-fast)}
+.sc-7d .sc-chip>button::after{content:"";position:absolute;inset:-8px}
+.sc-7d .sc-chip>button:hover{background:#f1e6e2;color:var(--sc-wine)}
+
+/* Divided selection list inside a panel or dialog; rows are buttons or labels. */
+.sc-7d .sc-picklist{list-style:none;margin:0;padding:0;border:1px solid var(--sc-line);border-radius:14px;background:var(--sc-surface);overflow:auto;overscroll-behavior:contain}
+.sc-7d .sc-picklist:empty{display:none}
+.sc-7d .sc-picklist>li{border:0}
+.sc-7d .sc-picklist>li+li{border-top:1px solid var(--sc-divider)}
+.sc-7d .sc-picklist>li>button,.sc-7d .sc-picklist>li>label{width:100%;min-height:56px;padding:10px 14px;border:0;border-radius:0;background:transparent;color:inherit;text-align:left;cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d .sc-picklist>li>button:hover,.sc-7d .sc-picklist>li>label:hover{background:var(--sc-row-hover)}
+.sc-7d .sc-picklist>li>button:focus-visible{outline-offset:-3px}
+.sc-7d .sc-picklist>li>[aria-current=true],.sc-7d .sc-picklist>li>label:has(input:checked){background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+
+/* Placeholder rows while an empty list loads its first page (aria-busy=true); an empty result shows the module's empty state instead. */
+.sc-7d .sc-loading-rows[aria-busy=true]:empty{display:block;min-height:216px;border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);background:
+  linear-gradient(#e9e0d5,#e9e0d5) 18px 26px/42% 12px no-repeat,linear-gradient(#efe8de,#efe8de) 18px 48px/64% 10px no-repeat,
+  linear-gradient(#e9e0d5,#e9e0d5) 18px 98px/38% 12px no-repeat,linear-gradient(#efe8de,#efe8de) 18px 120px/58% 10px no-repeat,
+  linear-gradient(#e9e0d5,#e9e0d5) 18px 170px/46% 12px no-repeat,linear-gradient(#efe8de,#efe8de) 18px 192px/52% 10px no-repeat,var(--sc-surface);
+  animation:sc-breathe calc(var(--sc-panel) * 5) ease-in-out infinite alternate}
+
+</style>
 <style data-sc-chat="v259-stage6d">
 .sc .sc-nav-item{text-decoration:none}
 .sc .ch-signout{margin-top:8px;color:#d9cfc0!important;background:transparent;border:1px solid #4a3c37;width:100%}
@@ -494,6 +713,162 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
 @media(max-width:380px){
   .sc .ch-tray{grid-template-columns:repeat(4,minmax(0,1fr))}
   .sc .ch-seg button{padding:4px 9px}
+}
+</style>
+<style data-sc-chat="v259-7d3">
+/* Stage 7D.3: a native messaging workspace. Three panes from 1400px, inbox + thread with a details drawer below,
+   one pane at a time from 900px (the script's single-pane check uses the same width). */
+.sc-7d .ch-app{grid-template-columns:minmax(300px,340px) minmax(0,1fr) minmax(300px,340px);border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .ch-inbox{background:var(--sc-surface)}
+.sc-7d .ch-inbox-head{gap:10px;padding:16px 16px 4px;border-bottom:1px solid var(--sc-divider)}
+.sc-7d .ch-inbox-title h1{font:500 32px/1 var(--sc-serif);letter-spacing:-.01em}
+.sc-7d .ch-inbox-title h1:focus{outline:0}
+.sc-7d .ch-tabs{gap:6px;padding-bottom:10px}
+.sc-7d .ch-tabs .sc-tab{flex:none;min-height:44px;padding:8px 14px}
+.sc-7d .ch-tabs .sc-tab span{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#0000000d;font-size:11px;font-weight:700;opacity:1}
+.sc-7d .ch-tabs .sc-tab[aria-pressed=true] span{background:#ffffff2e}
+.sc-7d .ch-list.sc-loading-rows[aria-busy=true]:empty{flex:1;border:0;border-radius:0}
+.sc-7d .ch-item{grid-template-columns:44px minmax(0,1fr) auto;gap:3px 12px;padding:12px 16px;min-height:72px;border-bottom:1px solid var(--sc-divider);transition:background var(--sc-fast)}
+.sc-7d .ch-item:hover{background:var(--sc-row-hover)}
+.sc-7d .ch-item[aria-current=true]{background:#f7efe9;box-shadow:inset 3px 0 var(--sc-wine)}
+.sc-7d .ch-item:focus-visible{outline-offset:-3px}
+.sc-7d .ch-avatar{width:44px;height:44px;background:#efe3de;color:var(--sc-wine);font:600 15px/1 var(--sc-sans)}
+.sc-7d .ch-item[data-unread=true] .ch-avatar{background:var(--sc-wine);color:#fff}
+.sc-7d .ch-item-name{font-weight:600}
+.sc-7d .ch-item[data-unread=true] .ch-item-name{font-weight:700}
+.sc-7d .ch-item-time{font-variant-numeric:tabular-nums}
+.sc-7d .ch-item[data-unread=true] .ch-item-time{color:var(--sc-wine);font-weight:700}
+.sc-7d .ch-badge{min-width:22px;height:22px;font-variant-numeric:tabular-nums}
+.sc-7d .ch-item-preview>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-7d .ch-chan{font-weight:600;padding:1px 8px}
+.sc-7d .ch-pin{flex:none;width:13px;height:13px;background:var(--sc-gold);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 3h6l-1 6 4 4v1H6v-1l4-4zM11 14h2v7h-2z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 3h6l-1 6 4 4v1H6v-1l4-4zM11 14h2v7h-2z'/%3E%3C/svg%3E") center/contain no-repeat}
+.sc-7d .ch-empty-inbox{padding:40px 20px;font-size:14px}
+.sc-7d .ch-more{padding:14px 16px}
+
+/* Thread */
+.sc-7d .ch-thread{background:#faf6f0}
+.sc-7d .ch-thread-head{gap:10px;min-height:68px;padding:10px 14px;border-bottom:1px solid var(--sc-divider)}
+.sc-7d .ch-thread-who strong{font:600 17px/1.25 var(--sc-sans)}
+.sc-7d .ch-thread-who strong:focus{outline:0}
+.sc-7d .ch-thread-who span{margin-top:2px}
+.sc-7d .ch-thread-actions{gap:6px}
+.sc-7d .ch-thread-empty>div{display:grid;justify-items:center;gap:6px;max-width:300px;font-size:14px;line-height:1.5}
+.sc-7d .ch-empty-icon{width:64px;height:64px;margin-bottom:8px;border-radius:50%;background:#f1e6e2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23702a40' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v11H9l-5 4z'/%3E%3Cpath d='M8 9h8M8 12h5'/%3E%3C/svg%3E") center/28px no-repeat}
+.sc-7d .ch-msgs{gap:3px;padding:14px clamp(12px,3%,28px) 18px;scroll-padding-bottom:18px}
+.sc-7d .ch-day{margin:16px 0 8px;padding:4px 12px;border-radius:999px;background:#efe7dc;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
+.sc-7d .ch-msg{margin-top:10px;gap:3px}
+.sc-7d .ch-msg.is-cont{margin-top:2px}
+.sc-7d .ch-day+.ch-msg,.sc-7d .ch-earlier+.ch-msg{margin-top:0}
+.sc-7d .ch-bubble{padding:9px 13px;border-color:#e9e0d4;border-radius:18px 18px 18px 6px;font-size:15px;line-height:1.45;box-shadow:0 1px 0 #2a1f1a0a}
+.sc-7d .ch-msg[data-dir=OUTBOUND] .ch-bubble{background:#f5e9ec;border-color:#ead6dc;border-radius:18px 18px 6px 18px}
+.sc-7d .ch-msg[data-ch=WHATSAPP][data-dir=OUTBOUND] .ch-bubble{background:#e8f3e9;border-color:#d2e6d5}
+.sc-7d .ch-msg.is-cont[data-dir=INBOUND] .ch-bubble{border-top-left-radius:6px}
+.sc-7d .ch-msg.is-cont[data-dir=OUTBOUND] .ch-bubble{border-top-right-radius:6px}
+.sc-7d .ch-meta{gap:4px 8px;padding:0 4px;font-variant-numeric:tabular-nums}
+.sc-7d .ch-status[data-tone]{font-weight:600}
+.sc-7d .ch-linkbtn{position:relative;min-height:24px;padding:0 4px;border-radius:6px;font-weight:600;text-decoration:none;text-underline-offset:2px}
+.sc-7d .ch-linkbtn::after{content:"";position:absolute;inset:-10px -3px}
+.sc-7d .ch-linkbtn:hover{text-decoration:underline}
+.sc-7d .ch-quote{padding:4px 10px;border-radius:8px;background:#ffffffb0}
+.sc-7d .ch-card{padding:12px;border-radius:14px;box-shadow:var(--sc-elev)}
+.sc-7d .ch-card-kind{font-size:12px;letter-spacing:0;text-transform:none;font-weight:600;color:var(--sc-wine)}
+.sc-7d .ch-card img{border-radius:10px}
+.sc-7d .ch-att{border-radius:14px}
+.sc-7d .ch-att-file{gap:10px;padding:8px 12px 8px 8px;color:var(--sc-ink)}
+.sc-7d .ch-att-file .ch-att-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#f1e6e2;color:var(--sc-wine);overflow:visible}
+.sc-7d .ch-att-file .ch-att-icon .sc-icon{width:18px;height:18px}
+.sc-7d a.ch-att-file{text-decoration:none;font-weight:600}
+.sc-7d .ch-att-ph{border-radius:14px;animation:sc-breathe calc(var(--sc-panel) * 5) ease-in-out infinite alternate}
+.sc-7d .ch-earlier{margin-bottom:10px}
+
+/* Composer: stays at the bottom of the thread column, above the home indicator. */
+.sc-7d .ch-composer{gap:8px;padding:10px 12px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--sc-divider);box-shadow:0 -6px 18px #2a1f1a08}
+.sc-7d .ch-dest{gap:8px 10px}
+.sc-7d .ch-seg{padding:2px}
+.sc-7d .ch-seg button{min-height:44px;padding:4px 14px;font-weight:600;transition:background var(--sc-fast),color var(--sc-fast)}
+.sc-7d .ch-seg button:disabled{opacity:.45}
+.sc-7d .ch-notice{padding:8px 12px;border-radius:12px}
+.sc-7d .ch-chips{gap:8px}
+.sc-7d .ch-chip{min-height:36px;padding:3px 3px 3px 12px;border-radius:999px;background:var(--sc-surface)}
+.sc-7d .ch-chip>button{width:28px;height:28px;min-width:0;min-height:0;border-radius:50%;font-size:inherit}
+.sc-7d .ch-chip>button .sc-icon{width:15px;height:15px}
+.sc-7d .ch-chip[data-state=error]{background:var(--sc-danger-bg)}
+.sc-7d .ch-chip[data-kind=reply]{box-shadow:inset 3px 0 var(--sc-gold)}
+.sc-7d .ch-chip progress{accent-color:var(--sc-wine)}
+.sc-7d .ch-row{gap:8px}
+.sc-7d .ch-row textarea.sc-field{min-height:44px;padding:11px 14px;border-radius:22px;line-height:1.4}
+.sc-7d #btnSend{min-width:76px;border-radius:22px}
+.sc-7d #btnTray[aria-expanded=true]{background:#f1e6e2;border-color:#dcc6c0;color:var(--sc-wine)}
+.sc-7d #btnTray .sc-icon{transition:transform var(--sc-fast) var(--sc-ease)}
+.sc-7d #btnTray[aria-expanded=true] .sc-icon{transform:rotate(45deg)}
+.sc-7d .ch-tray{gap:8px;padding:4px 0 2px}
+.sc-7d .ch-tray button{gap:5px;min-height:64px;padding:8px 2px;border-radius:14px;background:var(--sc-surface);font-size:12px;font-weight:600;transition:background var(--sc-fast),border-color var(--sc-fast)}
+.sc-7d .ch-tray button .sc-icon{width:22px;height:22px;color:var(--sc-wine)}
+.sc-7d .ch-tray button:hover:not(:disabled){background:#fbf6f0;border-color:#d8c6b8}
+.sc-7d .ch-tray button:disabled .sc-icon{color:var(--sc-muted)}
+.sc-7d .ch-rec{flex-wrap:wrap}
+
+/* Details */
+.sc-7d .ch-details{background:var(--sc-surface)}
+.sc-7d .ch-sec{gap:10px;padding:16px 18px;border-bottom:1px solid var(--sc-divider)}
+.sc-7d .ch-sec h2{font:500 22px/1.2 var(--sc-serif)}
+.sc-7d .ch-kv{gap:6px 12px}
+.sc-7d .ch-idn,.sc-7d .ch-order{gap:6px;padding:12px;border-radius:14px;background:#fffdf9}
+.sc-7d .ch-idn-btn{justify-self:start}
+.sc-7d .ch-order-actions{gap:8px;margin-top:6px}
+.sc-7d .ch-order-actions .sc-btn{min-height:44px;padding:8px 14px}
+.sc-7d .ch-note{padding:10px 12px;border-radius:12px;box-shadow:inset 3px 0 var(--sc-gold)}
+.sc-7d .ch-sec textarea.sc-field{min-height:84px}
+
+/* Share and saved-reply dialogs */
+.sc-7d .ch-pick-list{gap:0;max-height:min(52dvh,460px)}
+.sc-7d .ch-pick-list>li>.ch-pick{display:grid;padding:10px 14px}
+.sc-7d .ch-pick small{display:block;margin-top:2px}
+.sc-7d .ch-qr{gap:8px;padding:6px 6px 6px 14px;border-radius:14px;transition:background var(--sc-fast)}
+.sc-7d .ch-qr:hover{background:var(--sc-row-hover)}
+.sc-7d .ch-qr button.ch-qr-use{display:grid;gap:2px;min-width:0}
+.sc-7d .ch-qr .ch-linkbtn{min-height:44px;padding:0 10px}
+.sc-7d .ch-qr .ch-linkbtn::after{content:none}
+.sc-7d .ch-banner{margin:0 0 12px;padding:10px 14px;border:1px solid #ead7bd;border-radius:14px;box-shadow:inset 3px 0 var(--sc-gold)}
+
+@media(max-width:1399px){
+  .sc-7d .ch-app{grid-template-columns:minmax(280px,330px) minmax(0,1fr)}
+  .sc-7d .ch-details{position:fixed;z-index:46;top:0;right:0;bottom:0;width:min(400px,100%);padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);
+    transform:translateX(100%);visibility:hidden;transition:transform var(--sc-panel) var(--sc-ease),visibility 0s linear var(--sc-panel);box-shadow:-16px 0 44px #211b1926;border-left:1px solid var(--sc-line);overscroll-behavior:contain}
+  .sc-7d .ch-app[data-details=open] .ch-details{transform:none;visibility:visible;transition:transform var(--sc-panel) var(--sc-ease),visibility 0s}
+  .sc-7d .ch-app[data-details=open] .ch-backdrop{display:block;position:fixed;inset:0;z-index:45;background:#211b1959;border:0;animation:ch-fade var(--sc-short) ease-out}
+  .sc-7d .ch-details-btn{display:inline-flex}
+}
+@keyframes ch-fade{from{opacity:0}}
+@media(max-width:900px){
+  .sc-7d .ch-app{display:block;position:relative}
+  .sc-7d .ch-pane.ch-inbox,.sc-7d .ch-pane.ch-thread{position:absolute;inset:0;border:0}
+  .sc-7d .ch-app[data-pane=inbox] .ch-thread{display:none}
+  .sc-7d .ch-app[data-pane=thread] .ch-inbox{display:none}
+  .sc-7d .ch-back{display:inline-flex}
+  .sc-7d .ch-msg{max-width:86%}
+}
+@media(max-width:760px){
+  .sc-7d .ch-app{border:0;border-radius:0;box-shadow:none}
+  .sc-7d .ch-inbox-head{padding:14px 16px 2px}
+  .sc-7d .ch-inbox-title h1{font-size:30px}
+  .sc-7d .ch-thread-head{min-height:60px;padding:8px 10px}
+  .sc-7d .ch-thread-actions #btnResolve{padding-inline:12px}
+  .sc-7d .ch-composer{padding-inline:10px}
+  .sc-7d .ch-row textarea.sc-field{font-size:16px}
+  .sc-7d .ch-row #btnSend{min-width:64px;padding-inline:14px}
+  .sc-7d .ch-tray{gap:6px}
+  .sc-7d .ch-tray button{min-height:60px;font-size:11px}
+}
+@media(max-width:380px){
+  .sc-7d .ch-tray{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .sc-7d .ch-seg button{padding:4px 10px}
+  .sc-7d .ch-item{padding-inline:12px;gap:3px 10px}
+}
+@media(prefers-reduced-motion:reduce){
+  .sc-7d .ch-details,.sc-7d .ch-app[data-details=open] .ch-details{transition:none}
+  .sc-7d .ch-app[data-details=open] .ch-backdrop,.sc-7d .ch-att-ph{animation:none}
+  .sc-7d #btnTray .sc-icon{transition:none}
 }
 </style>
 <script>
@@ -646,7 +1021,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 </style>
 </head>
-<body class="sc scx-on scx-m-chat">
+<body class="sc sc-7d scx-on scx-m-chat">
 <aside class="scx-rail" aria-label="Seller Center"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-overview/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Overview</a><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="../seller-products/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-reviews/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="../seller-settings/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></aside><header class="scx-top"><button type="button" class="scx-btn scx-menu" aria-label="Open Seller Center menu" aria-haspopup="dialog" aria-controls="scxDrawer" aria-expanded="false"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H16"/></svg></button><div class="scx-mini" aria-hidden="true">ARABISTA</div><div class="scx-crumb">Seller Center <svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><strong>Chat</strong></div><a class="scx-btn scx-site" href="../" aria-label="Open customer website"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Customer site</span></a></header>
 <div class="sc-shell">
   <aside class="sc-sidebar" aria-label="Seller Center">
@@ -684,7 +1059,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
       <section class="ch-pane ch-inbox" aria-label="Conversations">
         <div class="ch-inbox-head">
           <div class="ch-inbox-title">
-            <h1>Chat</h1>
+            <h1 id="inboxTitle" tabindex="-1">Chat</h1>
             <div style="display:flex;gap:4px">
               <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnQuickManage" aria-label="Saved replies" aria-haspopup="dialog">
                 <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/><path d="M9 9h6M9 12h4"/></svg>
@@ -701,16 +1076,16 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
           <div class="ch-tabs" role="group" aria-label="Filter conversations" id="filterTabs"></div>
         </div>
         <p class="sc-message" id="inboxMsg" role="status" aria-live="polite" hidden style="margin:8px 14px"></p>
-        <ul class="ch-list" id="convList" aria-label="Conversation list"></ul>
+        <ul class="ch-list sc-loading-rows" id="convList" aria-label="Conversation list" aria-busy="true"></ul>
       </section>
 
       <section class="ch-pane ch-thread" aria-label="Conversation" id="threadPane">
-        <div class="ch-thread-empty" id="threadEmpty"><div><strong style="display:block;color:var(--sc-ink);font-size:16px">Select a conversation</strong>Customer messages from Website Chat and WhatsApp appear here.</div></div>
+        <div class="ch-thread-empty" id="threadEmpty"><div><span class="ch-empty-icon" aria-hidden="true"></span><strong style="display:block;color:var(--sc-ink);font-size:16px">Select a conversation</strong>Customer messages from Website Chat and WhatsApp appear here.</div></div>
         <div class="ch-thread-head" id="threadHead" hidden>
           <button type="button" class="sc-btn sc-btn--outline sc-btn--icon ch-back" id="btnBack" aria-label="Back to conversations">
             <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
           </button>
-          <div class="ch-thread-who"><strong id="threadName"></strong><span id="threadSub"></span></div>
+          <div class="ch-thread-who"><strong id="threadName" tabindex="-1"></strong><span id="threadSub"></span></div>
           <div class="ch-thread-actions">
             <button type="button" class="sc-btn sc-btn--outline sc-btn--icon ch-hide-sm" id="btnPin" aria-pressed="false" aria-label="Pin conversation">
               <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 5 4 4H6l4-4zM12 13v7"/></svg>
@@ -736,16 +1111,16 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
           <div class="ch-notice" id="chanNotice" hidden></div>
           <div class="ch-chips" id="chips"></div>
           <div class="ch-tray" id="tray" hidden>
-            <button type="button" data-tray="PRODUCT">🛍<span>Product</span></button>
-            <button type="button" data-tray="ORDER">🧾<span>Order</span></button>
-            <button type="button" data-tray="SHIPMENT">🚚<span>Shipping</span></button>
-            <button type="button" data-tray="SIZE_CHART">📏<span>Size chart</span></button>
-            <button type="button" data-tray="PROMOTION">🏷<span>Voucher</span></button>
-            <button type="button" data-tray="PHOTO">🖼<span>Photo</span></button>
-            <button type="button" data-tray="CAMERA">📷<span>Camera</span></button>
-            <button type="button" data-tray="VIDEO">🎬<span>Video</span></button>
-            <button type="button" data-tray="VOICE">🎙<span>Voice</span></button>
-            <button type="button" data-tray="DOCUMENT">📄<span>Document</span></button>
+            <button type="button" data-tray="PRODUCT"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Product</span></button>
+            <button type="button" data-tray="ORDER"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>Order</span></button>
+            <button type="button" data-tray="SHIPMENT"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg><span>Shipping</span></button>
+            <button type="button" data-tray="SIZE_CHART"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15 15 3l6 6L9 21z"/><path d="m7 11 2 2M10 8l2 2M13 5l2 2"/></svg><span>Size chart</span></button>
+            <button type="button" data-tray="PROMOTION"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/></svg><span>Voucher</span></button>
+            <button type="button" data-tray="PHOTO"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 6-6 4 4 2-2 4 4"/></svg><span>Photo</span></button>
+            <button type="button" data-tray="CAMERA"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg><span>Camera</span></button>
+            <button type="button" data-tray="VIDEO"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>Video</span></button>
+            <button type="button" data-tray="VOICE"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Voice</span></button>
+            <button type="button" data-tray="DOCUMENT"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg><span>Document</span></button>
           </div>
           <div class="ch-rec" id="recBar" hidden><span id="recTime">0:00</span><button type="button" class="sc-btn sc-btn--secondary" id="btnRecStop">Stop and attach</button><button type="button" class="sc-btn sc-btn--outline" id="btnRecCancel">Cancel</button></div>
           <div class="ch-row">
@@ -770,7 +1145,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
       <button type="button" class="ch-backdrop" id="detailsBackdrop" aria-label="Close customer details"></button>
       <aside class="ch-pane ch-details" id="detailsPane" aria-label="Customer details">
         <div class="ch-sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Customer</h2>
-          <button type="button" class="sc-btn sc-btn--outline sc-btn--icon ch-details-btn" id="btnCloseDetails" aria-label="Close customer details">×</button></div>
+          <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close ch-details-btn" id="btnCloseDetails" aria-label="Close customer details"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
           <div id="profileBox" class="ch-card-sub">No conversation selected.</div></div>
         <div class="ch-sec" id="idnSec" hidden><h2>Channels</h2><div id="idnBox" style="display:grid;gap:6px"></div></div>
         <div class="ch-sec" id="orderSec" hidden><h2>Orders</h2><div id="orderBox" style="display:grid;gap:6px"></div></div>
@@ -789,7 +1164,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 <dialog class="sc-dialog sc-drawer" id="navDialog" aria-labelledby="navTitle">
   <div class="sc-dialog-head"><h2 id="navTitle">Seller Center</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseNav" aria-label="Close menu">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseNav" aria-label="Close menu"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <nav class="sc-dialog-body sc-nav" aria-label="Seller Center sections">
     <a class="sc-nav-item" href="../seller-orders/">Orders</a>
     <a class="sc-nav-item" href="./" aria-current="page">Chat</a>
@@ -806,12 +1181,12 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 <dialog class="sc-dialog" id="pickDialog" aria-labelledby="pickTitle">
   <div class="sc-dialog-head"><h2 id="pickTitle">Share</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnClosePick" aria-label="Close">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnClosePick" aria-label="Close share dialog"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sc-dialog-body">
     <div class="sc-search" id="pickSearchWrap"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
       <input id="pickSearch" class="sc-field" type="search" placeholder="Search" aria-label="Search" maxlength="80"></div>
     <p class="sc-message" id="pickMsg" role="status" aria-live="polite" hidden style="margin:0"></p>
-    <ul class="ch-pick-list" id="pickList"></ul>
+    <ul class="ch-pick-list sc-picklist" id="pickList"></ul>
     <div id="skuBox" hidden>
       <label class="sc-label" for="selSku">Variant (optional)</label>
       <select id="selSku" class="sc-field"></select>
@@ -822,7 +1197,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 <dialog class="sc-dialog" id="quickDialog" aria-labelledby="quickTitle">
   <div class="sc-dialog-head"><h2 id="quickTitle">Saved replies</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseQuick" aria-label="Close">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseQuick" aria-label="Close saved replies"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sc-dialog-body">
     <div id="quickList" style="display:grid;gap:6px"></div>
     <p class="sc-message" id="quickMsg" role="status" aria-live="polite" hidden style="margin:0"></p>
@@ -991,11 +1366,32 @@ function createOperation(){
     try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(drafts)); } catch (e) {}
   }
   function isMobile() { return matchMedia('(max-width:760px)').matches; }
+  function singlePane() { return matchMedia('(max-width:900px)').matches; }
   function setPane(p) { $('app').dataset.pane = p; }
-  function confirmBox(title, text, okLabel, typeWord) {
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  function icon(d) {
+    var svg = document.createElementNS(SVG_NS, 'svg'), path = document.createElementNS(SVG_NS, 'path');
+    svg.setAttribute('class', 'sc-icon'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+    [].concat(d).forEach(function (part, i) {
+      var p = i ? document.createElementNS(SVG_NS, 'path') : path;
+      p.setAttribute('d', part); svg.appendChild(p);
+    });
+    return svg;
+  }
+  function iconBtn(d, onClick, label) { var b = btn('', '', onClick, { 'aria-label': label }); b.appendChild(icon(d)); return b; }
+  var ICON_X = 'M6 6l12 12M18 6 6 18', ICON_RETRY = 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7';
+  var ATT_ICON = {
+    VIDEO: ['M5 6h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z', 'm16 10 5-3v10l-5-3'],
+    AUDIO: ['M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z', 'M5 11a7 7 0 0 0 14 0M12 18v3'],
+    DOCUMENT: ['M7 3h7l5 5v13H7z', 'M14 3v5h5'],
+    FILE: ['m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8']
+  };
+  function attIcon(kind) { return el('span', { class: 'ch-att-icon' }, [icon(ATT_ICON[kind] || ATT_ICON.FILE)]); }
+  function confirmBox(title, text, okLabel, typeWord, danger) {
     return new Promise(function (resolve) {
       var d = $('confirmDialog');
       $('confirmTitle').textContent = title; $('confirmText').textContent = text; $('confirmOk').textContent = okLabel || 'Confirm';
+      $('confirmOk').className = 'sc-btn' + (danger ? ' sc-btn--danger' : '');
       $('confirmTypeWrap').hidden = !typeWord; $('confirmType').value = '';
       if (typeWord) $('confirmTypeLabel').textContent = 'Type ' + typeWord + ' to confirm';
       function done(v) { cleanup(); d.close(); resolve(v); }
@@ -1010,16 +1406,18 @@ function createOperation(){
   /* ------------------------------- inbox ------------------------------- */
   function renderTabs() {
     var box = $('filterTabs');
+    var focused = box.contains(document.activeElement) ? document.activeElement.dataset.filter : '';
     box.replaceChildren();
     FILTERS.forEach(function (f) {
       var n = state.counts[f[2]];
       var b = btn('', 'sc-tab', function () {
         if (state.filter === f[0]) return;
         state.filter = f[0]; persistView(); loadInbox(true);
-      }, { 'aria-pressed': state.filter === f[0] ? 'true' : 'false' });
+      }, { 'aria-pressed': state.filter === f[0] ? 'true' : 'false', 'data-filter': f[0] });
       b.append(f[1]);
       if (n != null) b.appendChild(el('span', { text: String(n) }));
       box.appendChild(b);
+      if (focused === f[0]) b.focus({ preventScroll: true });
     });
     var unread = Number(state.counts.unread_messages || 0);
     $('navCount').hidden = !unread; $('navCount').textContent = unread > 99 ? '99+' : String(unread);
@@ -1032,11 +1430,11 @@ function createOperation(){
       el('span', { text: (c.preview_direction === 'OUTBOUND' ? 'You: ' : '') + (c.preview || '') })
     ]);
     var b = el('button', {
-      type: 'button', class: 'ch-item', 'aria-current': state.active === c.conversation_id ? 'true' : 'false',
-      'data-unread': c.unread ? 'true' : 'false', 'aria-label': c.name + (c.unread ? ', ' + c.unread + ' unread' : '')
+      type: 'button', class: 'ch-item', 'aria-current': state.active === c.conversation_id ? 'true' : 'false', 'data-conv': c.conversation_id,
+      'data-unread': c.unread ? 'true' : 'false', 'aria-label': c.name + (c.pinned ? ', pinned' : '') + (c.unread ? ', ' + c.unread + ' unread' : '')
     }, [
       el('span', { class: 'ch-avatar', 'data-verified': c.verified_account ? 'true' : 'false', 'aria-hidden': 'true', text: initials }),
-      el('span', { class: 'ch-item-name' }, [c.pinned ? el('span', { class: 'ch-pin', 'aria-label': 'Pinned', text: '📌' }) : null,
+      el('span', { class: 'ch-item-name' }, [c.pinned ? el('span', { class: 'ch-pin', 'aria-hidden': 'true' }) : null,
         el('span', { text: c.name, style: 'overflow:hidden;text-overflow:ellipsis' }), el('em', { text: c.ref })]),
       el('span', { class: 'ch-item-time', text: shortWhen(c.last_message_at) }),
       prev,
@@ -1045,18 +1443,29 @@ function createOperation(){
     b.addEventListener('click', function () { openConv(c.conversation_id); });
     return el('li', {}, [b]);
   }
+  // Polling re-renders the list; keep keyboard focus on the same conversation (or Load more).
+  function focusConv(id) {
+    var b = id ? $('convList').querySelector('[data-conv="' + String(id).replace(/["\\]/g, '') + '"]') : null;
+    if (b && b.getClientRects().length) { b.focus({ preventScroll: true }); return true; }
+    return false;
+  }
   function renderInbox() {
     renderTabs();
     var list = $('convList');
+    var a = document.activeElement, had = a && list.contains(a) ? (a.dataset.conv || (a.closest('.ch-more') ? '#more' : '#list')) : '';
     list.replaceChildren();
     if (!state.convs.length) {
       list.appendChild(el('li', { class: 'ch-empty-inbox', text: state.q ? 'No conversations match your search.' : (state.filter === 'RESOLVED' ? 'No resolved conversations.' : 'No conversations yet.') }));
-      return;
+    } else {
+      state.convs.forEach(function (c) { list.appendChild(convItem(c)); });
+      if (state.next != null) {
+        list.appendChild(el('li', { class: 'ch-more' }, [btn('Load more', 'sc-btn sc-btn--outline', function (b) { loadInbox(false, b); })]));
+      }
     }
-    state.convs.forEach(function (c) { list.appendChild(convItem(c)); });
-    if (state.next != null) {
-      list.appendChild(el('li', { class: 'ch-more' }, [btn('Load more', 'sc-btn sc-btn--outline', function (b) { loadInbox(false, b); })]));
-    }
+    if (!had || focusConv(had)) return;
+    var more = had === '#more' && list.querySelector('.ch-more .sc-btn');
+    var first = list.querySelector('.ch-item');
+    if (more) more.focus({ preventScroll: true }); else if (first) first.focus({ preventScroll: true }); else $('txtSearch').focus({ preventScroll: true });
   }
   async function loadInbox(reset, moreBtn) {
     var seq = ++state.inboxSeq;
@@ -1073,7 +1482,10 @@ function createOperation(){
       renderInbox();
     } catch (e) {
       if (seq === state.inboxSeq && !e.sessionExpired) say($('inboxMsg'), errText(e), 'danger');
-    } finally { if (moreBtn) setButtonBusy(moreBtn, false); }
+    } finally {
+      if (moreBtn) setButtonBusy(moreBtn, false);
+      if (seq === state.inboxSeq) $('convList').removeAttribute('aria-busy');
+    }
   }
   async function pollInbox() {
     try {
@@ -1105,6 +1517,7 @@ function createOperation(){
     setPane('thread');
     $('threadEmpty').hidden = true; $('threadHead').hidden = false; $('msgList').hidden = false; $('composer').hidden = true;
     $('threadName').textContent = 'Loading…'; $('threadSub').replaceChildren();
+    if (singlePane()) $('threadName').focus({ preventScroll: true });
     $('msgList').replaceChildren(el('div', { class: 'sc-skeleton', style: 'width:40%;align-self:center;margin-top:20px' }));
     try {
       var res = await rpc('thread', { conversation_id: id, mark_read: true });
@@ -1223,19 +1636,19 @@ function createOperation(){
     var wrap = el('div', { class: 'ch-att' });
     var label = a.file_name || { IMAGE: 'Photo', VIDEO: 'Video', AUDIO: 'Voice note', DOCUMENT: 'Document', STICKER: 'Sticker' }[a.media_kind] || 'Attachment';
     function fail(e) {
-      wrap.replaceChildren(el('div', { class: 'ch-att-file' }, [el('span', { text: label + ' · ' + reasonText(e && e.message, 'unavailable') }),
+      wrap.replaceChildren(el('div', { class: 'ch-att-file' }, [attIcon(a.media_kind), el('span', { text: label + ' · ' + reasonText(e && e.message, 'unavailable') }),
         btn('Retry', 'ch-linkbtn', function () { load(); })]));
     }
     async function load() {
       wrap.replaceChildren(el('div', { class: 'ch-att-ph', text: 'Loading…' }));
       try {
         var media = await fetchMedia(m, a.index);
-        if (media.processing) { wrap.replaceChildren(el('div', { class: 'ch-att-file' }, [el('span', { text: 'Video is still processing' }), btn('Check again', 'ch-linkbtn', load)])); return; }
+        if (media.processing) { wrap.replaceChildren(el('div', { class: 'ch-att-file' }, [attIcon('VIDEO'), el('span', { text: 'Video is still processing' }), btn('Check again', 'ch-linkbtn', load)])); return; }
         if (a.media_kind === 'IMAGE' || a.media_kind === 'STICKER') wrap.replaceChildren(el('img', { src: media.url, alt: a.caption || 'Photo from conversation' }));
         else if (a.media_kind === 'VIDEO') wrap.replaceChildren(media.embed ? el('iframe', { src: media.embed, title: 'Video', allow: 'fullscreen; picture-in-picture', sandbox: 'allow-scripts allow-same-origin allow-presentation' }) : el('video', { src: media.url, controls: true, preload: 'metadata', playsinline: true }));
         else if (a.media_kind === 'AUDIO') wrap.replaceChildren(el('audio', { src: media.url, controls: true, preload: 'metadata' }));
         else {
-          var link = el('a', { href: media.url, download: label, class: 'ch-att-file', text: 'Download ' + label });
+          var link = el('a', { href: media.url, download: label, class: 'ch-att-file' }, [attIcon(a.media_kind), el('span', { text: 'Download ' + label })]);
           wrap.replaceChildren(link);
         }
       } catch (e) { fail(e); }
@@ -1244,8 +1657,9 @@ function createOperation(){
       wrap.appendChild(el('div', { class: 'ch-att-ph', text: 'Photo' }));
       lazy(wrap, load);
     } else {
-      var icon = { VIDEO: '🎬', AUDIO: '🎙', DOCUMENT: '📄' }[a.media_kind] || '📎';
-      wrap.appendChild(el('div', { class: 'ch-att-file' }, [el('span', { text: icon + ' ' + label + (a.byte_size ? ' · ' + Math.ceil(a.byte_size / 1024) + ' KB' : '') }),
+      var kindName = { VIDEO: 'Video', AUDIO: 'Voice note', DOCUMENT: 'Document' }[a.media_kind] || 'Attachment';
+      wrap.appendChild(el('div', { class: 'ch-att-file', 'data-kind': a.media_kind || 'FILE' }, [attIcon(a.media_kind),
+        el('span', { text: label + (a.byte_size ? ' · ' + Math.ceil(a.byte_size / 1024) + ' KB' : '') }, [a.file_name ? el('span', { class: 'sc-visually-hidden', text: ' (' + kindName.toLowerCase() + ')' }) : null]),
         btn(a.media_kind === 'DOCUMENT' ? 'Open' : 'Play', 'ch-linkbtn', load)]));
     }
     return wrap;
@@ -1279,11 +1693,14 @@ function createOperation(){
     var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     box.replaceChildren();
     if (state.hasMore) box.appendChild(btn('Load earlier messages', 'sc-btn sc-btn--outline ch-earlier', loadEarlier));
-    var last = '';
+    var last = '', prev = null;
     state.msgs.concat(state.outbox).forEach(function (m) {
       var d = dayKey(m.created_at);
-      if (d && d !== last) { box.appendChild(el('div', { class: 'ch-day', text: d })); last = d; }
-      box.appendChild(msgNode(m));
+      if (d && d !== last) { box.appendChild(el('div', { class: 'ch-day', text: d })); last = d; prev = null; }
+      var node = msgNode(m);
+      if (prev && prev.direction === m.direction && prev.channel === m.channel) node.classList.add('is-cont');
+      box.appendChild(node);
+      prev = m;
     });
     if (!state.msgs.length && !state.outbox.length) box.appendChild(el('p', { class: 'ch-card-sub', style: 'text-align:center', text: 'No messages yet.' }));
     if (atBottom) scrollBottom(false);
@@ -1367,14 +1784,14 @@ function createOperation(){
         el('div', { class: 'ch-card-sub', text: [i.display_name, i.phone].filter(Boolean).join(' · ') || '—' })
       ]);
       if (i.channel === 'WHATSAPP' && i.link_state === 'LINKED') {
-        row.appendChild(btn('Unlink WhatsApp', 'sc-btn sc-btn--outline', function (b) { unlinkIdn(i, b); }, { style: 'min-height:36px;justify-self:start' }));
+        row.appendChild(btn('Unlink WhatsApp', 'sc-btn sc-btn--outline ch-idn-btn', function (b) { unlinkIdn(i, b); }));
       }
       ib.appendChild(row);
     });
     (t.unlinked || []).forEach(function (i) {
       ib.appendChild(el('div', { class: 'ch-idn' }, [el('div', { class: 'ch-idn-top' }, [chan(i.channel), el('span', { class: 'sc-tag', 'data-tone': 'warning', text: 'Unlinked by staff' })]),
         el('div', { class: 'ch-card-sub', text: i.phone }),
-        btn('Relink (re-verifies phone)', 'sc-btn sc-btn--outline', function (b) { relinkIdn(i, b); }, { style: 'min-height:36px;justify-self:start' })]));
+        btn('Relink (re-verifies phone)', 'sc-btn sc-btn--outline ch-idn-btn', function (b) { relinkIdn(i, b); })]));
     });
     $('orderSec').hidden = false;
     var ob = $('orderBox');
@@ -1404,7 +1821,7 @@ function createOperation(){
   async function unlinkIdn(i, b) {
     var typed = await confirmBox('Unlink WhatsApp',
       'This separates WhatsApp ' + (i.phone || '') + ' from this verified account. Its WhatsApp messages move to a separate conversation, and it will not relink automatically. This is recorded in the audit log.',
-      'Unlink', 'UNLINK');
+      'Unlink', 'UNLINK', true);
     if (!typed) return;
     setButtonBusy(b, true, 'Unlinking…');
     try {
@@ -1495,16 +1912,18 @@ function createOperation(){
     var box = $('chips');
     box.replaceChildren();
     if (state.replyTo) {
-      box.appendChild(el('span', { class: 'ch-chip' }, [el('span', { text: '↩ ' + state.replyTo.preview }), btn('×', '', function () { state.replyTo = null; renderChips(); }, { 'aria-label': 'Cancel reply' })]));
+      box.appendChild(el('span', { class: 'sc-chip ch-chip', 'data-kind': 'reply' }, [el('span', { text: 'Replying to: ' + state.replyTo.preview }),
+        iconBtn(ICON_X, function () { state.replyTo = null; renderChips(); $('txtBody').focus(); }, 'Cancel reply')]));
     }
     if (state.card) {
-      box.appendChild(el('span', { class: 'ch-chip' }, [el('span', { text: '🗂 ' + state.card.label }), btn('×', '', function () { state.card = null; renderComposer(); }, { 'aria-label': 'Remove card' })]));
+      box.appendChild(el('span', { class: 'sc-chip ch-chip', 'data-kind': 'card' }, [el('span', { text: 'Sharing: ' + state.card.label }),
+        iconBtn(ICON_X, function () { state.card = null; renderComposer(); $('txtBody').focus(); }, 'Remove card')]));
     }
     state.atts.forEach(function (a) {
-      var chip = el('span', { class: 'ch-chip', 'data-state': a.state }, [el('span', { text: a.name })]);
+      var chip = el('span', { class: 'sc-chip ch-chip', 'data-state': a.state }, [el('span', { text: a.name })]);
       if (a.state === 'uploading') chip.appendChild(a.progress != null ? el('progress', { max: '100', value: String(a.progress), 'aria-label': 'Upload progress' }) : el('span', { class: 'sc-spinner', 'aria-label': 'Uploading' }));
-      if (a.state === 'error') { chip.title = a.error; chip.appendChild(btn('↻', '', function () { uploadAtt(a); }, { 'aria-label': 'Retry upload' })); }
-      chip.appendChild(btn('×', '', function () { state.atts = state.atts.filter(function (x) { return x !== a; }); renderComposer(); }, { 'aria-label': 'Remove ' + a.name }));
+      if (a.state === 'error') { chip.title = a.error; chip.appendChild(iconBtn(ICON_RETRY, function () { uploadAtt(a); }, 'Retry upload of ' + a.name)); }
+      chip.appendChild(iconBtn(ICON_X, function () { state.atts = state.atts.filter(function (x) { return x !== a; }); renderComposer(); $('txtBody').focus(); }, 'Remove ' + a.name));
       box.appendChild(chip);
     });
     if (state.atts.length && state.channel === 'WHATSAPP') box.appendChild(el('span', { class: 'ch-card-sub', text: 'Your text is sent as the caption of the first attachment.' }));
@@ -1833,7 +2252,7 @@ function createOperation(){
       box.appendChild(el('div', { class: 'ch-qr' }, [use, el('div', { style: 'display:flex;gap:2px' }, [
         btn('Edit', 'ch-linkbtn', function () { editQuick(r); }),
         btn('Delete', 'ch-linkbtn', async function (b) {
-          if (!(await confirmBox('Delete saved reply', 'Delete “' + r.title + '”?', 'Delete'))) return;
+          if (!(await confirmBox('Delete saved reply', 'Delete “' + r.title + '”?', 'Delete', '', true))) return;
           try { var res = await rpc('quick_reply_delete', { reply_id: r.id }); if (res.ok) { state.quick = res.replies; renderQuick(insertMode); } else say($('quickMsg'), reasonText(res.reason), 'danger'); }
           catch (e) { say($('quickMsg'), errText(e), 'danger'); }
         })])]));
@@ -1873,17 +2292,22 @@ function createOperation(){
   $('btnCloseQuick').addEventListener('click', function () { $('quickDialog').close(); });
 
   /* --------------------------- thread actions --------------------------- */
+  // Icon buttons keep their SVG while busy; the head is re-rendered afterwards so labels match the confirmed state.
   async function convUpdate(op, args, b) {
-    if (!state.active) return;
-    setButtonBusy(b, true, '…');
+    if (!state.active || b.dataset.busy === 'true') return null;
+    var iconOnly = b.classList.contains('sc-btn--icon');
+    if (iconOnly) { b.dataset.busy = 'true'; b.setAttribute('aria-busy', 'true'); } else setButtonBusy(b, true, '…');
     try {
       var res = await rpc(op, Object.assign({ conversation_id: state.active }, args));
       if (!res.ok) { say($('composerMsg'), reasonText(res.reason), 'danger'); return null; }
       state.thread.conversation = res.conversation;
-      renderHead(); loadInbox(true);
+      loadInbox(true);
       return res;
     } catch (e) { say($('composerMsg'), errText(e), 'danger'); return null; }
-    finally { setButtonBusy(b, false); }
+    finally {
+      if (iconOnly) { delete b.dataset.busy; b.removeAttribute('aria-busy'); } else setButtonBusy(b, false);
+      if (state.thread) renderHead();
+    }
   }
   $('btnResolve').addEventListener('click', function () {
     var resolved = state.thread && state.thread.conversation.status === 'RESOLVED';
@@ -1896,12 +2320,15 @@ function createOperation(){
   });
   function closeThread() {
     saveDraft();
+    var was = state.active;
     state.active = null; state.thread = null; state.threadSeq++;
     setUrl(''); setPane('inbox');
+    if ($('app').dataset.details === 'open') { $('app').dataset.details = ''; $('btnDetails').setAttribute('aria-expanded', 'false'); }
     $('threadEmpty').hidden = false; $('threadHead').hidden = true; $('msgList').hidden = true; $('composer').hidden = true;
     $('profileBox').textContent = 'No conversation selected.';
     ['idnSec', 'orderSec', 'noteSec'].forEach(function (id) { $(id).hidden = true; });
     renderInbox();
+    if (!focusConv(was)) $('inboxTitle').focus({ preventScroll: true });
   }
   $('btnBack').addEventListener('click', closeThread);
   function setDetails(open) {
@@ -1909,6 +2336,15 @@ function createOperation(){
     $('btnDetails').setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open) $('btnCloseDetails').focus(); else $('btnDetails').focus();
   }
+  // While the details drawer overlays the thread, Tab stays inside it.
+  $('detailsPane').addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Tab' || $('app').dataset.details !== 'open' || getComputedStyle(this).position !== 'fixed') return;
+    var f = Array.prototype.filter.call(this.querySelectorAll('button,a[href],textarea,input,select,summary'), function (n) { return !n.disabled && n.getClientRects().length; });
+    if (!f.length) return;
+    var first = f[0], lastEl = f[f.length - 1];
+    if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); lastEl.focus(); }
+    else if (!ev.shiftKey && document.activeElement === lastEl) { ev.preventDefault(); first.focus(); }
+  });
   $('btnDetails').addEventListener('click', function () { setDetails(true); });
   $('btnCloseDetails').addEventListener('click', function () { setDetails(false); });
   $('detailsBackdrop').addEventListener('click', function () { setDetails(false); });
@@ -1956,10 +2392,10 @@ function createOperation(){
     renderTabs();
     try {
       var s = await rpc('session', {});
-      if (!s.ok) { say($('inboxMsg'), reasonText(s.reason), 'danger'); return; }
+      if (!s.ok) { $('convList').removeAttribute('aria-busy'); say($('inboxMsg'), reasonText(s.reason), 'danger'); return; }
       state.session = s;
       banner(s);
-    } catch (e) { if (!e.sessionExpired) say($('inboxMsg'), errText(e), 'danger'); return; }
+    } catch (e) { $('convList').removeAttribute('aria-busy'); if (!e.sessionExpired) say($('inboxMsg'), errText(e), 'danger'); return; }
     await loadInbox(true);
     var c = new URLSearchParams(location.search).get('c') || '';
     if (/^cv_[a-f0-9]{16}$/.test(c)) openConv(c);

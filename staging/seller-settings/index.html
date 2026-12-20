@@ -345,6 +345,181 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
 @media(max-width:360px){.sc-main{padding-inline:12px}.sc-mobile-bar{margin-inline:-12px;padding-inline:12px}.sc-page-head .sc-btn{padding-inline:12px}.sc-title{font-size:34px}}
 
 </style>
+<style data-sc-foundation="stage7d/operations.css">
+/* Stage 7D shared presentation for operational modules (7D.1: Orders, Shipping, Stock).
+   Scoped to body.sc-7d: modules opt in with that class, the other modules are unaffected.
+   Refines the Stage 2 foundation to the approved 7A / 7C standard and adds reusable sc-* parts. */
+.sc-7d{--sc-fast:140ms;--sc-short:180ms;--sc-panel:240ms;--sc-ease:cubic-bezier(.2,.72,.24,1);
+  --sc-dim:#71655c;--sc-hover:#f0eae1;--sc-row-hover:#f9f4ec;--sc-row-press:#f4ede2;--sc-divider:#eee8df;
+  --sc-box-radius:18px;--sc-elev:0 3px 8px #3b251004;font-variant-numeric:tabular-nums}
+
+/* Page frame: the shell top bar replaces the module mobile bar. */
+.sc-7d .sc-main{padding-top:0}
+.sc-7d .sc-page-head{margin:28px 0 22px}
+.sc-7d .sc-title{font-size:clamp(36px,3.4vw,48px);line-height:1.05;letter-spacing:-.035em}
+.sc-7d .sc-subtitle{margin-top:7px;color:var(--sc-dim);font-size:13px}
+
+/* Actions */
+.sc-7d .sc-btn{padding:8px 18px;transition:background var(--sc-fast),color var(--sc-fast),border-color var(--sc-fast),box-shadow var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-btn:hover:not(:disabled){background:#5a1f32}
+.sc-7d .sc-btn--outline:hover:not(:disabled){background:var(--sc-hover);border-color:#dccfbf}
+.sc-7d .sc-btn--secondary:hover:not(:disabled){background:#e7dccc}
+.sc-7d .sc-btn--danger:hover:not(:disabled){background:#ecd9d4}
+.sc-7d .sc-btn:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-btn[aria-busy=true]{opacity:1;cursor:progress}
+.sc-7d .sc-btn--icon{padding:0;border-radius:50%}
+.sc-7d .sc-close{background:transparent;border-color:transparent;color:var(--sc-ink)!important}
+.sc-7d .sc-close .sc-icon{width:20px;height:20px}
+.sc-7d .sc-link{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:13px;font-weight:700;transition:background var(--sc-fast)}
+.sc-7d .sc-link:hover{background:#f4e9e9}
+.sc-7d .sc-copy{display:inline-flex;align-items:center;min-height:44px;min-width:44px;margin:-11px 0 -11px 4px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:12px;font-weight:700;vertical-align:middle;transition:background var(--sc-fast)}
+.sc-7d .sc-copy:hover{background:#f4e9e9}
+
+/* Fields, search and filters */
+.sc-7d .sc-field{background:#fffefa;transition:border-color var(--sc-fast),box-shadow var(--sc-fast)}
+.sc-7d .sc-field:hover:not(:disabled):not(:focus){border-color:#cbb9a6}
+.sc-7d .sc-field:focus{border-color:var(--sc-wine);outline:none;box-shadow:0 0 0 3px #702a4016}
+.sc-7d .sc-field:disabled{background:var(--sc-canvas);color:var(--sc-muted);cursor:not-allowed}
+.sc-7d .sc-field::placeholder{color:#a3968b}
+.sc-7d .sc-search .sc-field{background:var(--sc-surface)}
+.sc-7d .sc-label{font-weight:600}
+.sc-7d .sc-filter-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--sc-wine);color:#fff;font-size:11px;font-weight:700}
+.sc-7d .sc-collapsible:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+
+/* Tabs and counts */
+.sc-7d .sc-tabs{padding:2px 2px 8px;overscroll-behavior-x:contain}
+.sc-7d .sc-tab{padding:0 14px;transition:background var(--sc-fast),color var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-tab:hover:not([aria-pressed=true]):not(:disabled){background:#eee6db;color:var(--sc-ink)!important}
+.sc-7d .sc-tab:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-count{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:7px;padding:0 6px;border-radius:999px;background:#eee5d7;color:var(--sc-ink);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.sc-7d .sc-count:empty{display:none}
+.sc-7d .sc-tab[aria-pressed=true] .sc-count{background:#ffffff2b;color:#fff}
+
+/* Status, panels and feedback */
+.sc-7d .sc-tag{font-size:11px;font-weight:600}
+.sc-7d .sc-panel{border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .sc-message[data-tone=good]:not(:empty),.sc-7d .sc-message[data-tone=danger]:not(:empty),.sc-7d .sc-message[data-tone=warning]:not(:empty){padding:10px 14px;border-radius:12px;border:1px solid;line-height:1.5}
+.sc-7d .sc-message[data-tone=good]:not(:empty){background:var(--sc-good-bg);border-color:#cfe0c8}
+.sc-7d .sc-message[data-tone=danger]:not(:empty){background:var(--sc-danger-bg);border-color:#e3c8c3}
+.sc-7d .sc-message[data-tone=warning]:not(:empty){background:var(--sc-warn-bg);border-color:#ead7bd}
+.sc-7d .sc-message:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+.sc-7d .sc-note{margin:0;font-size:12px;line-height:1.5;color:var(--sc-muted)}
+.sc-7d .sc-note[data-tone=good]{color:var(--sc-good)}
+.sc-7d .sc-note[data-tone=danger]{color:var(--sc-danger);font-weight:600}
+.sc-7d .sc-note[data-tone=warning]{color:var(--sc-warn);font-weight:600}
+.sc-7d .sc-empty{border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);padding:38px 16px;box-shadow:var(--sc-elev)}
+.sc-7d .sc-banner{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:0 0 14px;padding:14px 16px;border-radius:16px;border:1px solid #ead7bd;background:var(--sc-warn-bg);box-shadow:inset 3px 0 var(--sc-gold);font-size:13px;line-height:1.5}
+.sc-7d .sc-banner[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-banner>div{flex:1 1 260px;min-width:0}
+.sc-7d .sc-banner strong{display:block;font-size:14px;margin-bottom:2px}
+.sc-7d .sc-banner .sc-btn{flex:none}
+
+/* Summary metrics: the grid gap draws the dividers, so any count wraps cleanly. */
+.sc-7d .sc-metrics{display:grid;grid-template-columns:repeat(var(--sc-metric-cols,4),minmax(0,1fr));gap:1px;margin:0 0 14px;background:var(--sc-line);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-metric{position:relative;min-width:0;min-height:74px;padding:13px 16px;display:flex;flex-direction:column;justify-content:center;gap:3px;border:0;border-radius:0;background:var(--sc-surface);color:inherit;font:inherit;text-align:left}
+.sc-7d .sc-metric strong{font:600 24px/1.15 var(--sc-sans);letter-spacing:-.02em;color:var(--sc-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-7d .sc-metric span{font-size:12px;font-weight:600;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d button.sc-metric{cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d button.sc-metric:hover{background:#fbf7f1}
+.sc-7d button.sc-metric:active{background:var(--sc-row-press)}
+.sc-7d .sc-metric:focus-visible{outline-offset:-3px}
+.sc-7d .sc-metric[aria-pressed=true]{background:#f8efea}
+.sc-7d .sc-metric[aria-pressed=true]::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--sc-wine)}
+.sc-7d .sc-metric[aria-pressed=true] span{color:var(--sc-wine)}
+.sc-7d .sc-metric[data-alert=true] strong{color:var(--sc-danger)}
+.sc-7d .sc-resultline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-height:28px;margin:6px 2px 10px;font-size:13px;color:var(--sc-muted)}
+
+/* One list surface with divided rows, as in the 7A reference. */
+.sc-7d .sc-list{display:grid;list-style:none;margin:0;padding:0;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-list:empty{display:none}
+.sc-7d .sc-list>li+li{border-top:1px solid var(--sc-divider)}
+.sc-7d .sc-card{display:flex;align-items:stretch;gap:14px;width:100%;min-width:0;padding:14px 18px;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d .sc-card::after{content:"";flex:none;align-self:center;width:7px;height:7px;margin:0 4px 0 2px;border-top:1.6px solid #a09284;border-right:1.6px solid #a09284;transform:rotate(45deg)}
+.sc-7d .sc-card:hover{background:var(--sc-row-hover)}
+.sc-7d .sc-card:active{background:var(--sc-row-press)}
+.sc-7d .sc-card:focus-visible{outline-offset:-3px}
+.sc-7d .sc-card.is-current{background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+.sc-7d .sc-card.is-alert{box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-next{display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:999px;background:#f4e9e9;color:var(--sc-wine);font-size:12px;font-weight:700;white-space:nowrap}
+.sc-7d .sc-pager{display:flex;justify-content:center;align-items:center;gap:10px;margin:18px 0 0}
+.sc-7d .sc-pager span{min-width:104px;text-align:center;font-size:13px;color:var(--sc-muted);font-variant-numeric:tabular-nums}
+
+/* Detail sheets */
+.sc-7d .sc-section{display:grid;gap:10px;min-width:0}
+.sc-7d .sc-section+.sc-section{padding-top:18px;border-top:1px solid var(--sc-line)}
+.sc-7d .sc-section h3{margin:0;font:600 22px/1.2 var(--sc-serif);letter-spacing:-.01em;color:var(--sc-ink)}
+.sc-7d .sc-kv{display:grid;grid-template-columns:minmax(0,var(--sc-kv-label,150px)) minmax(0,1fr);gap:8px 16px;margin:0;font-size:13px}
+.sc-7d .sc-kv dt{color:var(--sc-muted)}
+.sc-7d .sc-kv dd{margin:0;min-width:0;overflow-wrap:anywhere;font-weight:500}
+.sc-7d .sc-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.sc-7d .sc-steps li{display:grid;gap:6px;min-width:0;font-size:11px;font-weight:700;text-align:center;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d .sc-steps li::before{content:"";height:4px;border-radius:4px;background:var(--sc-soft)}
+.sc-7d .sc-steps li.done{color:var(--sc-good)}
+.sc-7d .sc-steps li.done::before{background:var(--sc-good)}
+.sc-7d .sc-steps li.halt{color:var(--sc-danger)}
+.sc-7d .sc-steps li.halt::before{background:var(--sc-danger)}
+.sc-7d .sc-callout{display:grid;gap:10px;padding:16px;border-radius:14px;border:1px solid var(--sc-line);background:#fbf7f1;box-shadow:inset 3px 0 var(--sc-gold)}
+.sc-7d .sc-callout[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-callout[data-tone=good]{background:var(--sc-good-bg);border-color:#cfe0c8;box-shadow:inset 3px 0 var(--sc-good)}
+.sc-7d .sc-callout>strong{font-size:15px}
+.sc-7d .sc-callout>p{margin:0;font-size:13px;line-height:1.55;color:var(--sc-muted)}
+.sc-7d .sc-callout>.sc-btn{justify-self:start}
+.sc-7d .sc-timeline{display:grid;list-style:none;margin:0;padding:0}
+.sc-7d .sc-timeline li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:10px;padding-bottom:12px;font-size:13px;overflow-wrap:anywhere}
+.sc-7d .sc-timeline li>span:first-child{width:10px;height:10px;margin-top:4px;border-radius:50%;border:2px solid var(--sc-surface);background:var(--sc-line);box-shadow:0 0 0 1px var(--sc-line)}
+.sc-7d .sc-timeline li[data-tone=ok]>span:first-child{background:var(--sc-good)}
+.sc-7d .sc-timeline li[data-tone=warn]>span:first-child{background:var(--sc-gold)}
+.sc-7d .sc-timeline li[data-tone=bad]>span:first-child{background:var(--sc-danger)}
+.sc-7d .sc-timeline time{display:block;font-size:12px;color:var(--sc-muted)}
+.sc-7d .sc-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.sc-7d .sc-table th,.sc-7d .sc-table td{padding:9px 8px;border-bottom:1px solid var(--sc-divider);text-align:left}
+.sc-7d .sc-table th{font-size:12px;font-weight:700;color:var(--sc-muted)}
+.sc-7d .sc-table tbody tr:last-child td{border-bottom:0}
+
+/* Dialogs and mobile sheets: open at 240 ms, backdrop at 180 ms; closing stays immediate. */
+.sc-7d .sc-dialog{box-shadow:0 12px 60px #2b0c142b}
+.sc-7d .sc-dialog[open]{animation:sc7d-sheet-in var(--sc-panel) var(--sc-ease)}
+.sc-7d .sc-dialog[open]::backdrop{animation:sc7d-fade var(--sc-short) ease-out}
+.sc-7d .sc-dialog-head{min-height:64px;padding-block:10px}
+.sc-7d .sc-dialog-head h2{min-width:0;font-size:28px}
+.sc-7d .sc-dialog-body{gap:18px}
+.sc-7d .sc-dialog-foot{gap:12px;padding-top:14px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.sc-7d .sc-dialog-foot .sc-btn{min-height:48px}
+body.sc-7d:has(dialog.sc-dialog[open]){overflow:hidden}
+
+/* Sticky bulk actions stay above content without covering the end of the list. */
+.sc-7d .sc-batch{border-radius:var(--sc-box-radius);padding:10px 12px;box-shadow:0 8px 28px #211b191f;animation:sc7d-rise var(--sc-short) var(--sc-ease)}
+
+@keyframes sc7d-sheet-in{from{transform:translateY(25px);opacity:0}}
+@keyframes sc7d-fade{from{opacity:0}}
+@keyframes sc7d-reveal{from{transform:translateY(-4px);opacity:0}}
+@keyframes sc7d-rise{from{transform:translateY(12px);opacity:0}}
+
+@media(max-width:760px){
+  .sc-7d .sc-page-head{margin:23px 0 18px}
+  .sc-7d .sc-title{font-size:36px}
+  .sc-7d .sc-subtitle{font-size:12.5px;margin-top:5px}
+  .sc-7d .sc-metrics{--sc-metric-cols:2}
+  .sc-7d .sc-metric{min-height:68px;padding:12px 14px}
+  .sc-7d .sc-metric strong{font-size:22px}
+  .sc-7d .sc-card{padding:13px 14px;gap:12px}
+  .sc-7d .sc-kv{--sc-kv-label:120px}
+  .sc-7d .sc-callout>.sc-btn{justify-self:stretch}
+  .sc-7d .sc-dialog-head h2{font-size:26px}
+  .sc-7d .sc-batch-actions .sc-btn{padding-inline:8px;line-height:1.15}
+}
+@media(max-width:380px){
+  .sc-7d .sc-metric{padding:10px 12px}
+  .sc-7d .sc-metric strong{font-size:20px}
+  .sc-7d .sc-card{padding:12px 11px;gap:10px}
+  .sc-7d .sc-card::after{display:none}
+  .sc-7d .sc-kv{grid-template-columns:1fr;gap:0}
+  .sc-7d .sc-kv dd{margin-bottom:8px}
+}
+@media(max-width:360px){.sc-7d .sc-title{font-size:31px}}
+@media(prefers-reduced-motion:reduce){.sc-7d .sc-dialog[open]::backdrop{animation:none!important}}
+
+</style>
 <style data-sc-settings="v259-stage6e">
 .sc .sc-nav-item{text-decoration:none}
 .sc .se-signout{margin-top:8px;color:#d9cfc0!important;background:transparent;border:1px solid #4a3c37;width:100%}
@@ -446,6 +621,131 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
   .sc .se-foot{flex-direction:column;align-items:stretch}
   .sc .se-foot-actions .sc-btn{flex:1 1 0}
 }
+</style>
+<style data-sc-settings="v259-7d4">
+/* Stage 7D.4: Settings on the shared 7D layer (stage7d/operations.css). Scoped to body.sc-7d. */
+.sc-7d .se-layout{grid-template-columns:304px minmax(0,1fr);gap:24px}
+.sc-7d .se-index{top:24px;gap:2px;padding:6px;border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .se-index button{gap:3px 10px;min-height:60px;padding:10px 14px;border-radius:12px;transition:background var(--sc-fast)}
+.sc-7d .se-index button:hover:not([aria-current=true]){background:var(--sc-row-hover)}
+.sc-7d .se-index button:active{background:var(--sc-row-press)}
+.sc-7d .se-index button:focus-visible{outline-offset:-3px}
+.sc-7d .se-index button[aria-current=true]{background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+.sc-7d .se-index button[aria-current=true] strong{color:var(--sc-wine)}
+.sc-7d .se-index button[data-dirty] strong::after{content:"";display:inline-block;width:7px;height:7px;margin-left:8px;border-radius:50%;background:var(--sc-gold);vertical-align:middle}
+.sc-7d .se-index strong{grid-column:1}
+.sc-7d .se-index .sc-tag{grid-column:2;grid-row:1}
+.sc-7d .se-index small{grid-column:1/-1;line-height:1.4;color:var(--sc-dim)}
+.sc-7d .se-index .se-chev{display:none;width:7px;height:7px;margin-right:4px;border-top:1.6px solid #a09284;border-right:1.6px solid #a09284;transform:rotate(45deg)}
+.sc-7d .se-panel{gap:16px}
+.sc-7d .se-head{align-items:flex-end}
+.sc-7d .se-head h2{font-size:32px;letter-spacing:-.02em}
+.sc-7d .se-head p{margin-top:6px;color:var(--sc-dim)}
+.sc-7d .se-head .sc-tag{align-self:center}
+.sc-7d .se-back{gap:4px;margin:0 0 6px -8px}
+.sc-7d .se-back .sc-icon{width:18px;height:18px}
+.sc-7d .se-foot-actions{flex-wrap:wrap}
+
+/* Cards, fields and read-only details */
+.sc-7d .se-card{gap:14px;padding:20px 22px;border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .se-card h3{font:600 20px/1.2 var(--sc-serif);letter-spacing:-.01em;color:var(--sc-ink)}
+.sc-7d .se-row .se-muted{margin-top:4px}
+.sc-7d .se-muted{color:var(--sc-dim);line-height:1.55}
+.sc-7d .se-hint{color:var(--sc-dim);line-height:1.45}
+.sc-7d .se-grid2{gap:14px 16px}
+.sc-7d .se-field{gap:6px}
+.sc-7d .se-field.is-bad .sc-field{box-shadow:0 0 0 3px #a6342a14}
+.sc-7d .se-kv{gap:8px 16px}
+.sc-7d .se-kv dd{font-weight:500}
+.sc-7d .se-switch{gap:12px}
+.sc-7d .se-switch input{width:46px;height:28px;transition:background var(--sc-fast)}
+.sc-7d .se-switch input::after{width:22px;height:22px;transition:transform var(--sc-short) var(--sc-ease)}
+.sc-7d .se-wait{display:grid;gap:10px;padding:4px 0}
+.sc-7d .se-links a{min-height:56px;padding:12px 14px;border-radius:14px;transition:background var(--sc-fast),border-color var(--sc-fast)}
+.sc-7d .se-links a:hover{background:var(--sc-row-hover);border-color:#dccfbf}
+.sc-7d .se-banner{margin:0}
+
+/* Shop profile */
+.sc-7d .se-logo{gap:18px;padding:14px;border:1px solid var(--sc-divider);border-radius:14px;background:#fbf8f3}
+.sc-7d .se-logo-box{width:96px;height:96px;border-radius:16px;background-color:var(--sc-surface)}
+.sc-7d .se-hours{border-radius:14px}
+.sc-7d .se-day{min-height:56px;border-bottom-color:var(--sc-divider)}
+.sc-7d .se-day .sc-field{min-height:44px;height:44px}
+.sc-7d .se-day.is-closed .se-dayname{color:var(--sc-muted)}
+.sc-7d .se-open{justify-content:flex-start;gap:8px}
+
+/* Store availability: the current state first, then each mode with its consequence. */
+.sc-7d .se-mode[data-on=true][data-mode=maintenance]{box-shadow:var(--sc-elev),inset 3px 0 var(--sc-danger)}
+.sc-7d .se-mode[data-on=true][data-mode=checkout_paused]{box-shadow:var(--sc-elev),inset 3px 0 var(--sc-gold)}
+.sc-7d .se-keeps{margin:0;padding:10px 12px;border-radius:12px;background:#fbf8f3;font-size:12.5px;line-height:1.5;color:var(--sc-dim)}
+
+/* Payments: each channel row is marked by its state; sandbox verification has its own tone. */
+.sc-7d .sc-tag[data-tone=sandbox]{background:#f3ece1;color:#6b5634;box-shadow:inset 0 0 0 1px #e3d4bb}
+.sc-7d .se-legend{display:flex;flex-wrap:wrap;gap:6px}
+.sc-7d .se-channel{gap:8px 16px;padding:14px 0 14px 14px;border-bottom-color:var(--sc-divider);box-shadow:inset 3px 0 var(--sc-line)}
+.sc-7d .se-channel[data-tone=good]{box-shadow:inset 3px 0 var(--sc-good)}
+.sc-7d .se-channel[data-tone=warning]{box-shadow:inset 3px 0 var(--sc-gold)}
+.sc-7d .se-channel[data-tone=danger]{box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .se-channel[data-tone=sandbox]{box-shadow:inset 3px 0 #b8a27c}
+.sc-7d .se-channel-id{display:grid;gap:6px;min-width:0}
+.sc-7d .se-channel-id strong{font-size:15px}
+.sc-7d .se-channel p{line-height:1.5;color:var(--sc-dim)}
+.sc-7d .se-channel[data-locked=true] .se-switch{color:var(--sc-muted)}
+
+/* Checkout holds and notification lists */
+.sc-7d .se-stats{gap:1px;background:var(--sc-line);border-radius:14px}
+.sc-7d .se-stat{padding:12px 16px;background:var(--sc-surface)}
+.sc-7d .se-stat+.se-stat{border:0}
+.sc-7d .se-stat strong{font:600 24px/1.15 var(--sc-sans);letter-spacing:-.02em}
+.sc-7d .se-stat span{font-weight:600}
+.sc-7d .se-list{gap:0;border:1px solid var(--sc-line);border-radius:14px;background:var(--sc-surface);overflow:hidden}
+.sc-7d .se-list li{min-height:56px;padding:12px 14px;border:0;border-radius:0;background:transparent}
+.sc-7d .se-list li+li{border-top:1px solid var(--sc-divider)}
+.sc-7d .se-table th,.sc-7d .se-table td{padding:9px 8px;border-bottom-color:var(--sc-divider)}
+.sc-7d .se-table th{font-weight:700}
+.sc-7d .se-table tbody tr:last-child td{border-bottom:0}
+
+/* Integrations */
+.sc-7d .se-int{gap:12px;padding:18px 20px;border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .se-int[data-tone=good]{box-shadow:var(--sc-elev),inset 3px 0 var(--sc-good)}
+.sc-7d .se-int[data-tone=warning]{box-shadow:var(--sc-elev),inset 3px 0 var(--sc-gold)}
+.sc-7d .se-int[data-tone=danger]{box-shadow:var(--sc-elev),inset 3px 0 var(--sc-danger)}
+.sc-7d .se-int-head strong{font:600 18px/1.2 var(--sc-serif)}
+
+/* Unsaved changes: the shared sticky bar surface with a gold marker. */
+.sc-7d .se-foot{bottom:max(16px,env(safe-area-inset-bottom));padding:10px 12px 10px 18px;background:var(--sc-surface);color:var(--sc-ink);border:1px solid var(--sc-line);box-shadow:0 8px 28px #211b191f,inset 3px 0 var(--sc-gold)}
+.sc-7d .se-foot .sc-btn--outline{background:var(--sc-surface);color:var(--sc-ink)!important;border-color:var(--sc-line)}
+.sc-7d .se-foot .sc-btn--outline:hover:not(:disabled){background:var(--sc-hover)}
+.sc-7d .se-dirty{display:inline-flex;align-items:center;gap:8px}
+.sc-7d .se-dirty::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--sc-gold)}
+
+/* Change history */
+.sc-7d .se-history li>div{display:grid;gap:2px;min-width:0}
+.sc-7d .se-history strong{font-size:13.5px;font-weight:600}
+.sc-7d .se-history small{font-size:12px;color:var(--sc-muted)}
+
+@media(max-width:1180px){.sc-7d .se-layout{grid-template-columns:264px minmax(0,1fr);gap:18px}.sc-7d .se-index .sc-tag{grid-row:3;grid-column:1/-1;margin-top:3px}}
+/* Tablets and phones: the section list, then one section at a time (isMobile() uses the same width). */
+@media(max-width:1023px){
+  .sc-7d .se-layout{grid-template-columns:minmax(0,1fr);gap:0}
+  .sc-7d .se-index{position:static;gap:0;padding:0;overflow:hidden}
+  .sc-7d .se-index button{grid-template-columns:minmax(0,1fr) auto auto;min-height:64px;padding:12px 14px 12px 16px;border-radius:0}
+  .sc-7d .se-index button+button{border-top:1px solid var(--sc-divider)}
+  .sc-7d .se-index .se-chev{display:block;grid-column:3;grid-row:1/span 2;align-self:center}
+  .sc-7d .se-index small{grid-column:1/3}
+  .sc-7d .se-index .sc-tag{grid-row:1;grid-column:2;margin-top:0}
+  .sc-7d .se-index button[aria-current=true]{background:transparent;box-shadow:none}
+  .sc-7d .se-index button[aria-current=true] strong{color:var(--sc-ink)}
+  .sc-7d[data-view=section] .se-index,.sc-7d[data-view=list] .se-panel,.sc-7d[data-view=section] .sc-page-head{display:none}
+  .sc-7d .se-back{display:inline-flex}
+}
+@media(max-width:760px){
+  .sc-7d .se-head h2{font-size:28px}
+  .sc-7d .se-card,.sc-7d .se-int{padding:16px}
+  .sc-7d .se-day{min-height:0}
+  .sc-7d .se-foot{bottom:max(10px,env(safe-area-inset-bottom));flex-wrap:nowrap;padding:10px}
+}
+@media(prefers-reduced-motion:reduce){.sc-7d .se-switch input,.sc-7d .se-switch input::after{transition:none}}
 </style>
 <script>
 (function () {
@@ -673,7 +973,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 </style>
 </head>
-<body class="sc scx-on scx-m-settings" data-view="list">
+<body class="sc sc-7d scx-on scx-m-settings" data-view="list">
 <aside class="scx-rail" aria-label="Seller Center"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-overview/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Overview</a><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="../seller-products/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-reviews/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></aside><header class="scx-top"><button type="button" class="scx-btn scx-menu" aria-label="Open Seller Center menu" aria-haspopup="dialog" aria-controls="scxDrawer" aria-expanded="false"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H16"/></svg></button><div class="scx-mini" aria-hidden="true">ARABISTA</div><div class="scx-crumb">Seller Center <svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><strong>Settings</strong></div><a class="scx-btn scx-site" href="../" aria-label="Open customer website"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Customer site</span></a></header>
 <div class="sc-shell">
   <aside class="sc-sidebar" aria-label="Seller Center">
@@ -708,7 +1008,6 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
     <header class="sc-page-head">
       <div>
-        <div class="sc-eyebrow">Store</div>
         <h1 class="sc-title">Settings</h1>
         <p class="sc-subtitle">How your shop looks, takes payment and stays available.</p>
       </div>
@@ -721,10 +1020,10 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
     </div>
     <div class="se-layout" id="layout" hidden>
       <nav class="se-index" id="sectionIndex" aria-label="Settings sections"></nav>
-      <section class="se-panel" id="sectionPanel" aria-labelledby="sectionTitle" tabindex="-1">
+      <section class="se-panel" id="sectionPanel" aria-labelledby="sectionTitle" tabindex="-1" data-focus-fallback>
         <div class="se-head">
           <div>
-            <button type="button" class="sc-btn sc-btn--outline se-back" id="btnBack">‹ All settings</button>
+            <button type="button" class="sc-link se-back" id="btnBack"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>All settings</button>
             <h2 id="sectionTitle"></h2>
             <p id="sectionDesc"></p>
           </div>
@@ -732,8 +1031,8 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
         </div>
         <p class="sc-message" id="sectionMsg" role="status" aria-live="polite" hidden></p>
         <div id="sectionBody" class="se-panel"></div>
-        <div class="se-foot" id="saveBar" hidden>
-          <span id="saveText">Unsaved changes</span>
+        <div class="se-foot sc-batch" id="saveBar" hidden>
+          <span id="saveText" class="se-dirty">Unsaved changes</span>
           <div class="se-foot-actions">
             <button type="button" class="sc-btn sc-btn--outline" id="btnDiscard">Discard</button>
             <button type="button" class="sc-btn" id="btnSave">Save changes</button>
@@ -746,7 +1045,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 <dialog class="sc-dialog sc-drawer" id="navDialog" aria-labelledby="navTitle">
   <div class="sc-dialog-head"><h2 id="navTitle">Seller Center</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseNav" aria-label="Close menu">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseNav" aria-label="Close menu"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <nav class="sc-dialog-body sc-nav" aria-label="Seller Center sections">
     <a class="sc-nav-item" href="../seller-orders/">Orders</a>
     <a class="sc-nav-item" href="../seller-chat/">Chat</a>
@@ -778,8 +1077,8 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 <dialog class="sc-dialog" id="historyDialog" aria-labelledby="historyTitle" style="max-width:640px">
   <div class="sc-dialog-head"><h2 id="historyTitle">Change history</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseHistory" aria-label="Close history">×</button></div>
-  <div class="sc-dialog-body"><p class="sc-message" id="historyMsg" role="status" hidden></p><ul class="se-list" id="historyList"></ul></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseHistory" aria-label="Close history"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sc-dialog-body"><p class="sc-message" id="historyMsg" role="status" hidden></p><ol class="sc-timeline se-history" id="historyList"></ol></div>
 </dialog>
 
 <script>
@@ -848,7 +1147,7 @@ function createOperation(){
   var CHANNEL_STATE = {
     ENABLED: ['Enabled', 'good'], DISABLED: ['Disabled', ''], INTEGRATION_INCOMPLETE: ['Integration incomplete', 'warning'],
     AWAITING_ACTIVATION: ['Awaiting provider activation', 'warning'], AWAITING_PROVIDER_ACTIVATION: ['Awaiting provider activation', 'warning'],
-    SANDBOX_VERIFIED: ['Sandbox verified', 'good'], SANDBOX_UNAVAILABLE: ['Sandbox unavailable', 'danger'],
+    SANDBOX_VERIFIED: ['Sandbox verified', 'sandbox'], SANDBOX_UNAVAILABLE: ['Sandbox unavailable', 'danger'],
     CONFIGURATION_INCOMPLETE: ['Configuration incomplete', 'warning'], VERIFICATION_FAILED: ['Verification failed', 'danger'],
     NOT_VERIFIED: ['Not verified yet', 'warning']
   };
@@ -906,6 +1205,10 @@ function createOperation(){
     box.checked = !!checked;
     return { root: el('label', { class: 'se-switch' }, [box, el('span', { text: label })]), input: box };
   }
+  function placeholder() {
+    return el('div', { class: 'se-wait', 'aria-busy': 'true' }, [el('span', { class: 'sc-visually-hidden', text: 'Loading…' }),
+      el('div', { class: 'sc-skeleton', style: 'width:46%' }), el('div', { class: 'sc-skeleton', style: 'width:72%' }), el('div', { class: 'sc-skeleton', style: 'width:58%' })]);
+  }
   function section(id) { return SECTIONS.filter(function (s) { return s.id === id; })[0]; }
   function sectionValues(id) { return state.session.sections[id]; }
 
@@ -937,6 +1240,7 @@ function createOperation(){
       $('confirmDialog').addEventListener('cancel', onCancel);
       openDialog($('confirmDialog'));
       if (word) $('confirmWord').focus();
+      else if (opts.danger) $('confirmCancel').focus();
     });
   }
 
@@ -956,18 +1260,21 @@ function createOperation(){
   }
   function renderIndex() {
     var nav = $('sectionIndex');
+    var had = nav.contains(document.activeElement) ? document.activeElement.dataset.section : '';
     nav.replaceChildren();
     SECTIONS.forEach(function (s) {
-      var b = el('button', { type: 'button', 'data-section': s.id, 'aria-current': String(s.id === state.current) }, [
+      var b = el('button', { type: 'button', 'data-section': s.id, 'aria-current': s.id === state.current ? 'true' : null }, [
         el('strong', { text: s.title }),
-        summaryTag(s.id) || el('span', { class: 'se-chev', 'aria-hidden': 'true', text: '›' }),
+        summaryTag(s.id),
+        el('span', { class: 'se-chev', 'aria-hidden': 'true' }),
         el('small', { text: s.desc })
       ]);
       b.addEventListener('click', function () { go(s.id, true); });
       nav.appendChild(b);
     });
+    if (had) { var again = nav.querySelector('[data-section="' + had + '"]'); if (again && again.getClientRects().length) again.focus({ preventScroll: true }); }
   }
-  function isMobile() { return window.matchMedia('(max-width: 760px)').matches; }
+  function isMobile() { return window.matchMedia('(max-width: 1023px)').matches; }
   function dirty() { return !!(state.form && state.form.collect && JSON.stringify(state.form.collect()) !== state.baseline); }
   async function go(id, push) {
     if (!section(id)) id = 'profile';
@@ -1003,6 +1310,7 @@ function createOperation(){
     say($('sectionMsg'), '');
     $('sectionTools').replaceChildren();
     if (s.editable) $('sectionTools').appendChild(button('History', 'sc-btn--outline', function (b) { openHistory(s.id, b); }));
+    else if (s.id !== 'account') $('sectionTools').appendChild(tag('View only'));
     state.form = null;
     var body = $('sectionBody');
     body.replaceChildren();
@@ -1019,6 +1327,8 @@ function createOperation(){
     var d = dirty();
     $('saveBar').hidden = !d;
     $('saveText').textContent = 'Unsaved changes to ' + section(state.current).title.toLowerCase();
+    var cur = $('sectionIndex').querySelector('[aria-current=true]');
+    if (cur) cur.toggleAttribute('data-dirty', d);
   }
   function clearErrors() {
     $('sectionBody').querySelectorAll('.se-field.is-bad').forEach(function (f) { f.classList.remove('is-bad'); });
@@ -1041,7 +1351,11 @@ function createOperation(){
     });
     if (first) { var ctl = first.querySelector('input,select,textarea'); (ctl || first).focus && (ctl || first).focus(); }
   }
-  $('btnDiscard').addEventListener('click', function () { renderSection(); say($('sectionMsg'), 'Changes discarded.', ''); });
+  $('btnDiscard').addEventListener('click', function () {
+    if (state.busy) return;
+    renderSection(); say($('sectionMsg'), 'Changes discarded.', '');
+    $('sectionPanel').focus({ preventScroll: true });
+  });
   $('btnSave').addEventListener('click', function () { save(null); });
 
   async function save(confirmWord) {
@@ -1049,7 +1363,10 @@ function createOperation(){
     var id = state.current;
     var b = $('btnSave');
     clearErrors();
+    var stale = $('sectionBody').querySelector('.se-conflict');
+    if (stale) stale.remove();
     state.busy = true;
+    $('btnDiscard').disabled = true;
     setButtonBusy(b, true, 'Saving…');
     try {
       var res = await rpc('save', { section: id, expected_revision: sectionValues(id).revision, values: state.form.collect(), confirm: confirmWord || '' });
@@ -1061,16 +1378,17 @@ function createOperation(){
         var trig = res.trigger && res.trigger.ok === false ? ' The automatic release schedule could not be updated; open Checkout again to retry.' : '';
         say($('sectionMsg'), (res.saved ? 'Saved. Changes apply to new activity right away.' : 'Nothing changed.')
           + (res.saved && res.audit_recorded === false ? ' (The change history entry could not be written.)' : '') + trig, res.saved ? 'good' : '');
+        $('sectionPanel').focus({ preventScroll: true });
         return;
       }
       if (res && res.reason === 'confirm_required' && res.confirm && !confirmWord) {
-        setButtonBusy(b, false); state.busy = false;
+        setButtonBusy(b, false); state.busy = false; $('btnDiscard').disabled = false;
         var word = await askConfirm({ title: 'Confirm this change', text: res.impact || res.message, ok: 'Confirm and save', word: res.confirm, danger: true });
         if (word) await save(word);
         return;
       }
       if (res && res.reason === 'settings_conflict') {
-        var banner = el('div', { class: 'se-banner', 'data-tone': 'danger' }, [
+        var banner = el('div', { class: 'se-banner sc-banner se-conflict', 'data-tone': 'danger', role: 'alert' }, [
           el('div', {}, [el('strong', { text: 'Changed somewhere else' }), el('span', { text: res.message })]),
           button('Load latest', '', function () {
             if (res.current) state.session.sections[id] = res.current;
@@ -1087,6 +1405,7 @@ function createOperation(){
       if (!e.sessionExpired) say($('sectionMsg'), errorText(e) + ' Your changes are still on this page; check the saved values before retrying.', 'danger');
     } finally {
       if (b.isConnected) setButtonBusy(b, false);
+      $('btnDiscard').disabled = false;
       state.busy = false;
     }
   }
@@ -1094,6 +1413,7 @@ function createOperation(){
   async function openHistory(id, trigger) {
     $('historyTitle').textContent = section(id).title + ' history';
     $('historyList').replaceChildren();
+    $('historyList').setAttribute('aria-busy', 'true');
     say($('historyMsg'), 'Loading…', '');
     openDialog($('historyDialog'), trigger);
     try {
@@ -1105,10 +1425,12 @@ function createOperation(){
         var label = ev.action === 'SETTINGS_SAVED' ? 'Changed ' + (keys.join(', ').replace(/_/g, ' ') || 'settings')
           : ev.action === 'HOLDS_RELEASED' ? 'Released ' + ((ev.changes.orders || []).length) + ' expired unpaid order(s)'
           : ev.action.replace(/_/g, ' ').toLowerCase();
-        $('historyList').appendChild(el('li', {}, [el('span', { text: label }), el('time', { text: when(ev.at_utc) }),
-          el('small', { text: (ev.actor.indexOf('system') === 0 ? 'Automatic' : 'Staff ' + ev.actor) + (ev.revision_after ? ' · revision ' + ev.revision_after : '') })]));
+        $('historyList').appendChild(el('li', { 'data-tone': ev.action === 'SETTINGS_SAVED' ? 'ok' : 'warn' }, [el('span', { 'aria-hidden': 'true' }),
+          el('div', {}, [el('strong', { text: label }), el('time', { text: when(ev.at_utc) }),
+            el('small', { text: (ev.actor.indexOf('system') === 0 ? 'Automatic' : 'Staff ' + ev.actor) + (ev.revision_after ? ' · revision ' + ev.revision_after : '') })])]));
       });
     } catch (e) { if (!e.sessionExpired) say($('historyMsg'), errorText(e), 'danger'); }
+    finally { $('historyList').removeAttribute('aria-busy'); }
   }
   $('btnCloseHistory').addEventListener('click', function () { $('historyDialog').close(); });
 
@@ -1210,27 +1532,39 @@ function createOperation(){
   /* ------------------------------ G. availability ------------------------------ */
   RENDER.availability = function (body) {
     var v = sectionValues('availability');
-    function card(key, title, onLabel, explain, keeps, placeholder) {
+    var live = v.maintenance.on ? ['danger', 'Maintenance mode is on', 'Customers see the maintenance screen instead of the shop.']
+      : v.checkout_paused.on ? ['', 'New orders are paused', 'Customers can browse and check their orders, but cannot place new orders.']
+      : ['good', 'Your shop is open', 'Customers can browse and place orders.'];
+    body.appendChild(el('div', { class: 'sc-callout se-live', 'data-tone': live[0] || null }, [el('strong', { text: live[1] }), el('p', { text: live[2] })]));
+    function card(key, title, onLabel, explain, keeps, placeholder, onText, offText) {
       var sw = switchEl(onLabel, v[key].on);
       var msg = el('textarea', { class: 'sc-field', rows: 3, maxlength: 300, placeholder: placeholder });
       msg.value = v[key].message;
       var status = v[key].on ? tag('On since ' + when(v[key].since_utc), key === 'maintenance' ? 'danger' : 'warning') : tag('Off', 'good');
-      body.appendChild(el('div', { class: 'se-card' }, [
+      var pending = el('p', { class: 'sc-note', 'data-tone': 'warning', hidden: true });
+      sw.input.addEventListener('change', function () {
+        var changed = sw.input.checked !== !!v[key].on;
+        pending.hidden = !changed;
+        pending.textContent = changed ? 'After saving: ' + (sw.input.checked ? onText : offText) : '';
+      });
+      body.appendChild(el('div', { class: 'se-card se-mode', 'data-mode': key, 'data-on': String(!!v[key].on) }, [
         el('div', { class: 'se-row' }, [el('div', {}, [el('h3', { text: title }), el('p', { class: 'se-muted', text: explain })]), status]),
-        sw.root,
+        sw.root, pending,
         field('Message for customers', msg, { key: key + '.message', hint: 'Leave empty to use the standard message.' }),
-        el('p', { class: 'se-muted', text: keeps })
+        el('p', { class: 'se-keeps', text: keeps })
       ]));
       return { sw: sw.input, msg: msg };
     }
     var m = card('maintenance', 'Maintenance mode', 'Show the maintenance screen',
       'Replaces the shop with a branded maintenance screen.',
       'Still working: Seller Center, existing orders and My Orders, payment returns and confirmation, tracking, chat and provider webhooks.',
-      'We are making a few improvements and will be back shortly.');
+      'We are making a few improvements and will be back shortly.',
+      'customers see the maintenance screen instead of the shop.', 'the shop is shown to customers again.');
     var p = card('checkout_paused', 'Pause new checkout', 'Pause new orders',
       'Customers can browse, read Discover and check their orders, but cannot place new orders.',
       'Orders already placed can still be paid, confirmed and tracked.',
-      'New orders are paused for a short while.');
+      'New orders are paused for a short while.',
+      'customers cannot place new orders.', 'customers can place new orders again.');
     body.appendChild(el('p', { class: 'se-muted', text: 'Both switches start off and you can turn them back off here at any time. The developer emergency switch for the whole public site is separate and is not changed by this page.' }));
     state.form = { collect: function () {
       return { maintenance: { on: m.sw.checked, message: m.msg.value }, checkout_paused: { on: p.sw.checked, message: p.msg.value } };
@@ -1269,14 +1603,16 @@ function createOperation(){
             say($('sectionMsg'), c.label + ': ' + (r.result === 'VERIFIED' ? 'DOKU sandbox accepted a test payment request. Nothing was charged.'
               : r.result === 'UNAVAILABLE' ? 'DOKU sandbox does not offer this method for this merchant yet' + (r.detail ? ' (' + r.detail + ')' : '') + '.'
               : 'The check was inconclusive' + (r.detail ? ' (' + r.detail + ')' : '') + '.'), r.result === 'VERIFIED' ? 'good' : 'warning');
+            var again = $('sectionBody').querySelector('[data-field="enabled.' + c.id + '"] .se-foot-actions .sc-btn');
+            (again || $('sectionPanel')).focus({ preventScroll: true });
             return;
           }
           detail.textContent = refusal(r, 'The check did not run.');
         } catch (e) { if (!e.sessionExpired) detail.textContent = errorText(e); }
         finally { if (b.isConnected) setButtonBusy(b, false); }
       }) : null;
-      return el('div', { class: 'se-channel', 'data-field': 'enabled.' + c.id }, [
-        el('div', { style: 'display:grid;gap:4px;min-width:0' }, [el('strong', { text: c.label }),
+      return el('div', { class: 'se-channel', 'data-field': 'enabled.' + c.id, 'data-tone': st[1] || null, 'data-locked': String(!c.can_enable) }, [
+        el('div', { class: 'se-channel-id' }, [el('strong', { text: c.label }),
           el('div', { class: 'se-tags' }, [tag(st[0], st[1]), c.readiness_warning ? tag('Latest check inconclusive', 'warning') : null,
             c.sandbox_only && c.can_enable ? tag('Sandbox only', 'warning') : null])]),
         sw.root, el('p', { text: c.note }), detail,
@@ -1293,7 +1629,9 @@ function createOperation(){
     body.append(
       el('div', { class: 'se-card' }, [el('h3', { text: 'Payment methods at checkout' }),
         el('p', { class: 'se-muted', text: 'Customers only see methods that are switched on, sandbox-verified and above their minimum amount. Each payment is verified with DOKU before an order is marked paid; the method shown on an order is the one DOKU reports. Switching a method off stops new payments only — payments already started can still finish.' }),
-        el('p', { class: 'se-muted', text: '“Run sandbox check” sends one small DOKU sandbox payment request that is never paid or settled, to confirm DOKU offers the method to this merchant. Production is enabled separately.' })])
+        el('p', { class: 'se-muted', text: '“Run sandbox check” sends one small DOKU sandbox payment request that is never paid or settled, to confirm DOKU offers the method to this merchant. Production is enabled separately.' }),
+        el('div', { class: 'se-legend', role: 'group', 'aria-label': 'Status meanings' }, [tag('Enabled', 'good'), tag('Sandbox verified · not production approval', 'sandbox'),
+          tag('Awaiting provider activation', 'warning'), tag('Verification failed', 'danger')])])
     );
     groups.forEach(function (g) { if (g) body.appendChild(g); });
     state.form = { collect: function () {
@@ -1308,7 +1646,7 @@ function createOperation(){
       return el('option', { value: String(m), text: m + ' minutes' + (m === 15 ? ' (recommended)' : ''), selected: m === v.unpaid_expiry_minutes });
     }));
     var auto = switchEl('Release expired unpaid orders automatically', v.auto_release);
-    var holds = el('div', { class: 'se-card' }, [el('h3', { text: 'Unpaid orders holding stock' }), el('p', { class: 'se-muted', text: 'Loading…' })]);
+    var holds = el('div', { class: 'se-card' }, [el('h3', { text: 'Unpaid orders holding stock' }), placeholder()]);
     body.append(
       el('div', { class: 'se-card' }, [el('h3', { text: 'Unpaid order expiry' }),
         field('Customers must pay within', sel, { key: 'unpaid_expiry_minutes',
@@ -1390,7 +1728,7 @@ function createOperation(){
   };
   RENDER.notifications = function (body) { loadReadOnly(body, 'notifications', renderNotifications); };
   function loadReadOnly(body, op, render) {
-    body.appendChild(el('div', { class: 'se-card' }, [el('p', { class: 'se-muted', text: 'Loading…' })]));
+    body.appendChild(el('div', { class: 'se-card' }, [placeholder()]));
     var seq = ++state.seq;
     rpc(op, {}).then(function (res) {
       if (seq !== state.seq || !body.isConnected) return;
@@ -1462,7 +1800,7 @@ function createOperation(){
     if (it.flags) kv.push(el('dt', { text: 'Inbound / replies' }), el('dd', { text: (it.flags.inbound ? 'On' : 'Off') + ' / ' + (it.flags.replies ? 'On' : 'Off') }));
     if (it.evidence) kv.push(el('dt', { text: it.evidence.label }), el('dd', { text: when(it.evidence.at_utc) }));
     var msg = el('p', { class: 'se-muted', role: 'status', 'aria-live': 'polite' });
-    var card = el('div', { class: 'se-int' }, [
+    var card = el('div', { class: 'se-int', 'data-tone': check.state === 'FAILED' ? 'danger' : st[1] || null }, [
       el('div', { class: 'se-int-head' }, [el('strong', { text: it.name }), tag(st[0], st[1])]),
       el('dl', { class: 'se-kv' }, kv),
       el('p', { class: 'se-muted', text: it.guidance }), msg
@@ -1472,7 +1810,12 @@ function createOperation(){
         setButtonBusy(b, true, 'Checking…');
         try {
           var r = await rpc('integration_check', { target: it.id });
-          if (r && r.ok && r.integration) { card.replaceWith(integrationCard(r.integration)); return; }
+          if (r && r.ok && r.integration) {
+            var next = integrationCard(r.integration);
+            card.replaceWith(next);
+            (next.querySelector('.se-foot-actions .sc-btn') || $('sectionPanel')).focus({ preventScroll: true });
+            return;
+          }
           msg.textContent = refusal(r, 'The check did not finish.');
         } catch (e) { if (!e.sessionExpired) msg.textContent = errorText(e); }
         finally { if (b.isConnected) setButtonBusy(b, false); }
@@ -1483,7 +1826,7 @@ function createOperation(){
 
   /* ------------------------------ F. account ------------------------------ */
   RENDER.account = function (body) {
-    var info = el('div', { class: 'se-card' }, [el('h3', { text: 'Signed in' }), el('p', { class: 'se-muted', text: 'Loading…' })]);
+    var info = el('div', { class: 'se-card' }, [el('h3', { text: 'Signed in' }), placeholder()]);
     var cur = input({ type: 'password', autocomplete: 'current-password' });
     var nw = input({ type: 'password', autocomplete: 'new-password', minlength: 8 });
     var nw2 = input({ type: 'password', autocomplete: 'new-password', minlength: 8 });

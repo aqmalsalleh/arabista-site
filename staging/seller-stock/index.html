@@ -345,62 +345,235 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
 @media(max-width:360px){.sc-main{padding-inline:12px}.sc-mobile-bar{margin-inline:-12px;padding-inline:12px}.sc-page-head .sc-btn{padding-inline:12px}.sc-title{font-size:34px}}
 
 </style>
+<style data-sc-foundation="stage7d/operations.css">
+/* Stage 7D shared presentation for operational modules (7D.1: Orders, Shipping, Stock).
+   Scoped to body.sc-7d: modules opt in with that class, the other modules are unaffected.
+   Refines the Stage 2 foundation to the approved 7A / 7C standard and adds reusable sc-* parts. */
+.sc-7d{--sc-fast:140ms;--sc-short:180ms;--sc-panel:240ms;--sc-ease:cubic-bezier(.2,.72,.24,1);
+  --sc-dim:#71655c;--sc-hover:#f0eae1;--sc-row-hover:#f9f4ec;--sc-row-press:#f4ede2;--sc-divider:#eee8df;
+  --sc-box-radius:18px;--sc-elev:0 3px 8px #3b251004;font-variant-numeric:tabular-nums}
+
+/* Page frame: the shell top bar replaces the module mobile bar. */
+.sc-7d .sc-main{padding-top:0}
+.sc-7d .sc-page-head{margin:28px 0 22px}
+.sc-7d .sc-title{font-size:clamp(36px,3.4vw,48px);line-height:1.05;letter-spacing:-.035em}
+.sc-7d .sc-subtitle{margin-top:7px;color:var(--sc-dim);font-size:13px}
+
+/* Actions */
+.sc-7d .sc-btn{padding:8px 18px;transition:background var(--sc-fast),color var(--sc-fast),border-color var(--sc-fast),box-shadow var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-btn:hover:not(:disabled){background:#5a1f32}
+.sc-7d .sc-btn--outline:hover:not(:disabled){background:var(--sc-hover);border-color:#dccfbf}
+.sc-7d .sc-btn--secondary:hover:not(:disabled){background:#e7dccc}
+.sc-7d .sc-btn--danger:hover:not(:disabled){background:#ecd9d4}
+.sc-7d .sc-btn:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-btn[aria-busy=true]{opacity:1;cursor:progress}
+.sc-7d .sc-btn--icon{padding:0;border-radius:50%}
+.sc-7d .sc-close{background:transparent;border-color:transparent;color:var(--sc-ink)!important}
+.sc-7d .sc-close .sc-icon{width:20px;height:20px}
+.sc-7d .sc-link{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:13px;font-weight:700;transition:background var(--sc-fast)}
+.sc-7d .sc-link:hover{background:#f4e9e9}
+.sc-7d .sc-copy{display:inline-flex;align-items:center;min-height:44px;min-width:44px;margin:-11px 0 -11px 4px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:12px;font-weight:700;vertical-align:middle;transition:background var(--sc-fast)}
+.sc-7d .sc-copy:hover{background:#f4e9e9}
+
+/* Fields, search and filters */
+.sc-7d .sc-field{background:#fffefa;transition:border-color var(--sc-fast),box-shadow var(--sc-fast)}
+.sc-7d .sc-field:hover:not(:disabled):not(:focus){border-color:#cbb9a6}
+.sc-7d .sc-field:focus{border-color:var(--sc-wine);outline:none;box-shadow:0 0 0 3px #702a4016}
+.sc-7d .sc-field:disabled{background:var(--sc-canvas);color:var(--sc-muted);cursor:not-allowed}
+.sc-7d .sc-field::placeholder{color:#a3968b}
+.sc-7d .sc-search .sc-field{background:var(--sc-surface)}
+.sc-7d .sc-label{font-weight:600}
+.sc-7d .sc-filter-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--sc-wine);color:#fff;font-size:11px;font-weight:700}
+.sc-7d .sc-collapsible:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+
+/* Tabs and counts */
+.sc-7d .sc-tabs{padding:2px 2px 8px;overscroll-behavior-x:contain}
+.sc-7d .sc-tab{padding:0 14px;transition:background var(--sc-fast),color var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-tab:hover:not([aria-pressed=true]):not(:disabled){background:#eee6db;color:var(--sc-ink)!important}
+.sc-7d .sc-tab:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-count{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:7px;padding:0 6px;border-radius:999px;background:#eee5d7;color:var(--sc-ink);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.sc-7d .sc-count:empty{display:none}
+.sc-7d .sc-tab[aria-pressed=true] .sc-count{background:#ffffff2b;color:#fff}
+
+/* Status, panels and feedback */
+.sc-7d .sc-tag{font-size:11px;font-weight:600}
+.sc-7d .sc-panel{border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .sc-message[data-tone=good]:not(:empty),.sc-7d .sc-message[data-tone=danger]:not(:empty),.sc-7d .sc-message[data-tone=warning]:not(:empty){padding:10px 14px;border-radius:12px;border:1px solid;line-height:1.5}
+.sc-7d .sc-message[data-tone=good]:not(:empty){background:var(--sc-good-bg);border-color:#cfe0c8}
+.sc-7d .sc-message[data-tone=danger]:not(:empty){background:var(--sc-danger-bg);border-color:#e3c8c3}
+.sc-7d .sc-message[data-tone=warning]:not(:empty){background:var(--sc-warn-bg);border-color:#ead7bd}
+.sc-7d .sc-message:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+.sc-7d .sc-note{margin:0;font-size:12px;line-height:1.5;color:var(--sc-muted)}
+.sc-7d .sc-note[data-tone=good]{color:var(--sc-good)}
+.sc-7d .sc-note[data-tone=danger]{color:var(--sc-danger);font-weight:600}
+.sc-7d .sc-note[data-tone=warning]{color:var(--sc-warn);font-weight:600}
+.sc-7d .sc-empty{border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);padding:38px 16px;box-shadow:var(--sc-elev)}
+.sc-7d .sc-banner{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:0 0 14px;padding:14px 16px;border-radius:16px;border:1px solid #ead7bd;background:var(--sc-warn-bg);box-shadow:inset 3px 0 var(--sc-gold);font-size:13px;line-height:1.5}
+.sc-7d .sc-banner[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-banner>div{flex:1 1 260px;min-width:0}
+.sc-7d .sc-banner strong{display:block;font-size:14px;margin-bottom:2px}
+.sc-7d .sc-banner .sc-btn{flex:none}
+
+/* Summary metrics: the grid gap draws the dividers, so any count wraps cleanly. */
+.sc-7d .sc-metrics{display:grid;grid-template-columns:repeat(var(--sc-metric-cols,4),minmax(0,1fr));gap:1px;margin:0 0 14px;background:var(--sc-line);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-metric{position:relative;min-width:0;min-height:74px;padding:13px 16px;display:flex;flex-direction:column;justify-content:center;gap:3px;border:0;border-radius:0;background:var(--sc-surface);color:inherit;font:inherit;text-align:left}
+.sc-7d .sc-metric strong{font:600 24px/1.15 var(--sc-sans);letter-spacing:-.02em;color:var(--sc-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-7d .sc-metric span{font-size:12px;font-weight:600;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d button.sc-metric{cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d button.sc-metric:hover{background:#fbf7f1}
+.sc-7d button.sc-metric:active{background:var(--sc-row-press)}
+.sc-7d .sc-metric:focus-visible{outline-offset:-3px}
+.sc-7d .sc-metric[aria-pressed=true]{background:#f8efea}
+.sc-7d .sc-metric[aria-pressed=true]::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--sc-wine)}
+.sc-7d .sc-metric[aria-pressed=true] span{color:var(--sc-wine)}
+.sc-7d .sc-metric[data-alert=true] strong{color:var(--sc-danger)}
+.sc-7d .sc-resultline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-height:28px;margin:6px 2px 10px;font-size:13px;color:var(--sc-muted)}
+
+/* One list surface with divided rows, as in the 7A reference. */
+.sc-7d .sc-list{display:grid;list-style:none;margin:0;padding:0;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-list:empty{display:none}
+.sc-7d .sc-list>li+li{border-top:1px solid var(--sc-divider)}
+.sc-7d .sc-card{display:flex;align-items:stretch;gap:14px;width:100%;min-width:0;padding:14px 18px;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d .sc-card::after{content:"";flex:none;align-self:center;width:7px;height:7px;margin:0 4px 0 2px;border-top:1.6px solid #a09284;border-right:1.6px solid #a09284;transform:rotate(45deg)}
+.sc-7d .sc-card:hover{background:var(--sc-row-hover)}
+.sc-7d .sc-card:active{background:var(--sc-row-press)}
+.sc-7d .sc-card:focus-visible{outline-offset:-3px}
+.sc-7d .sc-card.is-current{background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+.sc-7d .sc-card.is-alert{box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-next{display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:999px;background:#f4e9e9;color:var(--sc-wine);font-size:12px;font-weight:700;white-space:nowrap}
+.sc-7d .sc-pager{display:flex;justify-content:center;align-items:center;gap:10px;margin:18px 0 0}
+.sc-7d .sc-pager span{min-width:104px;text-align:center;font-size:13px;color:var(--sc-muted);font-variant-numeric:tabular-nums}
+
+/* Detail sheets */
+.sc-7d .sc-section{display:grid;gap:10px;min-width:0}
+.sc-7d .sc-section+.sc-section{padding-top:18px;border-top:1px solid var(--sc-line)}
+.sc-7d .sc-section h3{margin:0;font:600 22px/1.2 var(--sc-serif);letter-spacing:-.01em;color:var(--sc-ink)}
+.sc-7d .sc-kv{display:grid;grid-template-columns:minmax(0,var(--sc-kv-label,150px)) minmax(0,1fr);gap:8px 16px;margin:0;font-size:13px}
+.sc-7d .sc-kv dt{color:var(--sc-muted)}
+.sc-7d .sc-kv dd{margin:0;min-width:0;overflow-wrap:anywhere;font-weight:500}
+.sc-7d .sc-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.sc-7d .sc-steps li{display:grid;gap:6px;min-width:0;font-size:11px;font-weight:700;text-align:center;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d .sc-steps li::before{content:"";height:4px;border-radius:4px;background:var(--sc-soft)}
+.sc-7d .sc-steps li.done{color:var(--sc-good)}
+.sc-7d .sc-steps li.done::before{background:var(--sc-good)}
+.sc-7d .sc-steps li.halt{color:var(--sc-danger)}
+.sc-7d .sc-steps li.halt::before{background:var(--sc-danger)}
+.sc-7d .sc-callout{display:grid;gap:10px;padding:16px;border-radius:14px;border:1px solid var(--sc-line);background:#fbf7f1;box-shadow:inset 3px 0 var(--sc-gold)}
+.sc-7d .sc-callout[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-callout[data-tone=good]{background:var(--sc-good-bg);border-color:#cfe0c8;box-shadow:inset 3px 0 var(--sc-good)}
+.sc-7d .sc-callout>strong{font-size:15px}
+.sc-7d .sc-callout>p{margin:0;font-size:13px;line-height:1.55;color:var(--sc-muted)}
+.sc-7d .sc-callout>.sc-btn{justify-self:start}
+.sc-7d .sc-timeline{display:grid;list-style:none;margin:0;padding:0}
+.sc-7d .sc-timeline li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:10px;padding-bottom:12px;font-size:13px;overflow-wrap:anywhere}
+.sc-7d .sc-timeline li>span:first-child{width:10px;height:10px;margin-top:4px;border-radius:50%;border:2px solid var(--sc-surface);background:var(--sc-line);box-shadow:0 0 0 1px var(--sc-line)}
+.sc-7d .sc-timeline li[data-tone=ok]>span:first-child{background:var(--sc-good)}
+.sc-7d .sc-timeline li[data-tone=warn]>span:first-child{background:var(--sc-gold)}
+.sc-7d .sc-timeline li[data-tone=bad]>span:first-child{background:var(--sc-danger)}
+.sc-7d .sc-timeline time{display:block;font-size:12px;color:var(--sc-muted)}
+.sc-7d .sc-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.sc-7d .sc-table th,.sc-7d .sc-table td{padding:9px 8px;border-bottom:1px solid var(--sc-divider);text-align:left}
+.sc-7d .sc-table th{font-size:12px;font-weight:700;color:var(--sc-muted)}
+.sc-7d .sc-table tbody tr:last-child td{border-bottom:0}
+
+/* Dialogs and mobile sheets: open at 240 ms, backdrop at 180 ms; closing stays immediate. */
+.sc-7d .sc-dialog{box-shadow:0 12px 60px #2b0c142b}
+.sc-7d .sc-dialog[open]{animation:sc7d-sheet-in var(--sc-panel) var(--sc-ease)}
+.sc-7d .sc-dialog[open]::backdrop{animation:sc7d-fade var(--sc-short) ease-out}
+.sc-7d .sc-dialog-head{min-height:64px;padding-block:10px}
+.sc-7d .sc-dialog-head h2{min-width:0;font-size:28px}
+.sc-7d .sc-dialog-body{gap:18px}
+.sc-7d .sc-dialog-foot{gap:12px;padding-top:14px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.sc-7d .sc-dialog-foot .sc-btn{min-height:48px}
+body.sc-7d:has(dialog.sc-dialog[open]){overflow:hidden}
+
+/* Sticky bulk actions stay above content without covering the end of the list. */
+.sc-7d .sc-batch{border-radius:var(--sc-box-radius);padding:10px 12px;box-shadow:0 8px 28px #211b191f;animation:sc7d-rise var(--sc-short) var(--sc-ease)}
+
+@keyframes sc7d-sheet-in{from{transform:translateY(25px);opacity:0}}
+@keyframes sc7d-fade{from{opacity:0}}
+@keyframes sc7d-reveal{from{transform:translateY(-4px);opacity:0}}
+@keyframes sc7d-rise{from{transform:translateY(12px);opacity:0}}
+
+@media(max-width:760px){
+  .sc-7d .sc-page-head{margin:23px 0 18px}
+  .sc-7d .sc-title{font-size:36px}
+  .sc-7d .sc-subtitle{font-size:12.5px;margin-top:5px}
+  .sc-7d .sc-metrics{--sc-metric-cols:2}
+  .sc-7d .sc-metric{min-height:68px;padding:12px 14px}
+  .sc-7d .sc-metric strong{font-size:22px}
+  .sc-7d .sc-card{padding:13px 14px;gap:12px}
+  .sc-7d .sc-kv{--sc-kv-label:120px}
+  .sc-7d .sc-callout>.sc-btn{justify-self:stretch}
+  .sc-7d .sc-dialog-head h2{font-size:26px}
+  .sc-7d .sc-batch-actions .sc-btn{padding-inline:8px;line-height:1.15}
+}
+@media(max-width:380px){
+  .sc-7d .sc-metric{padding:10px 12px}
+  .sc-7d .sc-metric strong{font-size:20px}
+  .sc-7d .sc-card{padding:12px 11px;gap:10px}
+  .sc-7d .sc-card::after{display:none}
+  .sc-7d .sc-kv{grid-template-columns:1fr;gap:0}
+  .sc-7d .sc-kv dd{margin-bottom:8px}
+}
+@media(max-width:360px){.sc-7d .sc-title{font-size:31px}}
+@media(prefers-reduced-motion:reduce){.sc-7d .sc-dialog[open]::backdrop{animation:none!important}}
+
+</style>
 <style data-sc-stock="v259-stage6c">
 .sc .sc-nav-item{text-decoration:none}
 .sc .st-signout{margin-top:8px;color:#d9cfc0!important;background:transparent;border:1px solid #4a3c37;width:100%}
 .sc .st-menu-btn{display:none}
 .sc .st-head-actions{display:flex;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end}
-.sc .st-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 0 6px;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-panel-radius);overflow:hidden}
-.sc .st-stat{min-width:0;min-height:44px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;border:0;background:transparent;text-align:left}
-.sc .st-stat+.st-stat{border-left:1px solid var(--sc-line)}
-.sc .st-stat strong{font:600 26px/1.1 var(--sc-serif);font-variant-numeric:lining-nums tabular-nums;color:var(--sc-ink)}
-.sc .st-stat span{font-size:12px;font-weight:600;color:var(--sc-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sc .st-stat[data-alert=true] strong{color:var(--sc-danger)}
-.sc .st-stat[aria-pressed=true]{background:var(--sc-soft)}
-.sc .st-substat{margin:0 0 12px;font-size:12px;color:var(--sc-muted);font-variant-numeric:tabular-nums}
-.sc .st-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:12px 14px;border-radius:var(--sc-panel-radius);background:var(--sc-warn-bg);border:1px solid #ead7bd;font-size:13px}
-.sc .st-banner[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3}
-.sc .st-banner strong{display:block;font-size:14px}
+.sc .st-stats{margin-bottom:6px}
+.sc .st-substat{margin:0 2px 14px;font-size:12px;color:var(--sc-muted);font-variant-numeric:tabular-nums}
 .sc .st-controls{display:grid;gap:12px;padding:14px;margin-bottom:12px}
 .sc .st-toolbar{display:flex;gap:8px;align-items:center;min-width:0}
 .sc .st-toolbar .sc-search{flex:1 1 auto}
-.sc .st-toolbar select{flex:0 0 200px;width:200px}
-.sc .st-tab-count{margin-left:6px;font-variant-numeric:tabular-nums;opacity:.8}
-.sc .st-resultline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--sc-muted);margin:4px 0 10px}
-.sc .st-list{display:grid;gap:10px;list-style:none;margin:0;padding:0}
-.sc .st-product{background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-panel-radius);min-width:0}
-.sc .st-product-head{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px}
+.sc .st-toolbar select{flex:0 0 220px;width:220px;min-height:48px}
+.sc .st-skel{display:grid;gap:10px}
+.sc .st-skel .sc-panel{display:grid;gap:10px}
+.sc .st-list{display:grid;gap:12px;list-style:none;margin:0;padding:0}
+.sc .st-product{background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev);min-width:0;overflow:hidden}
+.sc .st-product-head{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 18px}
 .sc .st-thumb{width:56px;height:70px;border-radius:10px;background:var(--sc-soft);object-fit:cover;display:block}
-.sc .st-pmeta{min-width:0;display:grid;gap:4px}
+.sc .st-pmeta{min-width:0;display:grid;gap:6px}
 .sc .st-ptitle{font-weight:700;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc .st-psub{font-size:12px;color:var(--sc-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sc .st-nums{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums}
-.sc .st-nums b{font-weight:700}
+.sc .st-nums{display:grid;grid-template-columns:repeat(4,minmax(0,max-content));gap:4px 24px;font-variant-numeric:tabular-nums}
+.sc .st-nums span{display:flex;flex-direction:column-reverse;min-width:0;font-size:11px;font-weight:600;line-height:1.3;color:var(--sc-muted)}
+.sc .st-nums b{font-size:17px;font-weight:700;line-height:1.2;color:var(--sc-ink)}
+.sc .st-nums span:first-child b{color:var(--sc-wine)}
+.sc .st-nums span:first-child b.st-neg{color:var(--sc-danger)}
 .sc .st-tags{display:flex;gap:6px;flex-wrap:wrap}
-.sc .st-pactions{display:flex;gap:8px;align-items:center}
-.sc .st-variants{border-top:1px solid var(--sc-line);padding:4px 14px 12px}
+.sc .st-pactions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.sc .st-variants{border-top:1px solid var(--sc-line);padding:4px 18px 12px;background:#fffefb}
 .sc .st-scroll{overflow-x:auto;min-width:0}
 .sc .st-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
-.sc .st-table th,.sc .st-table td{padding:8px 6px;border-bottom:1px solid var(--sc-line);text-align:right;white-space:nowrap}
+.sc .st-table th,.sc .st-table td{padding:10px 8px;border-bottom:1px solid var(--sc-divider);text-align:right;white-space:nowrap}
 .sc .st-table th:first-child,.sc .st-table td:first-child,.sc .st-table th:nth-child(2),.sc .st-table td:nth-child(2){text-align:left}
-.sc .st-table th{font-size:12px;color:var(--sc-muted);font-weight:700;position:sticky;top:0;background:var(--sc-surface);z-index:1}
-.sc .st-table td.st-avail{font-weight:700}
-.sc .st-neg{color:var(--sc-danger)}
-.sc .st-more{display:flex;justify-content:center;margin:14px 0 0}
+.sc .st-table th{font-size:12px;color:var(--sc-muted);font-weight:700;position:sticky;top:0;background:#fffefb;z-index:1}
+.sc .st-table tbody tr:last-child td{border-bottom:0}
+.sc .st-table td:nth-child(2){white-space:normal;font-size:12px;color:var(--sc-muted)}
+.sc .st-table td.st-avail{font-weight:700;color:var(--sc-wine)}
+.sc .st-table td.st-avail.st-neg,.sc .st-neg{color:var(--sc-danger)}
+.sc .st-more{display:flex;justify-content:center;margin:16px 0 0}
 .sc .st-dialog{width:min(100% - 32px,1040px)}
-.sc .st-dialog .sc-dialog-head h2{font-size:26px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.sc .st-modes{display:flex;gap:4px;flex-wrap:wrap}
+.sc .st-dialog .sc-dialog-head h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc .st-modes{display:flex;gap:4px;flex-wrap:wrap;padding:0}
 .sc .st-editor-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.sc .st-editor-top .sh-field{display:grid;min-width:0}
 .sc .st-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
 .sc .st-filters .sh-field{display:grid;min-width:140px;flex:1 1 140px}
-.sc .st-fill{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;padding:10px 12px;border:1px dashed #d7c9ba;border-radius:var(--sc-radius);background:var(--sc-canvas)}
+.sc .st-fill{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px dashed #d7c9ba;border-radius:14px;background:#fbf7f1}
 .sc .st-fill .sc-field{width:120px}
 .sc .st-fill span{font-size:12px;color:var(--sc-muted);flex:1 1 180px}
-.sc .st-matrix{display:grid;gap:0;border:1px solid var(--sc-line);border-radius:var(--sc-radius);overflow:hidden}
-.sc .st-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 128px minmax(0,1.4fr);gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--sc-line);font-size:13px;font-variant-numeric:tabular-nums}
+.sc .st-matrix{display:grid;gap:0;border:1px solid var(--sc-line);border-radius:14px;overflow:hidden}
+.sc .st-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 128px minmax(0,1.4fr);gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--sc-divider);font-size:13px;font-variant-numeric:tabular-nums;transition:background var(--sc-fast),box-shadow var(--sc-fast)}
 .sc .st-row:last-child{border-bottom:0}
 .sc .st-row.is-changed{background:#fbf6ee;box-shadow:inset 3px 0 var(--sc-gold)}
 .sc .st-row.is-bad{background:var(--sc-danger-bg);box-shadow:inset 3px 0 var(--sc-danger)}
+.sc .st-row.is-bad .st-qty{border-color:var(--sc-danger)}
 .sc .st-row-head{background:var(--sc-canvas);font-size:12px;font-weight:700;color:var(--sc-muted)}
 .sc .st-vlabel{font-weight:700;min-width:0;overflow-wrap:anywhere}
 .sc .st-vsub{display:block;font-size:12px;font-weight:400;color:var(--sc-muted)}
@@ -412,17 +585,21 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
 .sc .st-foot-sum{flex:1 1 auto;min-width:0;font-size:13px;font-weight:700;align-self:center}
 .sc .st-foot-sum small{display:block;font-weight:600;color:var(--sc-muted);font-size:12px}
 .sc .sc-dialog-foot.st-foot .sc-btn{flex:0 0 auto}
-.sc .st-review{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.sc .st-review li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 12px;border-radius:10px;background:var(--sc-canvas);font-size:13px;font-variant-numeric:tabular-nums}
+.sc .st-review{list-style:none;margin:0;padding:0;display:grid;border:1px solid var(--sc-line);border-radius:14px;overflow:hidden}
+.sc .st-review:empty{display:none}
+.sc .st-review li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:11px 14px;font-size:13px;font-variant-numeric:tabular-nums}
+.sc .st-review li+li{border-top:1px solid var(--sc-divider)}
 .sc .st-review li.is-bad{background:var(--sc-danger-bg)}
 .sc .st-review .st-delta{font-weight:700;text-align:right}
 .sc .st-review small{grid-column:1/-1;color:var(--sc-muted);font-size:12px}
-.sc .st-kv{display:grid;grid-template-columns:minmax(0,160px) minmax(0,1fr);gap:6px 14px;margin:0;font-size:13px}
-.sc .st-kv dt{color:var(--sc-muted)}
-.sc .st-kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
-.sc .st-explain{margin:0;font-size:12px;color:var(--sc-muted)}
-.sc .st-history{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.sc .st-history li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 12px;border:1px solid var(--sc-line);border-radius:12px;background:var(--sc-surface);font-size:13px}
+.sc .st-review-head{margin:0;font:600 22px/1.2 var(--sc-serif);letter-spacing:-.01em;color:var(--sc-ink);border-radius:6px}
+.sc .st-review-head:focus{outline:none}
+.sc .st-review-head,.sc .st-qty,.sc #edReason{scroll-margin:88px 0 128px}
+.sc .st-review-head:focus-visible{outline:2px solid var(--sc-wine);outline-offset:4px}
+.sc .st-history{list-style:none;margin:0;padding:0;display:grid;border:1px solid var(--sc-line);border-radius:14px;overflow:hidden;background:var(--sc-surface)}
+.sc .st-history:empty{display:none}
+.sc .st-history li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 14px;font-size:13px}
+.sc .st-history li+li{border-top:1px solid var(--sc-divider)}
 .sc .st-history .st-htitle{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
 .sc .st-history time{font-size:12px;color:var(--sc-muted)}
 .sc .st-history .st-delta{font-weight:700;text-align:right;font-variant-numeric:tabular-nums;align-self:start}
@@ -430,6 +607,27 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
 .sc .st-pos{color:var(--sc-good)}
 .sc .st-hfilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .sc .st-hfilters .sh-field{display:grid;min-width:0}
+@media(min-width:761px){.sc .st-stats{--sc-metric-cols:5}.sc .st-kv{--sc-kv-label:160px}}
+.sc .st-product{container-type:inline-size}
+@container (max-width:720px){
+  .sc .st-product-head{grid-template-columns:48px minmax(0,1fr)}
+  .sc .st-thumb{width:48px;height:60px}
+  .sc .st-nums{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 8px}
+  .sc .st-nums b{font-size:16px}
+  .sc .st-pactions{grid-column:1/-1;justify-content:stretch}
+  .sc .st-pactions .sc-btn{flex:1 1 0;padding-inline:10px}
+  .sc .st-table thead{display:none}
+  .sc .st-table,.sc .st-table tbody{display:block}
+  .sc .st-table tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px 8px;padding:11px 0;border-bottom:1px solid var(--sc-divider)}
+  .sc .st-table tbody tr:last-child{border-bottom:0}
+  .sc .st-table td{padding:0;border:0;text-align:left;white-space:normal;min-width:0}
+  .sc .st-table td:nth-child(1){grid-column:1/4;font-weight:700;overflow-wrap:anywhere}
+  .sc .st-table td:nth-child(8){grid-column:4/6;grid-row:1;justify-self:end}
+  .sc .st-table td:nth-child(2){grid-column:1/-1;font-size:12px;color:var(--sc-muted);margin-bottom:4px;overflow-wrap:anywhere}
+  .sc .st-table td[data-label]{display:flex;flex-direction:column}
+  .sc .st-table td[data-label]::before{content:attr(data-label);font-size:11px;font-weight:600;color:var(--sc-muted)}
+}
+@container (max-width:360px){.sc .st-nums{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}}
 @media(max-width:960px){.sc .st-hfilters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){
   .sc .st-menu-btn{display:inline-flex}
@@ -437,29 +635,12 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
   .sc .st-head-actions{width:100%;justify-content:stretch}
   .sc .st-head-actions .sc-btn{flex:1 1 0;white-space:nowrap;padding-inline:10px}
   .sc .st-head-actions .sc-btn--icon{flex:none}
-  .sc .st-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sc .st-stat:first-child{grid-column:1/-1}
-  .sc .st-stat+.st-stat{border-left:0}
-  .sc .st-stat:nth-child(n+2){border-top:1px solid var(--sc-line)}
-  .sc .st-stat:nth-child(odd):not(:first-child){border-left:1px solid var(--sc-line)}
   .sc .st-toolbar{flex-wrap:wrap}
   .sc .st-toolbar .sc-search{flex:1 1 100%}
   .sc .st-toolbar select{flex:1 1 100%;width:100%}
-  .sc .st-product-head{grid-template-columns:48px minmax(0,1fr);padding:12px}
-  .sc .st-thumb{width:48px;height:60px}
-  .sc .st-pactions{grid-column:1/-1}
-  .sc .st-pactions .sc-btn{flex:1 1 0}
-  .sc .st-variants{padding:4px 12px 12px}
-  .sc .st-stat span{white-space:normal}
-  .sc .st-table thead{display:none}
-  .sc .st-table,.sc .st-table tbody{display:block}
-  .sc .st-table tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px 8px;padding:10px 0;border-bottom:1px solid var(--sc-line)}
-  .sc .st-table td{padding:0;border:0;text-align:left;white-space:normal;min-width:0}
-  .sc .st-table td:nth-child(1){grid-column:1/4;font-weight:700;overflow-wrap:anywhere}
-  .sc .st-table td:nth-child(8){grid-column:4/6;grid-row:1;justify-self:end}
-  .sc .st-table td:nth-child(2){grid-column:1/-1;font-size:12px;color:var(--sc-muted);margin-bottom:4px}
-  .sc .st-table td[data-label]{display:flex;flex-direction:column}
-  .sc .st-table td[data-label]::before{content:attr(data-label);font-size:11px;font-weight:600;color:var(--sc-muted)}
+  .sc .st-product-head{padding:14px}
+  .sc .st-variants{padding:4px 14px 12px}
   .sc .st-dialog{width:100%}
   .sc .st-editor-top{grid-template-columns:1fr}
   .sc .st-row{grid-template-columns:minmax(0,1fr) 112px;gap:6px 10px;padding:10px 12px}
@@ -469,13 +650,13 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
   .sc .sc-dialog-foot.st-foot{flex-wrap:wrap}
   .sc .sc-dialog-foot.st-foot .st-foot-sum{flex:1 1 100%}
   .sc .sc-dialog-foot.st-foot .sc-btn{flex:1 1 0}
-  .sc .st-kv{grid-template-columns:minmax(0,120px) minmax(0,1fr)}
 }
 @media(max-width:380px){
-  .sc .st-stat{padding:10px}
-  .sc .st-stat strong{font-size:22px}
   .sc .st-hfilters{grid-template-columns:1fr}
   .sc .st-row{grid-template-columns:minmax(0,1fr) 96px}
+  .sc .st-product-head{padding:12px 11px}
+  .sc .st-variants{padding-inline:11px}
+  .sc .st-nums b{font-size:15px}
 }
 </style>
 <script>
@@ -619,7 +800,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 </style>
 </head>
-<body class="sc scx-on scx-m-stock">
+<body class="sc sc-7d scx-on scx-m-stock">
 <aside class="scx-rail" aria-label="Seller Center"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-overview/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Overview</a><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="../seller-products/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-reviews/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="../seller-settings/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></aside><header class="scx-top"><button type="button" class="scx-btn scx-menu" aria-label="Open Seller Center menu" aria-haspopup="dialog" aria-controls="scxDrawer" aria-expanded="false"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H16"/></svg></button><div class="scx-mini" aria-hidden="true">ARABISTA</div><div class="scx-crumb">Seller Center <svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><strong>Stock</strong></div><a class="scx-btn scx-site" href="../" aria-label="Open customer website"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Customer site</span></a></header>
 <div class="sc-shell">
   <aside class="sc-sidebar" aria-label="Seller Center">
@@ -654,7 +835,6 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
     <header class="sc-page-head">
       <div>
-        <div class="sc-eyebrow">Inventory</div>
         <h1 class="sc-title">Stock</h1>
         <p class="sc-subtitle">Available = physical − reserved − committed − safety.</p>
       </div>
@@ -666,24 +846,24 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
       </div>
     </header>
 
-    <div class="st-banner" id="recoveryBanner" data-tone="danger" hidden>
+    <div class="sc-banner" id="recoveryBanner" data-tone="danger" hidden>
       <div><strong>A stock save did not finish</strong><span id="recoveryBannerBody">Stock changes are paused until it is resolved.</span></div>
       <button type="button" class="sc-btn" id="btnRecovery" aria-haspopup="dialog">Resolve</button>
     </div>
-    <div class="st-banner" id="dispatchBanner" data-tone="warning" hidden>
+    <div class="sc-banner" id="dispatchBanner" data-tone="warning" hidden>
       <div><strong id="dispatchTitle">Booked shipments still hold stock</strong><span id="dispatchBody"></span></div>
       <button type="button" class="sc-btn" id="btnDispatch">Update stock</button>
     </div>
-    <div class="st-banner" id="writesBanner" hidden>
+    <div class="sc-banner" id="writesBanner" hidden>
       <div><strong>Stock changes are switched off</strong><span>You can still view stock and history.</span></div>
     </div>
 
-    <div class="st-stats" role="group" aria-label="Stock summary">
-      <button type="button" class="st-stat" data-filter="ALL"><strong id="sumAvailable">–</strong><span>Available to sell</span></button>
-      <button type="button" class="st-stat" data-filter="RESERVED"><strong id="sumReserved">–</strong><span>Reserved (unpaid)</span></button>
-      <button type="button" class="st-stat" data-filter="COMMITTED"><strong id="sumCommitted">–</strong><span>Committed (paid, unshipped)</span></button>
-      <button type="button" class="st-stat" data-filter="LOW" id="statLow"><strong id="sumLow">–</strong><span>Low-stock variants</span></button>
-      <button type="button" class="st-stat" data-filter="OUT" id="statOut"><strong id="sumOut">–</strong><span>Out-of-stock variants</span></button>
+    <div class="sc-metrics st-stats" role="group" aria-label="Stock summary">
+      <button type="button" class="sc-metric st-stat" aria-pressed="false" data-filter="ALL"><strong id="sumAvailable">–</strong><span>Available to sell</span></button>
+      <button type="button" class="sc-metric st-stat" aria-pressed="false" data-filter="RESERVED"><strong id="sumReserved">–</strong><span>Reserved (unpaid)</span></button>
+      <button type="button" class="sc-metric st-stat" aria-pressed="false" data-filter="COMMITTED"><strong id="sumCommitted">–</strong><span>Committed (paid, unshipped)</span></button>
+      <button type="button" class="sc-metric st-stat" aria-pressed="false" data-filter="LOW" id="statLow"><strong id="sumLow">–</strong><span>Low-stock variants</span></button>
+      <button type="button" class="sc-metric st-stat" aria-pressed="false" data-filter="OUT" id="statOut"><strong id="sumOut">–</strong><span>Out-of-stock variants</span></button>
     </div>
     <p class="st-substat" id="subStats" aria-live="polite"></p>
 
@@ -705,10 +885,10 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
     </div>
 
     <p class="sc-message" id="listMsg" role="status" aria-live="polite" hidden></p>
-    <div class="st-resultline"><span id="resultLine" aria-live="polite"></span><span id="updatedAt"></span></div>
-    <div class="sh-skel" id="skeleton" aria-hidden="true" style="display:grid;gap:10px">
-      <div class="sc-panel"><div class="sc-skeleton" style="width:40%"></div><div class="sc-skeleton" style="width:70%;margin-top:10px"></div></div>
-      <div class="sc-panel"><div class="sc-skeleton" style="width:35%"></div><div class="sc-skeleton" style="width:60%;margin-top:10px"></div></div>
+    <div class="sc-resultline"><span id="resultLine" aria-live="polite"></span><span id="updatedAt"></span></div>
+    <div class="st-skel" id="skeleton" aria-hidden="true">
+      <div class="sc-panel"><div class="sc-skeleton" style="width:40%"></div><div class="sc-skeleton" style="width:70%"></div></div>
+      <div class="sc-panel"><div class="sc-skeleton" style="width:35%"></div><div class="sc-skeleton" style="width:60%"></div></div>
     </div>
     <ul class="st-list" id="productList" aria-label="Products"></ul>
     <div class="st-more" id="moreWrap" hidden><button type="button" class="sc-btn sc-btn--outline" id="btnMore">Show more products</button></div>
@@ -718,7 +898,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 <dialog class="sc-dialog sc-drawer" id="navDialog" aria-labelledby="navTitle">
   <div class="sc-dialog-head"><h2 id="navTitle">Seller Center</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseNav" aria-label="Close menu">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseNav" aria-label="Close menu"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <nav class="sc-dialog-body sc-nav" aria-label="Seller Center sections">
     <a class="sc-nav-item" href="../seller-orders/">Orders</a>
     <a class="sc-nav-item" href="../seller-chat/">Chat</a>
@@ -735,14 +915,14 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 <dialog class="sc-dialog st-dialog" id="editDialog" aria-labelledby="editTitle">
   <div class="sc-dialog-head"><h2 id="editTitle">Edit stock</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseEdit" aria-label="Close stock editor">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseEdit" aria-label="Close stock editor"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sc-dialog-body" id="editBody"></div>
   <div class="sc-dialog-foot st-foot" id="editFoot"></div>
 </dialog>
 
 <dialog class="sc-dialog st-dialog" id="historyDialog" aria-labelledby="historyTitle">
   <div class="sc-dialog-head"><h2 id="historyTitle">Movement history</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseHistory" aria-label="Close history">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseHistory" aria-label="Close history"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sc-dialog-body">
     <div class="st-hfilters">
       <div class="sh-field"><label class="sc-label" for="hProduct">Product</label><select id="hProduct" class="sc-field"></select></div>
@@ -756,7 +936,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
       <div class="sh-field"><label class="sc-label" for="hFrom">From (Malaysia)</label><input type="date" id="hFrom" class="sc-field"></div>
       <div class="sh-field"><label class="sc-label" for="hTo">To (Malaysia)</label><input type="date" id="hTo" class="sc-field"></div>
     </div>
-    <p class="st-explain">Only recorded movements are shown. Checkout holds and payment commitments move units between reserved and committed without changing physical stock; reservation expiry is not recorded as a movement yet.</p>
+    <p class="sc-note">Only recorded movements are shown. Checkout holds and payment commitments move units between reserved and committed without changing physical stock; reservation expiry is not recorded as a movement yet.</p>
     <p class="sc-message" id="historyMsg" role="status" aria-live="polite" hidden></p>
     <ul class="st-history" id="historyList" aria-label="Stock movements"></ul>
     <div class="st-more"><button type="button" class="sc-btn sc-btn--outline" id="btnHistoryMore" hidden>Load more</button></div>
@@ -765,7 +945,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 <dialog class="sc-dialog" id="recoveryDialog" aria-labelledby="recoveryTitle" style="max-width:620px">
   <div class="sc-dialog-head"><h2 id="recoveryTitle">Interrupted stock save</h2>
-    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon" id="btnCloseRecovery" aria-label="Close">×</button></div>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseRecovery" aria-label="Close"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sc-dialog-body" id="recoveryBody"></div>
   <div class="sc-dialog-foot" id="recoveryFoot"></div>
 </dialog>
@@ -940,7 +1120,7 @@ function createOperation(){
   /* ------------------------------ overview ------------------------------ */
   STATUS.forEach(function (s) {
     $('statusTabs').appendChild(el('button', { type: 'button', class: 'sc-tab', 'data-status': s[0], 'aria-pressed': 'false' },
-      [s[1], el('span', { class: 'st-tab-count', 'data-count': s[0] })]));
+      [s[1], el('span', { class: 'sc-count', 'data-count': s[0] })]));
   });
   function syncControls() {
     $('txtSearch').value = state.q;
@@ -1233,7 +1413,17 @@ function createOperation(){
     }
     clearDraft();
     state.edit = null;
-    $('editDialog').close();
+    closeEditDialog(ed);
+  }
+  function closeEditDialog(ed) {
+    var dlg = $('editDialog');
+    if (ed.trigger && !ed.trigger.isConnected) {
+      dlg.addEventListener('close', function () {
+        var again = document.querySelector('[data-edit="' + CSS.escape(ed.product.product_id) + '"]');
+        if (again && !again.disabled) again.focus();
+      }, { once: true });
+    }
+    dlg.close();
   }
   $('btnCloseEdit').addEventListener('click', closeEditor);
   $('editDialog').addEventListener('cancel', function (e) { e.preventDefault(); closeEditor(); });
@@ -1278,10 +1468,10 @@ function createOperation(){
       el('div', { class: 'sh-field' }, [el('label', { class: 'sc-label', for: 'edReason', text: 'Reason' }), reasonSel]),
       el('div', { class: 'sh-field' }, [el('label', { class: 'sc-label', for: 'edNote', text: 'Note' }), note])
     ]);
-    var explain = el('p', { class: 'st-explain', text: ed.mode === 'SET'
+    var explain = el('p', { class: 'sc-note', text: ed.mode === 'SET'
       ? 'Stocktake sets physical units to what you counted. Reserved, committed and safety stock stay as they are.'
       : (ed.mode === 'ADD' ? 'Adds physical units, for example a new delivery.' : 'Removes physical units sold elsewhere, damaged or lost. Units already reserved or paid for cannot be deducted.') });
-    var explain2 = el('p', { class: 'st-explain', text: 'Seller Products sets the available quantity; Stock changes physical units. Both update the same inventory.' });
+    var explain2 = el('p', { class: 'sc-note', text: 'Seller Products sets the available quantity; Stock changes physical units. Both update the same inventory.' });
 
     var filters = el('div', { class: 'st-filters' }, p.groups.map(function (g, gi) {
       var sel = el('select', { class: 'sc-field', 'data-gfilter': String(gi), id: 'edG' + gi }, [el('option', { value: '', text: 'All ' + g.label.toLowerCase() })]
@@ -1464,6 +1654,7 @@ function createOperation(){
     ed.step = 'edit';
     ed.preview = null;
     renderEditor(message);
+    focusEditStep();
   }
 
   async function reviewChanges(btn) {
@@ -1519,7 +1710,8 @@ function createOperation(){
     });
     var msg = el('p', { class: 'sc-message', id: 'edMsg', role: 'status', 'aria-live': 'polite', hidden: true });
     $('editBody').replaceChildren(
-      el('dl', { class: 'st-kv' }, [
+      el('h3', { class: 'st-review-head', id: 'edReviewHead', tabindex: '-1', text: 'Review before saving' }),
+      el('dl', { class: 'sc-kv st-kv' }, [
         el('dt', { text: 'Action' }), el('dd', { text: mode.verb }),
         el('dt', { text: 'Reason' }), el('dd', { text: reasonLabel }),
         el('dt', { text: 'Note' }), el('dd', { text: ed.note.trim() || '—' }),
@@ -1527,16 +1719,28 @@ function createOperation(){
         el('dt', { text: 'Net physical' }), el('dd', { text: signed(sum.delta) }),
         el('dt', { text: 'Available' }), el('dd', { text: n(sum.available_before) + ' → ' + n(sum.available_after) })
       ]),
-      el('p', { class: 'st-explain', text: 'Saving re-checks every variant. If anything changed since this review, nothing is saved and you can review again.' }),
+      el('p', { class: 'sc-note', text: 'Saving re-checks every variant. If anything changed since this review, nothing is saved and you can review again.' }),
       el('ul', { class: 'st-review', 'aria-label': 'Changes to save' }, items),
       msg
     );
     if (errorMsg) say(msg, errorMsg, 'danger');
     $('editFoot').replaceChildren(
       el('div', { class: 'st-foot-sum', text: n(sum.changed) + ' variant' + (sum.changed === 1 ? '' : 's') + ' · net ' + signed(sum.delta) }),
-      button('Back to edit', 'sc-btn--outline', function () { ed.step = 'edit'; ed.preview = null; renderEditor(); }),
+      button('Back to edit', 'sc-btn--outline', function () { ed.step = 'edit'; ed.preview = null; renderEditor(); focusEditStep(); }),
       button('Confirm and save', '', confirmSave, { id: 'btnConfirm' })
     );
+    $('editDialog').scrollTop = 0;
+    focusInEditor($('edReviewHead'));
+  }
+
+  function focusInEditor(target) {
+    if (target && $('editDialog').open) target.focus();
+  }
+  function focusEditStep() {
+    var ed = state.edit;
+    if (!ed) return;
+    var changed = Array.prototype.find.call(document.querySelectorAll('#edMatrix .st-qty'), function (i) { return !i.disabled && ed.values[i.dataset.sku] != null; });
+    focusInEditor(changed || $('edReason'));
   }
 
   async function confirmSave(btn) {
@@ -1554,7 +1758,7 @@ function createOperation(){
         ed.values = {};
         ed.step = 'done';
         state.edit = null;
-        $('editDialog').close();
+        closeEditDialog(ed);
         say($('listMsg'), (res.duplicate ? 'Already saved earlier: ' : 'Saved: ') + count + ' variant' + (count === 1 ? '' : 's') + ' updated in ' + (ed.product.title || 'product') + '.', 'good');
         if (res.duplicate) loadOverview(true);
         return;
@@ -1571,7 +1775,7 @@ function createOperation(){
         return;
       }
       if (res && res.reason === 'confirmation_invalid') {
-        ed.step = 'edit'; ed.preview = null; renderEditor('This review expired. Review the changes again.');
+        ed.step = 'edit'; ed.preview = null; renderEditor('This review expired. Review the changes again.'); focusEditStep();
         return;
       }
       renderReview(refusal(res, 'The change was not saved.'));
@@ -1660,7 +1864,7 @@ function createOperation(){
     }[res.recommended] || '';
     var msg = el('p', { class: 'sc-message', id: 'recMsg', role: 'status', 'aria-live': 'polite', hidden: true });
     body.replaceChildren(
-      el('dl', { class: 'st-kv' }, [
+      el('dl', { class: 'sc-kv st-kv' }, [
         el('dt', { text: 'Product' }), el('dd', { text: p ? p.title : (res.product_id || '—') }),
         el('dt', { text: 'Action' }), el('dd', { text: ACTION_LABEL[res.action] || res.action || '—' }),
         el('dt', { text: 'Started' }), el('dd', { text: when(res.at) }),
@@ -1701,7 +1905,7 @@ function createOperation(){
     $('recoveryTitle').textContent = 'Interrupted shipment stock update';
     var msg = el('p', { class: 'sc-message', role: 'status', 'aria-live': 'polite', hidden: true });
     body.replaceChildren(
-      el('dl', { class: 'st-kv' }, [
+      el('dl', { class: 'sc-kv st-kv' }, [
         el('dt', { text: 'AWB' }), el('dd', { text: r.awb || '—' }),
         el('dt', { text: 'Order' }), el('dd', { text: r.order_id || '—' }),
         el('dt', { text: 'Update' }), el('dd', { text: r.dir === 'BACK' ? 'Return units (AWB cancelled)' : 'Take units out (AWB booked)' }),
@@ -1712,7 +1916,7 @@ function createOperation(){
         return el('li', {}, [el('span', { text: l.sku_id }), el('span', { class: 'st-delta', text: 'now ' + (l.current_physical == null ? '—' : n(l.current_physical)) }),
           el('small', { text: 'Expected ' + n(l.expected_before) + ' before or ' + n(l.expected_after) + ' after' })]);
       })),
-      el('p', { class: 'st-explain', text: '“Already applied” records the shipment history without changing stock. “Not applied” clears it so Update stock applies it again. Either way, correct the physical count afterwards with a Stocktake if needed.' }),
+      el('p', { class: 'sc-note', text: '“Already applied” records the shipment history without changing stock. “Not applied” clears it so Update stock applies it again. Either way, correct the physical count afterwards with a Stocktake if needed.' }),
       el('div', { class: 'sh-field' }, [el('label', { class: 'sc-label', for: 'dispAccept', text: 'Type ACCEPT to confirm' }),
         el('input', { id: 'dispAccept', class: 'sc-field', autocomplete: 'off' })]),
       msg

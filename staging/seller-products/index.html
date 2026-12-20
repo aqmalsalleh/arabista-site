@@ -342,6 +342,180 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
 }
 @media(max-width:360px){.sc-main{padding-inline:12px}.sc-mobile-bar{margin-inline:-12px;padding-inline:12px}.sc-page-head .sc-btn{padding-inline:12px}.sc-title{font-size:34px}}
   </style>
+  <style data-sc-foundation="stage7d/operations.css">
+/* Stage 7D shared presentation for operational modules (7D.1: Orders, Shipping, Stock).
+   Scoped to body.sc-7d: modules opt in with that class, the other modules are unaffected.
+   Refines the Stage 2 foundation to the approved 7A / 7C standard and adds reusable sc-* parts. */
+.sc-7d{--sc-fast:140ms;--sc-short:180ms;--sc-panel:240ms;--sc-ease:cubic-bezier(.2,.72,.24,1);
+  --sc-dim:#71655c;--sc-hover:#f0eae1;--sc-row-hover:#f9f4ec;--sc-row-press:#f4ede2;--sc-divider:#eee8df;
+  --sc-box-radius:18px;--sc-elev:0 3px 8px #3b251004;font-variant-numeric:tabular-nums}
+
+/* Page frame: the shell top bar replaces the module mobile bar. */
+.sc-7d .sc-main{padding-top:0}
+.sc-7d .sc-page-head{margin:28px 0 22px}
+.sc-7d .sc-title{font-size:clamp(36px,3.4vw,48px);line-height:1.05;letter-spacing:-.035em}
+.sc-7d .sc-subtitle{margin-top:7px;color:var(--sc-dim);font-size:13px}
+
+/* Actions */
+.sc-7d .sc-btn{padding:8px 18px;transition:background var(--sc-fast),color var(--sc-fast),border-color var(--sc-fast),box-shadow var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-btn:hover:not(:disabled){background:#5a1f32}
+.sc-7d .sc-btn--outline:hover:not(:disabled){background:var(--sc-hover);border-color:#dccfbf}
+.sc-7d .sc-btn--secondary:hover:not(:disabled){background:#e7dccc}
+.sc-7d .sc-btn--danger:hover:not(:disabled){background:#ecd9d4}
+.sc-7d .sc-btn:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-btn[aria-busy=true]{opacity:1;cursor:progress}
+.sc-7d .sc-btn--icon{padding:0;border-radius:50%}
+.sc-7d .sc-close{background:transparent;border-color:transparent;color:var(--sc-ink)!important}
+.sc-7d .sc-close .sc-icon{width:20px;height:20px}
+.sc-7d .sc-link{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:13px;font-weight:700;transition:background var(--sc-fast)}
+.sc-7d .sc-link:hover{background:#f4e9e9}
+.sc-7d .sc-copy{display:inline-flex;align-items:center;min-height:44px;min-width:44px;margin:-11px 0 -11px 4px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:12px;font-weight:700;vertical-align:middle;transition:background var(--sc-fast)}
+.sc-7d .sc-copy:hover{background:#f4e9e9}
+
+/* Fields, search and filters */
+.sc-7d .sc-field{background:#fffefa;transition:border-color var(--sc-fast),box-shadow var(--sc-fast)}
+.sc-7d .sc-field:hover:not(:disabled):not(:focus){border-color:#cbb9a6}
+.sc-7d .sc-field:focus{border-color:var(--sc-wine);outline:none;box-shadow:0 0 0 3px #702a4016}
+.sc-7d .sc-field:disabled{background:var(--sc-canvas);color:var(--sc-muted);cursor:not-allowed}
+.sc-7d .sc-field::placeholder{color:#a3968b}
+.sc-7d .sc-search .sc-field{background:var(--sc-surface)}
+.sc-7d .sc-label{font-weight:600}
+.sc-7d .sc-filter-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--sc-wine);color:#fff;font-size:11px;font-weight:700}
+.sc-7d .sc-collapsible:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+
+/* Tabs and counts */
+.sc-7d .sc-tabs{padding:2px 2px 8px;overscroll-behavior-x:contain}
+.sc-7d .sc-tab{padding:0 14px;transition:background var(--sc-fast),color var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-tab:hover:not([aria-pressed=true]):not(:disabled){background:#eee6db;color:var(--sc-ink)!important}
+.sc-7d .sc-tab:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-count{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:7px;padding:0 6px;border-radius:999px;background:#eee5d7;color:var(--sc-ink);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.sc-7d .sc-count:empty{display:none}
+.sc-7d .sc-tab[aria-pressed=true] .sc-count{background:#ffffff2b;color:#fff}
+
+/* Status, panels and feedback */
+.sc-7d .sc-tag{font-size:11px;font-weight:600}
+.sc-7d .sc-panel{border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .sc-message[data-tone=good]:not(:empty),.sc-7d .sc-message[data-tone=danger]:not(:empty),.sc-7d .sc-message[data-tone=warning]:not(:empty){padding:10px 14px;border-radius:12px;border:1px solid;line-height:1.5}
+.sc-7d .sc-message[data-tone=good]:not(:empty){background:var(--sc-good-bg);border-color:#cfe0c8}
+.sc-7d .sc-message[data-tone=danger]:not(:empty){background:var(--sc-danger-bg);border-color:#e3c8c3}
+.sc-7d .sc-message[data-tone=warning]:not(:empty){background:var(--sc-warn-bg);border-color:#ead7bd}
+.sc-7d .sc-message:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+.sc-7d .sc-note{margin:0;font-size:12px;line-height:1.5;color:var(--sc-muted)}
+.sc-7d .sc-note[data-tone=good]{color:var(--sc-good)}
+.sc-7d .sc-note[data-tone=danger]{color:var(--sc-danger);font-weight:600}
+.sc-7d .sc-note[data-tone=warning]{color:var(--sc-warn);font-weight:600}
+.sc-7d .sc-empty{border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);padding:38px 16px;box-shadow:var(--sc-elev)}
+.sc-7d .sc-banner{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:0 0 14px;padding:14px 16px;border-radius:16px;border:1px solid #ead7bd;background:var(--sc-warn-bg);box-shadow:inset 3px 0 var(--sc-gold);font-size:13px;line-height:1.5}
+.sc-7d .sc-banner[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-banner>div{flex:1 1 260px;min-width:0}
+.sc-7d .sc-banner strong{display:block;font-size:14px;margin-bottom:2px}
+.sc-7d .sc-banner .sc-btn{flex:none}
+
+/* Summary metrics: the grid gap draws the dividers, so any count wraps cleanly. */
+.sc-7d .sc-metrics{display:grid;grid-template-columns:repeat(var(--sc-metric-cols,4),minmax(0,1fr));gap:1px;margin:0 0 14px;background:var(--sc-line);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-metric{position:relative;min-width:0;min-height:74px;padding:13px 16px;display:flex;flex-direction:column;justify-content:center;gap:3px;border:0;border-radius:0;background:var(--sc-surface);color:inherit;font:inherit;text-align:left}
+.sc-7d .sc-metric strong{font:600 24px/1.15 var(--sc-sans);letter-spacing:-.02em;color:var(--sc-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-7d .sc-metric span{font-size:12px;font-weight:600;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d button.sc-metric{cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d button.sc-metric:hover{background:#fbf7f1}
+.sc-7d button.sc-metric:active{background:var(--sc-row-press)}
+.sc-7d .sc-metric:focus-visible{outline-offset:-3px}
+.sc-7d .sc-metric[aria-pressed=true]{background:#f8efea}
+.sc-7d .sc-metric[aria-pressed=true]::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--sc-wine)}
+.sc-7d .sc-metric[aria-pressed=true] span{color:var(--sc-wine)}
+.sc-7d .sc-metric[data-alert=true] strong{color:var(--sc-danger)}
+.sc-7d .sc-resultline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-height:28px;margin:6px 2px 10px;font-size:13px;color:var(--sc-muted)}
+
+/* One list surface with divided rows, as in the 7A reference. */
+.sc-7d .sc-list{display:grid;list-style:none;margin:0;padding:0;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-list:empty{display:none}
+.sc-7d .sc-list>li+li{border-top:1px solid var(--sc-divider)}
+.sc-7d .sc-card{display:flex;align-items:stretch;gap:14px;width:100%;min-width:0;padding:14px 18px;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d .sc-card::after{content:"";flex:none;align-self:center;width:7px;height:7px;margin:0 4px 0 2px;border-top:1.6px solid #a09284;border-right:1.6px solid #a09284;transform:rotate(45deg)}
+.sc-7d .sc-card:hover{background:var(--sc-row-hover)}
+.sc-7d .sc-card:active{background:var(--sc-row-press)}
+.sc-7d .sc-card:focus-visible{outline-offset:-3px}
+.sc-7d .sc-card.is-current{background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+.sc-7d .sc-card.is-alert{box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-next{display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:999px;background:#f4e9e9;color:var(--sc-wine);font-size:12px;font-weight:700;white-space:nowrap}
+.sc-7d .sc-pager{display:flex;justify-content:center;align-items:center;gap:10px;margin:18px 0 0}
+.sc-7d .sc-pager span{min-width:104px;text-align:center;font-size:13px;color:var(--sc-muted);font-variant-numeric:tabular-nums}
+
+/* Detail sheets */
+.sc-7d .sc-section{display:grid;gap:10px;min-width:0}
+.sc-7d .sc-section+.sc-section{padding-top:18px;border-top:1px solid var(--sc-line)}
+.sc-7d .sc-section h3{margin:0;font:600 22px/1.2 var(--sc-serif);letter-spacing:-.01em;color:var(--sc-ink)}
+.sc-7d .sc-kv{display:grid;grid-template-columns:minmax(0,var(--sc-kv-label,150px)) minmax(0,1fr);gap:8px 16px;margin:0;font-size:13px}
+.sc-7d .sc-kv dt{color:var(--sc-muted)}
+.sc-7d .sc-kv dd{margin:0;min-width:0;overflow-wrap:anywhere;font-weight:500}
+.sc-7d .sc-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.sc-7d .sc-steps li{display:grid;gap:6px;min-width:0;font-size:11px;font-weight:700;text-align:center;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d .sc-steps li::before{content:"";height:4px;border-radius:4px;background:var(--sc-soft)}
+.sc-7d .sc-steps li.done{color:var(--sc-good)}
+.sc-7d .sc-steps li.done::before{background:var(--sc-good)}
+.sc-7d .sc-steps li.halt{color:var(--sc-danger)}
+.sc-7d .sc-steps li.halt::before{background:var(--sc-danger)}
+.sc-7d .sc-callout{display:grid;gap:10px;padding:16px;border-radius:14px;border:1px solid var(--sc-line);background:#fbf7f1;box-shadow:inset 3px 0 var(--sc-gold)}
+.sc-7d .sc-callout[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-callout[data-tone=good]{background:var(--sc-good-bg);border-color:#cfe0c8;box-shadow:inset 3px 0 var(--sc-good)}
+.sc-7d .sc-callout>strong{font-size:15px}
+.sc-7d .sc-callout>p{margin:0;font-size:13px;line-height:1.55;color:var(--sc-muted)}
+.sc-7d .sc-callout>.sc-btn{justify-self:start}
+.sc-7d .sc-timeline{display:grid;list-style:none;margin:0;padding:0}
+.sc-7d .sc-timeline li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:10px;padding-bottom:12px;font-size:13px;overflow-wrap:anywhere}
+.sc-7d .sc-timeline li>span:first-child{width:10px;height:10px;margin-top:4px;border-radius:50%;border:2px solid var(--sc-surface);background:var(--sc-line);box-shadow:0 0 0 1px var(--sc-line)}
+.sc-7d .sc-timeline li[data-tone=ok]>span:first-child{background:var(--sc-good)}
+.sc-7d .sc-timeline li[data-tone=warn]>span:first-child{background:var(--sc-gold)}
+.sc-7d .sc-timeline li[data-tone=bad]>span:first-child{background:var(--sc-danger)}
+.sc-7d .sc-timeline time{display:block;font-size:12px;color:var(--sc-muted)}
+.sc-7d .sc-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.sc-7d .sc-table th,.sc-7d .sc-table td{padding:9px 8px;border-bottom:1px solid var(--sc-divider);text-align:left}
+.sc-7d .sc-table th{font-size:12px;font-weight:700;color:var(--sc-muted)}
+.sc-7d .sc-table tbody tr:last-child td{border-bottom:0}
+
+/* Dialogs and mobile sheets: open at 240 ms, backdrop at 180 ms; closing stays immediate. */
+.sc-7d .sc-dialog{box-shadow:0 12px 60px #2b0c142b}
+.sc-7d .sc-dialog[open]{animation:sc7d-sheet-in var(--sc-panel) var(--sc-ease)}
+.sc-7d .sc-dialog[open]::backdrop{animation:sc7d-fade var(--sc-short) ease-out}
+.sc-7d .sc-dialog-head{min-height:64px;padding-block:10px}
+.sc-7d .sc-dialog-head h2{min-width:0;font-size:28px}
+.sc-7d .sc-dialog-body{gap:18px}
+.sc-7d .sc-dialog-foot{gap:12px;padding-top:14px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.sc-7d .sc-dialog-foot .sc-btn{min-height:48px}
+body.sc-7d:has(dialog.sc-dialog[open]){overflow:hidden}
+
+/* Sticky bulk actions stay above content without covering the end of the list. */
+.sc-7d .sc-batch{border-radius:var(--sc-box-radius);padding:10px 12px;box-shadow:0 8px 28px #211b191f;animation:sc7d-rise var(--sc-short) var(--sc-ease)}
+
+@keyframes sc7d-sheet-in{from{transform:translateY(25px);opacity:0}}
+@keyframes sc7d-fade{from{opacity:0}}
+@keyframes sc7d-reveal{from{transform:translateY(-4px);opacity:0}}
+@keyframes sc7d-rise{from{transform:translateY(12px);opacity:0}}
+
+@media(max-width:760px){
+  .sc-7d .sc-page-head{margin:23px 0 18px}
+  .sc-7d .sc-title{font-size:36px}
+  .sc-7d .sc-subtitle{font-size:12.5px;margin-top:5px}
+  .sc-7d .sc-metrics{--sc-metric-cols:2}
+  .sc-7d .sc-metric{min-height:68px;padding:12px 14px}
+  .sc-7d .sc-metric strong{font-size:22px}
+  .sc-7d .sc-card{padding:13px 14px;gap:12px}
+  .sc-7d .sc-kv{--sc-kv-label:120px}
+  .sc-7d .sc-callout>.sc-btn{justify-self:stretch}
+  .sc-7d .sc-dialog-head h2{font-size:26px}
+  .sc-7d .sc-batch-actions .sc-btn{padding-inline:8px;line-height:1.15}
+}
+@media(max-width:380px){
+  .sc-7d .sc-metric{padding:10px 12px}
+  .sc-7d .sc-metric strong{font-size:20px}
+  .sc-7d .sc-card{padding:12px 11px;gap:10px}
+  .sc-7d .sc-card::after{display:none}
+  .sc-7d .sc-kv{grid-template-columns:1fr;gap:0}
+  .sc-7d .sc-kv dd{margin-bottom:8px}
+}
+@media(max-width:360px){.sc-7d .sc-title{font-size:31px}}
+@media(prefers-reduced-motion:reduce){.sc-7d .sc-dialog[open]::backdrop{animation:none!important}}
+  </style>
   <style>
     :root{--ink:var(--sc-ink);--muted:var(--sc-muted);--line:var(--sc-line);--soft:var(--sc-soft);--paper:var(--sc-surface);--accent:var(--sc-wine);--good:var(--sc-good);--bad:var(--sc-danger);--gold:var(--sc-gold);--tap:var(--sc-control);--pad:16px;--bar:84px}
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -713,6 +887,143 @@ body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 v
     @media(min-width:761px){.sc .editor-actions{max-width:800px;margin-inline:auto}}
     @media(max-width:760px){.sc #app[data-view=editor] .sc-main{padding-bottom:calc(168px + env(safe-area-inset-bottom))}}
     @media(max-width:360px){.sc .editor-section-body{padding-inline:12px}.sc .editor-section-body .upload-row{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
+  </style>
+
+  <style data-sc-products="v259-7d2">
+    /* Stage 7D.2: 7A/7C interior standard on the shared 7D layer. List and SKU rows switch layout on their own width, not the viewport. */
+    .sc-7d .products-head{margin:28px 0 22px;align-items:flex-end}
+    .sc-7d .products-head .sc-title{font-size:clamp(36px,3.4vw,48px)}
+    .sc-7d .products-controls{padding:14px;gap:10px;border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+    .sc-7d .search input{transition:border-color var(--sc-fast),box-shadow var(--sc-fast)}
+    .sc-7d .search input:focus{border-color:var(--sc-wine);outline:none;box-shadow:0 0 0 3px #702a4016}
+    .sc-7d .tabs{padding:2px 2px 6px;overscroll-behavior-x:contain}
+    .sc-7d .tabs button{color:var(--sc-muted);transition:background var(--sc-fast),color var(--sc-fast),transform var(--sc-fast)}
+    .sc-7d .tabs button:hover:not([aria-selected=true]){background:#eee6db;color:var(--sc-ink)}
+    .sc-7d .tabs button:active{transform:scale(.98)}
+    .sc-7d .tabs button[aria-selected=true]{color:#fff}
+    .sc-7d #clearFilters{border-radius:10px;transition:background var(--sc-fast)}
+    .sc-7d #clearFilters:hover{background:#f4e9e9}
+    .sc-7d #listStatus{margin:6px 2px 10px}
+    .sc-7d .notice{padding:10px 14px;border:1px solid var(--sc-line);border-radius:12px;background:#fbf7f1;color:var(--sc-ink);line-height:1.5}
+    .sc-7d .notice.error{background:var(--sc-danger-bg);border-color:#e3c8c3;color:var(--sc-danger)}
+    .sc-7d .notice.success{background:var(--sc-good-bg);border-color:#cfe0c8;color:var(--sc-good)}
+    .sc-7d .notice:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+    .sc-7d .state{border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev);padding:38px 16px}
+    .sc-7d .state button{background:var(--sc-wine);border-radius:var(--sc-radius)}
+
+    /* Product list: one surface with divided rows. */
+    .sc-7d .list{gap:0;padding:0;margin:0 0 24px;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev);container:plist/inline-size}
+    .sc-7d .list>li+li{border-top:1px solid var(--sc-divider)}
+    .sc-7d .product-card{display:block;padding:14px 16px;border:0;border-radius:0;box-shadow:none;background:transparent;transition:background var(--sc-fast)}
+    .sc-7d .product-card:hover{background:var(--sc-row-hover)}
+    .sc-7d .card-main{align-items:flex-start;gap:14px}
+    .sc-7d .thumb{width:64px;height:80px;border-radius:10px}
+    .sc-7d .product-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 14px;align-items:start}
+    .sc-7d .product-identity{grid-column:1/-1}
+    .sc-7d .product-name{display:block;-webkit-line-clamp:unset;overflow:visible;margin:5px 0 2px;line-height:1.35;overflow-wrap:anywhere}
+    .sc-7d .product-metric-label{font-weight:600}
+    .sc-7d .price,.sc-7d .stock-line{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+    .sc-7d .card-actions{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px;min-width:0;margin-top:12px;padding-top:12px;border-top:1px solid var(--sc-divider)}
+    .sc-7d .card-actions button{flex:1 1 0;min-width:max-content;min-height:44px;padding:8px 14px;white-space:nowrap}
+    .sc-7d .card-actions [data-lifecycle]{flex:0 0 auto;margin-left:auto}
+    .sc-7d .card-actions [data-lifecycle=delete]{color:var(--sc-danger)!important}
+    .sc-7d .product-bulk-mode .card-actions{display:none}
+    .sc-7d .product-bulk-selected{outline:0;background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+    .sc-7d .product-bulk-pick{border-color:var(--sc-divider)}
+    .sc-7d .product-bulk-bar{background:var(--sc-surface);border-color:var(--sc-line);border-radius:var(--sc-box-radius);box-shadow:0 8px 28px #211b191f;animation:sc7d-rise var(--sc-short) var(--sc-ease)}
+    @container plist (min-width:500px){
+      .sc-7d .card-actions{justify-content:flex-end}
+      .sc-7d .card-actions button{flex:none}
+      .sc-7d .card-actions [data-lifecycle]{margin-left:0}
+    }
+    @container plist (min-width:640px){
+      .sc-7d .product-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;padding:12px 18px}
+      .sc-7d .card-main{align-items:center}
+      .sc-7d .thumb{width:56px;height:70px}
+      .sc-7d .product-body{grid-template-columns:minmax(0,1.7fr) minmax(92px,.6fr) minmax(104px,.6fr);align-items:center}
+      .sc-7d .product-identity{grid-column:auto}
+      .sc-7d .card-actions{flex-wrap:nowrap;margin:0;padding:0;border:0}
+      .sc-7d .card-actions button{flex:none}
+      .sc-7d .card-actions [data-lifecycle]{margin-left:0}
+    }
+    @container plist (min-width:640px) and (max-width:900px){
+      .sc-7d .product-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+      .sc-7d .product-identity{grid-column:1/-1}
+    }
+
+    /* Editor and price views */
+    .sc-7d .topbar{min-height:56px}
+    .sc-7d .icon-btn{transition:background var(--sc-fast)}
+    .sc-7d .icon-btn:hover{background:var(--sc-hover)}
+    .sc-7d .editor-head{padding:24px 0 18px}
+    .sc-7d .editor-heading .sc-title,.sc-7d .total-row h2{font:600 clamp(32px,3.2vw,44px)/1.05 var(--sc-serif);letter-spacing:-.03em;color:var(--sc-wine);overflow-wrap:anywhere}
+    .sc-7d #editorHeading:focus,.sc-7d #priceHeading:focus{outline:none}
+    .sc-7d #editorHeading:focus-visible,.sc-7d #priceHeading:focus-visible{outline:2px solid var(--sc-wine);outline-offset:4px;border-radius:6px}
+    .sc-7d #editorView .editor-section{border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+    .sc-7d .editor-section>summary{transition:background var(--sc-fast)}
+    .sc-7d .editor-section>summary:hover{background:var(--sc-row-hover)}
+    .sc-7d .editor-section>summary svg{transition:transform var(--sc-short) var(--sc-ease)}
+    .sc-7d .editor-section-title{font:600 21px/1.2 var(--sc-serif);letter-spacing:-.01em}
+    .sc-7d .editor-section-body .form-label{font-weight:600}
+    .sc-7d .field,.sc-7d .editor-section-body .field{background:#fffefa;border-color:#d7c9ba;transition:border-color var(--sc-fast),box-shadow var(--sc-fast)}
+    .sc-7d .field:focus,.sc-7d .editor-section-body .field:focus{border-color:var(--sc-wine);outline:none;box-shadow:0 0 0 3px #702a4016}
+    .sc-7d .field[aria-invalid=true]{border-color:var(--sc-danger);box-shadow:0 0 0 3px #8e3c3914}
+    .sc-7d #editorView :is(input,select,textarea,summary,button),.sc-7d #priceView :is(input,select,textarea,summary,button){scroll-margin:120px 0 150px}
+    .sc-7d .mini-action,.sc-7d .plain-action,.sc-7d .group-top button,.sc-7d .option-measure-trigger,.sc-7d .option-measure-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;border:1px solid var(--sc-line);border-radius:var(--sc-radius);background:var(--sc-surface);color:var(--sc-ink);font-size:13px;font-weight:700;line-height:1.25;transition:background var(--sc-fast),border-color var(--sc-fast)}
+    .sc-7d .mini-action:hover:not(:disabled),.sc-7d .plain-action:hover:not(:disabled),.sc-7d .group-top button:hover,.sc-7d .option-measure-trigger:hover,.sc-7d .option-measure-actions button:hover{background:var(--sc-hover);border-color:#dccfbf}
+    .sc-7d .group-top button,.sc-7d .option-measure-actions .danger-text{color:var(--sc-danger)}
+    .sc-7d #publishProduct{background:var(--sc-wine);border-color:var(--sc-wine);color:#fff}
+    .sc-7d #publishProduct:hover:not(:disabled){background:#5a1f32}
+    .sc-7d .variation-option-row{grid-template-columns:28px minmax(0,1fr) 58px 44px}
+    .sc-7d .group-card:not(.photos-enabled) .variation-option-row{grid-template-columns:28px minmax(0,1fr) 44px}
+    .sc-7d .option-drag,.sc-7d .option-remove{min-height:44px;min-width:28px}
+    .sc-7d .option-drag{position:relative}
+    .sc-7d .option-drag::after{content:"";position:absolute;inset:0 -8px}
+    .sc-7d .option-remove{min-width:44px;border-radius:10px;transition:background var(--sc-fast)}
+    .sc-7d .option-remove:hover{background:var(--sc-hover);color:var(--sc-danger)}
+    .sc-7d .option-photo-clear{right:45px;top:-4px;width:26px;height:26px}
+    .sc-7d .option-photo-clear::after{content:"";position:absolute;inset:-9px}
+    .sc-7d #chartImportBox summary,.sc-7d .legacy-measurements summary,.sc-7d .option-measure-panel summary{display:flex;align-items:center;min-height:44px}
+    .sc-7d .measure-table input,.sc-7d .option-measure-panel .measure-table input,.sc-7d .sku-inline-inputs input{height:44px}
+    .sc-7d .sku-inline-row{content-visibility:auto;contain-intrinsic-size:auto 112px}
+    .sc-7d .sku-inline-row strong{overflow-wrap:anywhere}
+    .sc-7d .fixed-actions{border-top:1px solid var(--sc-line);box-shadow:0 -8px 24px #211b190d;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+    .sc-7d .fixed-actions .sc-btn{min-height:48px}
+    .sc-7d .total-row{padding:24px 0 4px;align-items:flex-end}
+    .sc-7d .total-row span{font-size:13px;font-weight:600}
+    .sc-7d #priceProductIdentity{padding:0 0 14px!important;color:var(--sc-dim);overflow-wrap:anywhere}
+    .sc-7d .sku-workbench{margin:0 0 12px;padding:16px;border-color:var(--sc-line);border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+    .sc-7d .sku-metrics{gap:1px;background:var(--sc-line);border:1px solid var(--sc-line);border-radius:14px;overflow:hidden}
+    .sc-7d .sku-metric{background:var(--sc-surface);border-radius:0;padding:12px 14px;font-size:12px;font-weight:600}
+    .sc-7d .sku-metric strong{font:600 22px/1.15 var(--sc-sans);letter-spacing:-.02em}
+    .sc-7d #skuFilters>summary,.sc-7d #skuPendingDetails>summary{display:flex;align-items:center;min-height:44px;color:var(--sc-wine);font-weight:700;cursor:pointer}
+    .sc-7d .sku-filter-summary{min-height:44px}
+    .sc-7d .batch-panel{margin:0 0 12px;padding:18px;border-color:var(--sc-line);border-radius:var(--sc-box-radius);background:#fbf7f1;box-shadow:inset 3px 0 var(--sc-gold)}
+    .sc-7d .batch-panel:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+    .sc-7d .batch-panel h3{font:600 22px/1.2 var(--sc-serif)}
+    .sc-7d .batch-actions button{min-height:48px;border-radius:var(--sc-radius)}
+    .sc-7d #skuCards{display:grid;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev);container:skus/inline-size}
+    .sc-7d #skuCards:empty{display:none}
+    .sc-7d #skuCards>.empty-block{margin:12px;border-radius:12px}
+    .sc-7d .sku-card{margin:0;padding:14px 16px;border:0;border-radius:0;content-visibility:auto;contain-intrinsic-size:auto 176px;transition:background var(--sc-fast)}
+    .sc-7d .sku-card+.sku-card{border-top:1px solid var(--sc-divider)}
+    .sc-7d .sku-card[data-pending=true]{background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+    .sc-7d .sku-card>.helper{margin:-4px 0 10px;font-size:12px;overflow-wrap:anywhere}
+    .sc-7d .sku-inputs label{font-size:12px;font-weight:600;color:var(--sc-muted)}
+    .sc-7d .subtle-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:var(--sc-danger-bg);color:var(--sc-danger);font-size:11px;font-weight:600}
+    .sc-7d .subtle-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+    .sc-7d .subtle-chip.good-chip{background:var(--sc-good-bg);color:var(--sc-good)}
+    @container skus (min-width:620px){
+      .sc-7d .sku-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,320px);column-gap:22px;align-items:center}
+      .sc-7d .sku-card>*{grid-column:1}
+      .sc-7d .sku-card>.sku-inputs{grid-column:2;grid-row:1/span 3}
+      .sc-7d .sku-card>.sku-pending{grid-column:1/-1}
+      .sc-7d .sku-card .subtle-chip{justify-self:start;margin-top:4px}
+    }
+    @media(max-width:760px){
+      .sc-7d .products-head{margin:23px 0 18px}
+      .sc-7d .editor-head{padding-top:18px}
+    }
   </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
 <script>
@@ -1090,7 +1401,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
 </style>
 </head>
-<body class="sc scx-on scx-m-products">
+<body class="sc sc-7d scx-on scx-m-products">
 <aside class="scx-rail" aria-label="Seller Center"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-overview/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Overview</a><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-reviews/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="../seller-settings/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></aside><header class="scx-top"><button type="button" class="scx-btn scx-menu" aria-label="Open Seller Center menu" aria-haspopup="dialog" aria-controls="scxDrawer" aria-expanded="false"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H16"/></svg></button><div class="scx-mini" aria-hidden="true">ARABISTA</div><div class="scx-crumb">Seller Center <svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><strong>Products</strong></div><a class="scx-btn scx-site" href="../" aria-label="Open customer website"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Customer site</span></a></header>
 <div class="page sc-shell" id="app" data-view="list">
   <div class="module-menu sc-sidebar" id="moduleMenu" hidden>
@@ -1127,7 +1438,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
   <main id="listView">
     <div class="products-head sc-page-head">
-      <div><div class="sc-eyebrow">Catalog</div><h2 class="sc-title">Products</h2><p class="sc-subtitle">Manage listings, prices and stock.</p></div>
+      <div><h2 class="sc-title">Products</h2><p class="sc-subtitle">Manage listings, prices and stock.</p></div>
       <div id="listActions"><button class="sc-btn sc-btn--outline" type="button" id="productBulkToggle" aria-pressed="false" hidden>Select</button><button class="sc-btn" type="button" id="addProduct" disabled>+ Add product</button></div>
     </div>
     <div class="products-controls sc-panel">
@@ -1159,8 +1470,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 
   <main id="editorView" hidden>
     <div class="editor-head">
-      <div class="sc-eyebrow">Catalog / Product</div>
-      <div class="editor-heading"><h2 id="editorHeading" class="sc-title">Add product</h2><span id="editorPublication" class="sc-tag">Draft</span></div>
+      <div class="editor-heading"><h2 id="editorHeading" class="sc-title" tabindex="-1">Add product</h2><span id="editorPublication" class="sc-tag">Draft</span></div>
       <p id="editorIdentity" class="sc-subtitle"></p>
       <p id="editorDraftState" class="editor-draft-state" role="status"></p>
     </div>
@@ -1320,7 +1630,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
   </main>
 
   <dialog id="categoryManagePanel" class="sc-dialog" aria-labelledby="categoryDialogTitle">
-    <div class="sc-dialog-head"><h2 id="categoryDialogTitle">Categories</h2><button type="button" id="btnCloseCategoryManage" class="sc-btn sc-btn--outline sc-btn--icon" aria-label="Close categories">×</button></div>
+    <div class="sc-dialog-head"><h2 id="categoryDialogTitle">Categories</h2><button type="button" id="btnCloseCategoryManage" class="sc-btn sc-btn--outline sc-btn--icon sc-close" aria-label="Close categories"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="sc-dialog-body">
       <div id="categoryCreateArea">
         <label class="sc-label" for="categoryNewName">New category name</label>
@@ -1343,7 +1653,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
   </dialog>
 
   <main id="priceView" hidden>
-    <div class="total-row"><h2 id="priceHeading">Price &amp; stock</h2><span id="skuCount"></span></div>
+    <div class="total-row"><h2 id="priceHeading" tabindex="-1">Price &amp; stock</h2><span id="skuCount"></span></div>
     <p class="helper" style="padding:0 var(--pad) 12px;margin:0" id="priceProductIdentity"></p>
     <section class="sku-workbench" aria-label="Price and stock overview">
       <div class="sku-metrics"><div class="sku-metric"><strong id="skuTotalMetric">0</strong>SKUs</div><div class="sku-metric"><strong id="skuStockMetric">0</strong>Available units</div><div class="sku-metric"><strong id="skuChangedMetric">0</strong>Edited SKUs</div></div>
@@ -1626,6 +1936,19 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if(view==='list' && previous!=='list'){
       requestAnimationFrame(function(){if(state.view==='list')window.scrollTo(0,state.listScroll);});
     }else if(view!==previous)window.scrollTo(0,0);
+    focusView(view,previous);
+  }
+  // The opener is hidden with the list, so focus moves with the view; it never lands on a save or publish action.
+  function focusView(view,previous) {
+    if(view===previous)return;
+    var target=view==='editor'?$('editorHeading'):view==='price'?$('priceHeading'):null;
+    if(view==='list'){
+      var back=state.returnFocus,list=$('productList');state.returnFocus=null;
+      if(back&&back.id&&list&&typeof list.querySelector==='function')target=list.querySelector('[data-product-open="'+back.view+'"][data-product-id="'+String(back.id).replace(/["\\]/g,'')+'"]');
+      if(!target||target.disabled)target=$('addProduct');
+      if(!target||target.disabled)target=$('search');
+    }
+    if(target&&typeof target.focus==='function')requestAnimationFrame(function(){if(state.view===view)target.focus({preventScroll:true});});
   }
   function changeGuard() {
     if(state.busy)return false;
@@ -1894,10 +2217,10 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     body.appendChild(priceBlock);body.appendChild(stockBlock);
     main.appendChild(thumb);main.appendChild(body);li.appendChild(main);
     var actions=node('div','card-actions');
-    var edit=node('button','sc-btn sc-btn--outline','Edit product');edit.type='button';edit.disabled=state.busy;edit.addEventListener('click',function(){openProduct(String(p.product_id),'editor',edit);});
-    var stock=node('button','sc-btn primary-quiet','Price & stock');stock.type='button';stock.disabled=state.busy;stock.addEventListener('click',function(){openProduct(String(p.product_id),'price',stock);});
+    var edit=node('button','sc-btn sc-btn--outline','Edit product');edit.type='button';edit.disabled=state.busy;edit.dataset.productOpen='editor';edit.dataset.productId=String(p.product_id);edit.addEventListener('click',function(){openProduct(String(p.product_id),'editor',edit);});
+    var stock=node('button','sc-btn primary-quiet','Price & stock');stock.type='button';stock.disabled=state.busy;stock.dataset.productOpen='price';stock.dataset.productId=String(p.product_id);stock.addEventListener('click',function(){openProduct(String(p.product_id),'price',stock);});
     if(status!=='DELETED'){actions.appendChild(edit);actions.appendChild(stock);}
-    if(state.productBulk.supported&&!state.productBulk.mode){var change=node('button','sc-btn sc-btn--outline',status==='DELETED'?'Recover':'Delete');change.type='button';change.disabled=!productBulkCanSelect();change.addEventListener('click',function(){productLifecycleSingle(p);});actions.appendChild(change);}
+    if(state.productBulk.supported&&!state.productBulk.mode){var change=node('button','sc-btn sc-btn--outline',status==='DELETED'?'Recover':'Delete');change.type='button';change.dataset.lifecycle=status==='DELETED'?'recover':'delete';change.disabled=!productBulkCanSelect();change.addEventListener('click',function(){productLifecycleSingle(p);});actions.appendChild(change);}
     li.appendChild(actions);
     if(state.productBulk)productBulkPick(li,p);
     return li;
@@ -3114,14 +3437,14 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
       if(productStatus(r.product)==='DELETED')throw new Error('Recover this product before editing.');
       state.selected=id;state.editor=r.product;state.skus=r.skus.map(function(s){return Object.assign({},s);});
       state.remoteRevision=r.product.revision;state.dirty=false;state.metaDirty=false;renderEditor();
-      state.priceBackTarget='list';show(view);if(view==='price')renderSkuCards();
+      state.priceBackTarget='list';state.returnFocus={id:id,view:view};show(view);if(view==='price')renderSkuCards();
     }catch(e){notice(errorText(e),'error');}
     finally{if(trigger)sharedUi.setButtonBusy(trigger,false);setBusy(false);}
   }
   function newProduct() {
     if(state.busy||!state.listLoaded||(state.productBulk&&state.productBulk.mode))return;
     state.selected=null;state.editor=resetEditor();state.skus=[];state.remoteRevision=null;state.uploadedRefs=new WeakMap();
-    state.dirty=false;state.metaDirty=false;renderEditor();show('editor');
+    state.dirty=false;state.metaDirty=false;state.returnFocus=null;renderEditor();show('editor');
   }
   function collectEditor() {
     var d=state.editor, title=$('productName').value.trim(),category=$('category').value,description=$('description').value.trim();
