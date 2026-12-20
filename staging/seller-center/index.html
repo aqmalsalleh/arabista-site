@@ -381,8 +381,9 @@ function setButtonBusy(button,busy,label="Working…"){
 var SCX_SESSION_KEY = 'arabista-v256-staff-session';
 /* Staff identity (token subject) that owns the Seller data kept in this tab. */
 var SCX_OWNER_KEY = SCX_SESSION_KEY + ':owner';
-var SCX_DEFAULT_NEXT = 'seller-orders/';
+var SCX_DEFAULT_NEXT = 'seller-overview/';
 var SCX_MODULES = [
+  { id: 'overview', label: 'Overview', group: 'Workspace' },
   { id: 'orders', label: 'Orders', group: 'Workspace' },
   { id: 'products', label: 'Products', group: 'Workspace' },
   { id: 'stock', label: 'Stock', group: 'Workspace' },
@@ -395,8 +396,11 @@ var SCX_MODULES = [
 ];
 /* The only query or fragment each module accepts back after sign-in (opaque ids, never URLs). */
 var SCX_RETURN_SUFFIX = {
-  orders: /^\?order=ord_ml_[a-f0-9]{16}$/,
+  orders: /^\?(?:order=ord_ml_[a-f0-9]{16}|bucket=(?:TO_PREPARE|EXCEPTION))$/,
+  products: /^\?product=[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/,
+  stock: /^\?status=(?:LOW|OUT)$/,
   chat: /^\?c=cv_[a-f0-9]{16}$/,
+  discover: /^\?status=DRAFT$/,
   settings: /^#[a-z]{4,20}$/
 };
 /* Every Seller tab key, listed exactly: the customer storefront uses look-alike keys such as
