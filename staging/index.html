@@ -2870,7 +2870,7 @@ body.c7g.is-discover #feed .post .stage.c7g-captioned .meta::before{
 }
 body.c7g.is-discover #feed .post .meta .caption{
   display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2!important;
-  align-self:flex-start;order:2;max-width:min(100%,38em);min-width:0;margin:0 0 9px!important;
+  align-self:flex-start;max-width:min(100%,38em);min-width:0;margin:9px 0 0!important;
   font:500 14px/1.4 var(--c7g-ui)!important;color:#fff!important;text-align:left;
   white-space:normal;overflow:hidden;overflow-wrap:anywhere;cursor:pointer;
   text-shadow:0 1px 3px #000b,0 1px 12px #0007;-webkit-tap-highlight-color:transparent
@@ -2897,7 +2897,7 @@ body.c7g.is-discover #feed .post .stage.c7g-captioned > .dots{
   backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 }
 body.c7g #feed .post .meta .shop-btn{pointer-events:auto;position:relative;display:inline-flex!important;align-items:center!important;gap:9px!important;
- align-self:flex-start!important;order:3;max-width:100%!important;width:auto!important;height:40px!important;min-height:40px!important;
+ align-self:flex-start!important;max-width:100%!important;width:auto!important;height:40px!important;min-height:40px!important;
  margin:0!important;padding:0 13px 0 6px!important;border-radius:11px!important;border:1px solid rgba(255,255,255,.14)!important;
  background:rgba(18,16,14,.5)!important;backdrop-filter:blur(10px) saturate(1.1);-webkit-backdrop-filter:blur(10px) saturate(1.1);
  color:var(--c7g-on-media)!important;font:600 13px/1.2 var(--c7g-ui)!important;letter-spacing:0!important;text-transform:none!important;
@@ -11245,7 +11245,6 @@ body.c7g :is(#shop .as-tools,.c7r-legacy,.c7r-edit,.c7r-dock,#identityModal.c7r-
         </section></div><div data-slot="details"><section id="product-description" class="h73-details" aria-labelledby="product-description-title">
           <h3 id="product-description-title">Details</h3>
           <div id="product-description-copy" class="h73-copy"></div>
-          <dl id="product-spec-list" class="h73-specs" hidden></dl>
         </section></div>
       </div>
     </div>
@@ -17355,7 +17354,6 @@ function closeShopDetail() {
     return options.length===1?v259BoundSet(v248Exact.ctx,length,options[0]):null;
   }
   var v259ChartHeaders=['Size','Shoulder','Bust','Sleeve','Length','Height (cm)','Weight (kg)'];
-  var v259ChartNote='Garment measurements are in inches. Height and weight are guides.';
   function v259ChartValues(label,row){
     row=row||{};
     function pair(lo,hi,otherwise){
@@ -17429,6 +17427,10 @@ function closeShopDetail() {
       rows.push({label:option.label,shoulder:row&&row.shoulder_in,bust:bust,sleeve:row&&row.sleeve_in,
         length:row&&row.length_in,match:match});
     });
+    if(!inline){
+      var title=v248X('commerce-size-guide-title');
+      if(title)title.textContent='Size guide ('+unit+')';
+    }
     var table=window.ArabistaProduct.table(rows,unit,'Size guide · '+(chosenLabel||'Length'));
     Array.prototype.forEach.call(table.tBodies[0].rows,function(tr,i){
       var option=size.options[i],code=v248XSizeCode(option.label);
@@ -17456,8 +17458,6 @@ function closeShopDetail() {
       });
     });
     var outer=v248XElement('div','product-size-table-wrap');outer.appendChild(table);host.appendChild(outer);
-    host.appendChild(v248XElement('p','product-reference-note',unit==='cm'?
-      'Garment measurements in centimetres, converted from the seller\'s inches.':'Garment measurements in inches.'));
     if(v248Exact.manualHeight!==null&&v248Exact.manualBaseSize){
       host.appendChild(v248XElement('p','product-reference-note v250-manual-fit-note',
         'Your calculated Size '+v248Exact.manualBaseSize+
@@ -18095,23 +18095,6 @@ function closeShopDetail() {
       var list=(v248Exact.galleryMedia||[]).map(function(m){return {thumb:m.url};});
       view.media(list,Math.max(0,Math.min(list.length-1,index||0)));
     }
-    function specs(){
-      var list=node('#product-spec-list');if(!list)return;
-      list.replaceChildren();
-      var rows=[],p=ctx.product,highlights=(Array.isArray(p.product_highlights)?p.product_highlights:[])
-        .map(function(t){return String(t||'').trim();}).filter(Boolean).slice(0,6);
-      if(highlights.length)rows.push(['Highlights',highlights.join(' · ')]);
-      ctx.groups.forEach(function(g){
-        var type=kind(g);
-        if(type==='length'||type==='colour')rows.push([type==='length'?'Lengths':'Colours',
-          g.options.map(function(o){return type==='length'?lengthLabel(o.label):o.label;}).join(', ')]);
-      });
-      rows.forEach(function(r){
-        var row=document.createElement('div');
-        row.appendChild(v248XElement('dt','',r[0]));row.appendChild(v248XElement('dd','',r[1]));list.appendChild(row);
-      });
-      list.hidden=!rows.length;
-    }
     // Keep a choice recoverable: when the combination has no stock, move the other
     // chosen groups to the closest purchasable SKU that contains the new option.
     function reconcile(gi){
@@ -18304,7 +18287,7 @@ function closeShopDetail() {
           if(g)group.classList.add('k-'+kind(g));
         });
       };
-      specs();refresh();media(0);
+      refresh();media(0);
       if(typeof c7hShop!=='undefined'&&c7hShop&&typeof c7hShop.observeProduct==='function'){
         unsubscribe=c7hShop.observeProduct(function(){
           if(active())view.live(c7hShop.productLiveInfo(ctx.product),code()||c.product.title||'Product');
@@ -19364,15 +19347,6 @@ function closeShopDetail() {
       oldPriceSlot.appendChild(el('small','DEMO · Original price pending Deals setup'));
       intro.appendChild(oldPriceSlot);
     }
-    var highlights = Array.isArray(product.product_highlights) ? product.product_highlights : [];
-    if (highlights.length) {
-      var featureStrip = el('div',null,'ab-highlights');
-      featureStrip.setAttribute('aria-label','Product selling points');
-      highlights.filter(function (v) { return String(v).trim(); }).slice(0,6).forEach(function (v) {
-        featureStrip.appendChild(el('span',String(v)));
-      });
-      if(featureStrip.children.length)intro.appendChild(featureStrip);
-    }
     var optionButton = button(null, 'ab-select-line');
     optionButton.setAttribute('aria-label', 'Select product variations');
     var optionText = el('span',null,'ab-select-left');
@@ -19568,7 +19542,7 @@ function closeShopDetail() {
         var table=el('table',null,'product-size-table');
         var head=document.createElement('thead'),headRow=document.createElement('tr');
         v259ChartHeaders.forEach(function(label){
-          var th=document.createElement('th');th.textContent=label;th.scope='col';headRow.appendChild(th);
+          var th=document.createElement('th');th.textContent=/^(Shoulder|Bust|Sleeve|Length)$/.test(label)?label+' (in)':label;th.scope='col';headRow.appendChild(th);
         });
         head.appendChild(headRow);table.appendChild(head);
         var tbody=document.createElement('tbody');
@@ -19580,7 +19554,6 @@ function closeShopDetail() {
         });
         table.appendChild(tbody);outer.appendChild(table);chartContent.appendChild(outer);
         outer.style.overflowX='auto';table.style.minWidth='430px';
-        chartContent.appendChild(el('p',v259ChartNote,'ab-v248-fit-note'));
       }
       managedSets.forEach(function(set,index){
         var tab=button(String(set.option_label||set.name||'Length '+(index+1)),'modern-length-tab');
@@ -21333,7 +21306,7 @@ function closeShopDetail() {
       }
       cap.addEventListener('click', toggleCap);
       cap.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleCap(); } });
-      meta.insertBefore(cap,shop);
+      meta.appendChild(cap);
     }
     stage.appendChild(meta);
 
