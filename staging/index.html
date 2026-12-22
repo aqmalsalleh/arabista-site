@@ -4056,8 +4056,8 @@ body.c7g.c7i-cart :is(.site-header,.site-tabs) button:focus-visible{outline:2px 
 #identityModal.c7r-id #identityModalNotice{margin:12px 0 0;font-size:14px;color:#71685e!important}
 #identityModal.c7r-id .cart-actions{display:block;margin-top:14px!important}
 #identityModal.c7r-id #identityModalPrimary{width:100%;min-height:54px;border:0!important;border-radius:12px!important;background:#c9aa71!important;color:#261e14!important;font:600 16px "DM Sans",sans-serif!important;box-shadow:none!important}
-#identityModal.c7r-id :is(#identityActivateAccount,.c7r-tologin){display:block!important;margin:16px auto 0!important;background:none!important;border:0!important;color:#805e27!important;font:600 14px "DM Sans",sans-serif!important;min-height:40px;text-decoration:none!important}
-#identityModal.c7r-id :is(#identityActivateAccount,.c7r-tologin)[hidden]{display:none}
+#identityModal.c7r-id :is(#identityActivateAccount,.c7r-tologin):not([hidden]){display:block!important;margin:8px auto 0!important;background:none!important;border:0!important;color:#805e27!important;font:600 14px "DM Sans",sans-serif!important;min-height:40px;text-decoration:none!important}
+#identityModal.c7r-id :is(#identityActivateAccount,.c7r-tologin)[hidden]{display:none!important}
 #identityModal.c7r-id .c7r-x{position:absolute;top:26px;right:14px;width:44px;height:44px;background:none;border:0;color:#2b241e;display:grid;place-items:center}
 @media(min-width:600px){#identityModal.c7r-id{align-items:center!important}#identityModal.c7r-id [role=dialog]{border-radius:20px!important;padding:30px 28px 26px!important}#identityModal.c7r-id [role=dialog]::before{display:none}}
 #identityModal.c7r-docked{display:none!important}
@@ -4073,10 +4073,11 @@ body.c7g.c7i-cart :is(.site-header,.site-tabs) button:focus-visible{outline:2px 
 .c7r-dock #identityForgotPassword{display:block!important;margin:10px 0 0 auto!important;color:#805e27!important;font:600 14px "DM Sans",sans-serif!important;text-decoration:none!important}
 .c7r-dock #identityForgotPassword[hidden]{display:none!important}
 .c7r-dock #identityModalNotice{margin:12px 0 0;font-size:14px;color:#71685e!important}
+:is(#identityModal.c7r-id,.c7r-dock) #identityModalNotice:empty{margin:0;min-height:0!important}
 .c7r-dock .cart-actions{display:block;margin-top:18px!important}
 .c7r-dock #identityModalPrimary{width:100%;min-height:52px;border:0!important;border-radius:12px!important;background:#c9aa71!important;color:#261e14!important;font:600 16px "DM Sans",sans-serif!important;box-shadow:none!important}
-.c7r-dock :is(#identityActivateAccount,.c7r-tologin){display:block;margin:16px auto 0;background:none;border:0;color:#805e27;font:600 14px "DM Sans",sans-serif}
-.c7r-dock :is(#identityActivateAccount,.c7r-tologin)[hidden]{display:none}
+.c7r-dock :is(#identityActivateAccount,.c7r-tologin):not([hidden]){display:block;margin:8px auto 0;background:none;border:0;color:#805e27;font:600 14px "DM Sans",sans-serif}
+.c7r-dock :is(#identityActivateAccount,.c7r-tologin)[hidden]{display:none!important}
 @media(min-width:1024px){.aj-profile[data-member=false] .aj-profile-body:has(.c7r-dock){border:0;border-left:1px solid var(--aj-line);border-radius:0;align-self:stretch;display:flex;align-items:center}}
 .c7x-sheet .c7x-options{display:flex;flex-direction:column;min-height:0}
 
@@ -4084,6 +4085,9 @@ body.c7g.c7i-cart :is(.site-header,.site-tabs) button:focus-visible{outline:2px 
 .v259c.c7c .v259c-panel{background:#fbf9f5;border-radius:22px;display:block}
 .v259c.c7c .aj-chat{position:relative;height:100%;max-height:none;font-family:"DM Sans",sans-serif}
 .v259c.c7c .aj-chat header{background:#fffdf9}
+.v259c.c7c .aj-chat header.c7c-guest>.aj-logo{display:none}
+.v259c.c7c .aj-chat header.c7c-guest>.aj-grow{text-align:center}
+.v259c.c7c .aj-chat header.c7c-guest strong{font:700 26px/1.1 "Cormorant Garamond",Georgia,serif!important;color:#805e27;letter-spacing:-.04em}
 .v259c.c7c .aj-chat header strong{font:600 18px "DM Sans",sans-serif!important;color:var(--aj-ink)}
 .v259c.c7c .aj-chat h2,.v259c.c7c .c7c-sheet h2{font-family:"Cormorant Garamond",Georgia,serif!important;font-weight:600}
 .v259c.c7c .aj-thread{display:block}
@@ -4699,7 +4703,6 @@ body.c7g :is(#shop .as-tools,.c7r-legacy,.c7r-edit,.c7r-dock,#identityModal.c7r-
         <label class="fine-print" for="identityPassword">Password</label>
         <input id="identityPassword" type="password" autocomplete="current-password" style="display:block;width:100%;margin:6px 0 10px;padding:10px;border:1px solid #e5e0d8;border-radius:10px" />
         <button type="button" id="identityForgotPassword" class="fine-print" style="display:inline-block;margin:0 0 10px;padding:0;border:0;background:none;color:#8b7a65;text-decoration:underline;cursor:pointer;font:inherit">Forgot password?</button>
-         <button type="button" id="identityActivateAccount" hidden>First order? Set up your account</button>
       </div>
       <div id="identityOtpBlock" hidden>
         <label class="fine-print" for="identityOtp">WhatsApp code</label>
@@ -4712,6 +4715,7 @@ body.c7g :is(#shop .as-tools,.c7r-legacy,.c7r-edit,.c7r-dock,#identityModal.c7r-
         <button type="button" class="action-primary" id="identityModalPrimary">Continue</button>
         <button type="button" class="action-quiet" id="identityModalDismiss">Not now</button>
       </div>
+      <button type="button" id="identityActivateAccount" hidden>First order? Set up your account</button>
     </div>
   </div>
 </main>
@@ -26032,7 +26036,13 @@ var c7rProfile=(function(){
     if(cmd==='chat'){v259Chat.open({});return}
     if(cmd==='reveal'){var p=$('identityPassword'),on=p.type==='password';p.type=on?'text':'password';b.setAttribute('aria-label',on?'Hide password':'Show password');b.setAttribute('aria-pressed',String(on));return}
     if(cmd==='idClose'){closeIdentityModal();return}
-    if(cmd==='idLogin'){openIdentityModal('login');return}
+    if(cmd==='idLogin'){
+      openIdentityModal('login');
+      var title=$('identityModalTitle');
+      if(title){title.tabIndex=-1;title.focus({preventScroll:true});}
+      if(idd)idd.scrollTop=0;
+      return;
+    }
   }
 
   // ---- Identity dialog presentation (board copy, steps and reveal), state stays with the legacy flow ----
@@ -26047,7 +26057,7 @@ var c7rProfile=(function(){
     var np=$('identityNewPassword');
     if(np){var w2=bx('c7r-reveal');np.parentNode.insertBefore(w2,np);w2.append(np)}
     closeX=ui.glyph('close','Close','idClose');closeX.classList.add('c7r-x');idd.prepend(closeX);
-    toLogin=ui.button('link c7r-tologin','Back to sign in','idLogin');idd.append(toLogin);
+    toLogin=ui.button('link c7r-tologin','Back to sign in','idLogin');toLogin.hidden=true;idd.append(toLogin);
     var notice=$('identityModalNotice');
     if(notice)new MutationObserver(present).observe(notice,{childList:true,characterData:true,subtree:true});
   }
@@ -27580,7 +27590,8 @@ var c7rProfile=(function(){
       if (els.view && els.member === member && els.owner === owner) return false;
       closeSheet();
       var hours = typeof v259Store !== 'undefined' && v259Store ? v259Store.hoursLine() : '';
-      var p = J7.chat.panel(io, { member: member, hours: hours, whatsapp: !!contactWhatsApp(), input: els.input });
+      var p = J7.chat.panel(io, { member: member, hours: member ? hours : '', whatsapp: !!contactWhatsApp(), input: els.input });
+      if(!member)p.slot('top').classList.add('c7c-guest');
       els.panel.replaceChildren(p.root);
       els.view = p.root; els.member = member; els.owner = owner;
       els.log = p.slot('log'); els.chips = p.slot('uploads'); els.ctx = p.slot('context'); els.tray = p.slot('tray');
