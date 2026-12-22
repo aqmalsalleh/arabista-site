@@ -2862,7 +2862,27 @@ body.c7g #feedStatus .coin-loader{width:44px;height:44px}
  body.c7g.is-discover #feed .post .meta,body.c7g.is-discover #feed .post.has-video .meta{position:absolute!important;
   left:max(14px,env(safe-area-inset-left,0px))!important;right:72px!important;top:auto!important;
   bottom:calc(var(--c7g-nav-h) + env(safe-area-inset-bottom,0px) + 12px)!important;padding:0!important;gap:0!important;z-index:6!important;pointer-events:none}
- body.c7g.is-discover #feed .post .meta .creator,body.c7g.is-discover #feed .post .meta .caption{display:none!important}
+ body.c7g.is-discover #feed .post .meta .creator{display:none!important}
+/* Keep the caption and bag together above the safe area, outside the mute target. */
+body.c7g.is-discover #feed .post .stage.c7g-captioned .meta::before{
+  content:"";position:absolute;inset:-62px -74px -14px calc(-2px - max(14px,env(safe-area-inset-left,0px)));
+  pointer-events:none;z-index:-1;background:linear-gradient(180deg,transparent,rgba(10,8,7,.42) 43%,rgba(10,8,7,.32) 76%,transparent)
+}
+body.c7g.is-discover #feed .post .meta .caption{
+  display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2!important;
+  align-self:flex-start;order:2;max-width:min(100%,38em);min-width:0;margin:0 0 9px!important;
+  font:500 14px/1.4 var(--c7g-ui)!important;color:#fff!important;text-align:left;
+  white-space:normal;overflow:hidden;overflow-wrap:anywhere;cursor:pointer;
+  text-shadow:0 1px 3px #000b,0 1px 12px #0007;-webkit-tap-highlight-color:transparent
+}
+body.c7g.is-discover:not(.discover-product-open) #feed .post .meta .caption{pointer-events:auto}
+body.c7g.is-discover #feed .post .meta .caption.open{
+  display:block!important;-webkit-line-clamp:unset!important;white-space:pre-line;
+  max-height:28vh;max-height:28dvh;overflow-y:auto;overscroll-behavior:contain
+}
+body.c7g.is-discover #feed .post .stage.c7g-captioned > .dots{
+  top:calc(env(safe-area-inset-top,0px) + 52px)!important;bottom:auto!important
+}
  body.c7g.is-discover #feed .post .rail{top:auto!important;right:max(6px,env(safe-area-inset-right,0px))!important;left:auto!important;
   bottom:calc(var(--c7g-nav-h) + env(safe-area-inset-bottom,0px) + 10px)!important;width:auto!important;z-index:6!important}
  body.c7g.is-discover #feed .post .stage > .dots{bottom:calc(var(--c7g-nav-h) + env(safe-area-inset-bottom,0px) + 64px)!important}
@@ -4175,8 +4195,8 @@ body.c7g #feed .post .meta .shop-btn svg{width:27px!important;height:27px!import
 #shop :is(.as-image,.as-detail),.h73 #product-gallery-track .product-gallery-slide,
 #feed .slide.c7-photo-frame,#discoverFirstArt{isolation:isolate;overflow:hidden}
 .c7-photo-frame > canvas.c7-photo-wash{
-  position:absolute;inset:-10%;width:120%;height:120%;object-fit:cover;
-  filter:blur(18px) saturate(.78);opacity:.48;pointer-events:none;z-index:-1
+  position:absolute;inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);object-fit:cover;
+  filter:blur(15px);opacity:.78;pointer-events:none;z-index:-1
 }
 #shop .as-open :is(.as-image,.as-detail)>img,
 #product-sheet.h73 #product-gallery-track .product-gallery-slide>img,
@@ -4187,7 +4207,10 @@ body.c7g #feed .post .meta .shop-btn svg{width:27px!important;height:27px!import
 #product-sheet.h73 :is(.p-thumbs img,.p-mini img,.p-thumb-summary,.p-details img){
   object-fit:contain;background-color:#f3eee5
 }
-#feed .slide.c7-photo-frame>canvas.c7-photo-wash,#discoverFirstArt>canvas.c7-photo-wash{opacity:.6}
+#shop .c7-photo-frame>canvas.c7-photo-wash{filter:blur(16px);opacity:.63}
+#feed .slide.c7-photo-frame>canvas.c7-photo-wash,#discoverFirstArt>canvas.c7-photo-wash{
+  filter:blur(18px) brightness(.65);opacity:1
+}
 
 /* Also mounted in the commerce shadow root. A focus destination is not always a control. */
 :is(.i71,.i72,.i73,.c7i-sheet,.aj7,.c7c-sheet,.vp-overlay)
@@ -16674,12 +16697,15 @@ function closeShopDetail() {
     function wash(){
       var w=photo.naturalWidth,h=photo.naturalHeight;
       if(!w||!h||photo.parentNode!==frame||frame.querySelector('.c7-photo-wash'))return;
-      var bg=document.createElement('canvas'),scale=32/Math.max(w,h);
+      // Derive each slide's backdrop from its own decoded photo at a bounded resolution.
+      var maxSide=frame.closest('.as-tile')?160:256;
+      var bg=document.createElement('canvas'),scale=Math.min(1,maxSide/Math.max(w,h));
       bg.width=Math.max(1,Math.round(w*scale));bg.height=Math.max(1,Math.round(h*scale));
       bg.className='c7-photo-wash';bg.setAttribute('aria-hidden','true');
       try{
         var context=bg.getContext('2d');
         if(!context)return;
+        context.imageSmoothingQuality='high';
         context.drawImage(photo,0,0,bg.width,bg.height);
         frame.appendChild(bg);
       }catch(_){ /* The full photo still fits on the neutral surface. */ }
@@ -21294,19 +21320,20 @@ function closeShopDetail() {
     shop.appendChild(shopLabel);
     shop.addEventListener('click', function () { openSheet(ctrl, shop); });
     meta.appendChild(shop);
-    if (!placeholder && p.caption) {
-      meta.appendChild(el('div', '@arabistaofficial', 'creator'));
-      var cap = el('p', p.caption, 'caption');
+    if (!placeholder && p.caption && p.caption.trim()) {
+      stage.classList.add('c7g-captioned');
+      var cap = el('p', p.caption.trim(), 'caption');
       cap.setAttribute('role', 'button');
       cap.tabIndex = 0;
       cap.setAttribute('aria-expanded', 'false');
       function toggleCap() {
         var open = cap.classList.toggle('open');
+        if(!open)cap.scrollTop=0;
         cap.setAttribute('aria-expanded', open ? 'true' : 'false');
       }
       cap.addEventListener('click', toggleCap);
       cap.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleCap(); } });
-      meta.appendChild(cap);
+      meta.insertBefore(cap,shop);
     }
     stage.appendChild(meta);
 
