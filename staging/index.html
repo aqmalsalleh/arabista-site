@@ -25463,6 +25463,8 @@ function c7jOn(){return typeof c7jCheckout!=='undefined'&&!!c7jCheckout}
     }
     return {
       render:render,tab:tabChanged,openOrder:openOrder,
+      // Device Back on the mobile detail runs the detail's own "My orders" command.
+      back:function(){if(!S.open||c7xWide())return false;act('list');return true},
       // Safe facts from an authorised detail response; nothing here is shown unless the response carried it.
       facts:function(order){
         var pay=order.payment||{},ship=order.shipping||{},settled=ooSettled_(ooUpper_(pay.status));
@@ -25708,6 +25710,8 @@ var c7rProfile=(function(){
   window.addEventListener('resize',function(){if(typeof tabId!=='undefined'&&tabId==='profile'){c7xPlace(tab);render()}});
   return {
     render:render,tab:tabChanged,
+    // Device Back runs the on-screen back command: a security subpage returns to Login & security, a pane to the Profile menu.
+    back:function(){if(!S.open||wide())return false;act(S.sub?'security':'home');return true},
     identity:function(){if(idd)present();if(typeof tabId!=='undefined'&&tabId==='profile')render();else if(idd&&idd.parentNode!==idm)undock()},
     signedOut:function(){S.current=null;S.sub=null;S.open=false;var cur=c7xLayer.current();if(cur&&/^profile-/.test(cur.kind))c7xLayer.close(false);park()}
   };
@@ -28219,8 +28223,8 @@ var c7rProfile=(function(){
       n=$('shopProductsView');
       if(shown(n))return {k:'shopTools',n:n,go:function(){esc(n)}};
       n=document.querySelector(':is(#orders,#profile).c7x-detail.on');
-      var b=n&&all(n,'button[data-glyph="back"]').filter(shown)[0];
-      if(b)return {k:n.id,n:b,go:function(){b.click()}};
+      var page=n&&(n.id==='orders'?c7oOn()&&c7oOrders:typeof c7rProfile!=='undefined'&&c7rProfile);
+      if(page&&page.back)return {k:n.id,n:n,go:page.back};
       return null;
     }
     function sig(t){return t?t.k+':'+(t.n&&t.n.id||t.n&&t.n.className||''):''}
