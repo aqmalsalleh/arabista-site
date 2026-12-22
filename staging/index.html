@@ -2596,11 +2596,18 @@ body.is-discover .site-tabs{z-index:45!important}
 #profile .arabista-dialled-field select:disabled{opacity:.75;background:#f7f5f1!important}
 #profile .profile-phone-row .arabista-dialled-field{min-width:0}
 @media(max-width:440px){#profile .profile-phone-row{grid-template-columns:minmax(0,1fr)}#profile .profile-code-send{width:110px;justify-self:end}}
-/* Keep the five-tab navigation visible beneath the sign-in and recovery sheets. */
-@media(max-width:680px){
-  #identityModal.v251p-auth{bottom:calc(54px + env(safe-area-inset-bottom,0px))!important}
-  #identityModal.v251p-auth>div[role="dialog"]{padding-bottom:23px!important;
-    max-height:calc(100dvh - 54px - env(safe-area-inset-bottom,0px))!important}
+/* The bottom bar varies by tab and already includes the phone's safe area. */
+@media(max-width:1023px){
+  #identityModal.v251p-auth{
+    bottom:var(--c7x-bottom,0px)!important;overflow:hidden;
+    padding-top:env(safe-area-inset-top,0px);box-sizing:border-box
+  }
+  #identityModal.v251p-auth>div[role="dialog"]{
+    box-sizing:border-box;max-height:100%!important;overflow-y:auto;overscroll-behavior:contain
+  }
+}
+@media(max-width:599px){
+  #identityModal.v251p-auth>div[role="dialog"]{padding-bottom:23px!important}
 }
 
 #orders .arabista-inline-coin,#profile .arabista-inline-coin{display:inline-flex;align-items:center;gap:9px;vertical-align:middle}
@@ -15558,6 +15565,11 @@ window.ArabistaPayment = (function () {
     if (typeof c7rOn === 'function' && c7rOn()) c7rProfile.identity();
   }
 
+  window.addEventListener('resize',function(){
+    var modal=$('identityModal');
+    if(modal&&!modal.hidden)c7xPlace(modal);
+  });
+
   function openIdentityModal(mode, opts) {
     opts = opts || {};
     var modal = $('identityModal');
@@ -15567,6 +15579,7 @@ window.ArabistaPayment = (function () {
     modal.hidden = false;
     modal.style.display = 'flex';
     modal.classList.add('v251p-auth');
+    c7xPlace(modal);
     var title = $('identityModalTitle');
     var copy = $('identityModalCopy');
     var eyebrow = $('identityModalEyebrow');
