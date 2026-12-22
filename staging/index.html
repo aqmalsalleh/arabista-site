@@ -10912,7 +10912,7 @@ body.c7g #feed .post .meta .shop-btn svg{width:27px!important;height:27px!import
 .h73 .p-opt:not(.p-swatch){flex:1 0 44px;font-size:13.5px;font-weight:500;padding:5px 4px;line-height:1.25}
 .h73 .p-choices .p-opt:not(.p-swatch)[aria-pressed=true]:not(:disabled),
 .h73 .h73-sets button[aria-pressed=true],.h73 .p-filters button[aria-pressed=true]{
-  background:var(--highlight);border-color:#ae8749;color:#674613;font-weight:700;box-shadow:none
+  background:#efdfbd;border-color:transparent;color:#5c3d11;font-weight:700;box-shadow:none
 }
 .h73 .p-opt:not(.p-swatch):disabled{color:#978f84;background:#f9f7f3}
 .h73 .p-opt:disabled::after{opacity:.72}
@@ -10961,6 +10961,7 @@ body.c7g #feed .post .meta .shop-btn svg{width:27px!important;height:27px!import
   .h73 .h73-rating .product-review-count{font-size:13px}
   .h73 [data-code],.h73 .p-live{font-size:11px}
   .h73 .p-title h2{font-size:clamp(27px,7.55vw,33px);line-height:1.09;letter-spacing:-.03em;margin-top:4px}
+  .h73 .p-title.p-long-name h2{font-size:clamp(22px,6.1vw,27px);line-height:1.12;text-wrap:balance}
   .h73 .p-price{margin-top:6px}
   .h73 .p-price strong{font-size:clamp(20px,5.5vw,23px)}
   .h73 .p-price del{font-size:13px}
@@ -11022,6 +11023,7 @@ body.c7g #feed .post .meta .shop-btn svg{width:27px!important;height:27px!import
 }
 @media(min-width:1000px){
   .h73 .p-title h2{font-size:clamp(36px,3.1vw,46px);line-height:1.06;margin:8px 0}
+  .h73 .p-title.p-long-name h2{font-size:clamp(30px,2.4vw,36px);line-height:1.1;text-wrap:balance}
   .h73 .p-price strong{font-size:26px}
   .h73 .p-title{margin-bottom:12px}
   .h73 .p-ticket{position:sticky;top:0;z-index:2;box-shadow:0 -6px 0 var(--paper)}
@@ -17912,6 +17914,7 @@ function closeShopDetail() {
       view.summary({code:code(),name:name(),price:m.price,original:m.original,thumb:thumb()});
       // Mirror the selected photo in the compact desktop summary while reading.
       var title=node('.p-title'),mini=node('.p-mini img'),small=node('.p-thumb-summary');
+      title.classList.toggle('p-long-name',title.querySelector('h2').textContent.trim().length>36);
       if(!mini){if(small)small.remove();}
       else if(!small||small.getAttribute('src')!==mini.getAttribute('src')){
         if(small)small.remove();
