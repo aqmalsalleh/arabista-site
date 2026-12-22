@@ -19,6 +19,7 @@ var SCX_MODULES = [
   { id: 'chat', label: 'Chat', group: 'Engagement' },
   { id: 'promotions', label: 'Promotions', group: 'Engagement' },
   { id: 'discover', label: 'Discover', group: 'Engagement' },
+  { id: 'live', label: 'Live Host', group: 'Engagement' },
   { id: 'reviews', label: 'Reviews', group: 'Engagement' },
   { id: 'settings', label: 'Settings', group: 'Account' }
 ];
@@ -983,6 +984,16 @@ body.sc-7d:has(dialog.sc-dialog[open]){overflow:hidden}
     .sc-7d .option-remove:hover{background:var(--sc-hover);color:var(--sc-danger)}
     .sc-7d .option-photo-clear{right:45px;top:-4px;width:26px;height:26px}
     .sc-7d .option-photo-clear::after{content:"";position:absolute;inset:-9px}
+    .sc-7d .option-name-cell{position:relative;min-width:0}
+    .sc-7d .option-name-cell .field{width:100%}
+    .sc-7d .option-swatch,.sc-7d .option-swatch-clear{display:none}
+    .sc-7d .colour-group .option-name-cell .field{padding-right:78px}
+    .sc-7d .colour-group .option-swatch{display:block;position:absolute;right:40px;top:50%;width:28px;height:28px;margin-top:-14px;border-radius:50%;border:1px dashed #b8aa9a;background:#fff;cursor:pointer}
+    .sc-7d .colour-group .option-swatch.is-set{border:2px solid #fff;box-shadow:0 0 0 1px #21181033}
+    .sc-7d .option-swatch input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+    .sc-7d .option-swatch:focus-within{outline:2px solid var(--sc-wine,#6b2438);outline-offset:2px}
+    .sc-7d .colour-group .option-swatch-clear:not([hidden]){display:grid;place-items:center;position:absolute;right:4px;top:50%;width:32px;height:32px;margin-top:-16px;border-radius:8px;font-size:18px;color:var(--muted)}
+    .sc-7d .colour-group .option-swatch-clear::after{content:"";position:absolute;inset:-6px}
     .sc-7d #chartImportBox summary,.sc-7d .legacy-measurements summary,.sc-7d .option-measure-panel summary{display:flex;align-items:center;min-height:44px}
     .sc-7d .measure-table input,.sc-7d .option-measure-panel .measure-table input,.sc-7d .sku-inline-inputs input{height:44px}
     .sc-7d .sku-inline-row{content-visibility:auto;contain-intrinsic-size:auto 112px}
@@ -1402,7 +1413,7 @@ body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inse
 </style>
 </head>
 <body class="sc sc-7d scx-on scx-m-products">
-<aside class="scx-rail" aria-label="Seller Center"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-overview/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Overview</a><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-reviews/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="../seller-settings/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></aside><header class="scx-top"><button type="button" class="scx-btn scx-menu" aria-label="Open Seller Center menu" aria-haspopup="dialog" aria-controls="scxDrawer" aria-expanded="false"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H16"/></svg></button><div class="scx-mini" aria-hidden="true">ARABISTA</div><div class="scx-crumb">Seller Center <svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><strong>Products</strong></div><a class="scx-btn scx-site" href="../" aria-label="Open customer website"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Customer site</span></a></header>
+<aside class="scx-rail" aria-label="Seller Center"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-overview/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Overview</a><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-live/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 7.5a6 6 0 0 0 0 9m8-9a6 6 0 0 1 0 9M5 4.5a10.5 10.5 0 0 0 0 15m14-15a10.5 10.5 0 0 1 0 15"/></svg>Live Host</a><a class="scx-item" href="../seller-reviews/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="../seller-settings/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></aside><header class="scx-top"><button type="button" class="scx-btn scx-menu" aria-label="Open Seller Center menu" aria-haspopup="dialog" aria-controls="scxDrawer" aria-expanded="false"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H16"/></svg></button><div class="scx-mini" aria-hidden="true">ARABISTA</div><div class="scx-crumb">Seller Center <svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><strong>Products</strong></div><a class="scx-btn scx-site" href="../" aria-label="Open customer website"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Customer site</span></a></header>
 <div class="page sc-shell" id="app" data-view="list">
   <div class="module-menu sc-sidebar" id="moduleMenu" hidden>
     <div class="sc-brand">Arabista<small>Seller Center</small></div>
@@ -2675,7 +2686,17 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     card.classList.toggle('photos-enabled',enabled);
     card.querySelectorAll('.variation-option-row').forEach(function(row){refreshOptionPhoto(card,row);});
   }
+  // Swatches apply to genuine colour variations only; other groups never show the control.
+  function isColourGroupLabel(label){return /^(colou?rs?|warna)$/i.test(String(label||'').trim());}
+  function syncColourGroup(card){card.classList.toggle('colour-group',isColourGroupLabel(card.querySelector('.variation-label').value));}
+  function optionSwatches(){
+    return optionRows().map(function(row){
+      var card=row.closest('.group-card'),group=card.querySelector('.variation-label').value.trim(),option=row.querySelector('.variation-option-name').value.trim();
+      return isColourGroupLabel(group)&&option&&row.dataset.hex?{group:group,option:option,hex:row.dataset.hex}:null;
+    }).filter(Boolean);
+  }
   function updateOptionValues(card){
+    syncColourGroup(card);
     var rows=Array.from(card.querySelectorAll('.variation-option-row'));
     card.querySelector('.variation-options').value=rows.map(function(r){return r.querySelector('.variation-option-name').value.trim();}).filter(Boolean).join(', ');
     rows.forEach(function(r){refreshOptionPhoto(card,r);syncLinkedMeasurementOption(card,r);});
@@ -2687,11 +2708,22 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if(initial&&initial.option_id)row.dataset.optionId=String(initial.option_id);
     var grip=node('button','option-drag','⋮⋮');grip.type='button';grip.setAttribute('aria-label','Drag option to reorder or press up/down arrows');
     var name=node('input','field variation-option-name');name.type='text';name.maxLength=50;name.placeholder='Enter option';name.value=initial?String(initial.label||initial.value_label||''):(value||'');name.setAttribute('aria-label','Variation option');
+    var cell=node('div','option-name-cell');cell.appendChild(name);
+    if(initial&&/^#[0-9a-f]{6}$/i.test(String(initial.hex||'')))row.dataset.hex=String(initial.hex).toLowerCase();
+    var swatch=node('label','option-swatch'),colour=node('input');colour.type='color';colour.value=row.dataset.hex||'#000000';
+    colour.setAttribute('aria-label','Swatch colour');swatch.appendChild(colour);
+    var swatchClear=node('button','option-swatch-clear','×');swatchClear.type='button';swatchClear.setAttribute('aria-label','Clear swatch colour');swatchClear.title='Show this colour as text';
+    cell.appendChild(swatch);cell.appendChild(swatchClear);
+    function paintSwatch(){var hex=row.dataset.hex||'';swatch.classList.toggle('is-set',!!hex);swatch.style.backgroundColor=hex;swatchClear.hidden=!hex;
+      colour.setAttribute('aria-label',hex?'Swatch colour '+hex+'. Change':'Choose swatch colour (optional)');}
+    colour.addEventListener('input',function(){row.dataset.hex=colour.value.toLowerCase();paintSwatch();state.dirty=true;state.metaDirty=true;});
+    swatchClear.addEventListener('click',function(){delete row.dataset.hex;paintSwatch();state.dirty=true;state.metaDirty=true;colour.focus();});
+    paintSwatch();
     var pick=node('label','option-photo'),file=node('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.setAttribute('aria-label','Variation option photo');pick.appendChild(file);
     var del=node('button','option-remove','×');del.type='button';del.setAttribute('aria-label','Remove option');
     var clear=node('button','option-photo-clear','×');clear.type='button';clear.hidden=true;
     clear.setAttribute('aria-label','Remove photo from this option');clear.title='Remove option photo only';
-    row.appendChild(grip);row.appendChild(name);row.appendChild(pick);row.appendChild(del);row.appendChild(clear);
+    row.appendChild(grip);row.appendChild(cell);row.appendChild(pick);row.appendChild(del);row.appendChild(clear);
     list.appendChild(row);
     row.dataset.initialKey=optionKey(card,row);row.dataset.measureKey=row.dataset.initialKey;
     if(card.__loadingExisting){row.__savedPhoto=claimSavedOptionPhoto(state.unmatchedVariantPhotos||[],String(row.dataset.optionId||''),row.dataset.initialKey);row.__measureSet=measurementSetForRow(card,row);}
@@ -2754,7 +2786,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     top.appendChild(label);top.appendChild(remove);card.appendChild(top);
     var hidden=node('input','variation-options');hidden.type='hidden';card.appendChild(hidden);
     card.appendChild(node('div','variation-option-list'));
-    var options=(g&&g.options||[]).map(function(o){return typeof o==='string'?o:{label:String(o.label||o.value_label||''),option_id:String(o.option_id||'')};});
+    var options=(g&&g.options||[]).map(function(o){return typeof o==='string'?o:{label:String(o.label||o.value_label||''),option_id:String(o.option_id||''),hex:String(o.hex||'')};});
     card.__loadingExisting=!!g;(options.length?options:['']).forEach(function(o){appendOptionRow(card,o);});card.__loadingExisting=false;
     hidden.value=options.map(function(o){return typeof o==='string'?o:o.label;}).join(', ');
     var add=node('button','mini-action','+ Add option');add.type='button';
@@ -2767,6 +2799,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     toggleLabel.appendChild(toggle);toggleLabel.appendChild(node('span','','Photos for this variation'));card.insertBefore(toggleLabel,card.querySelector('.variation-option-list'));
     toggle.addEventListener('change',function(){setGroupPhotos(card,toggle.checked);});setGroupPhotos(card,toggle.checked);
     card.appendChild(node('p','option-photo-note','Optional. One photo per visually different option; all matching SKUs share it. Hiding controls retains photos.'));
+    syncColourGroup(card);
     label.addEventListener('input',function(){updateOptionValues(card);});
     label.addEventListener('change',function(){if(!state.selected)try{newSkusFromGroups();}catch(e){}});
     $('variationGroups').appendChild(card);updateVariationButton();refreshChartGroups();resetChartImport();
@@ -3471,6 +3504,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if(highlights.some(function(x){return x.length>80;}))editorFieldError('productHighlights','Each selling point must be 80 characters or fewer.');
     d.product_highlights=highlights;
     d.variation_groups=groups;
+    d.option_swatches=optionSwatches();
     try{validateSizeGuide();}catch(e){editorFieldError('sizeChartFile',e.message);}
     try{d.parcel=readParcel();}catch(e){editorFieldError('parcelWeight',e.message);}
     return d;
@@ -3708,6 +3742,11 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     }
     if(JSON.stringify(p.product_highlights||[])!==JSON.stringify(intent.product_highlights||[]))
       throw new Error('Product selling points did not match saved readback.');
+    if(Array.isArray(intent.option_swatches)){
+      var wantedSwatches=intent.option_swatches.map(function(s){return JSON.stringify([s.group,s.option,s.hex]);}).sort(),gotSwatches=[];
+      (p.variation_groups||[]).forEach(function(g){(g.options||[]).forEach(function(o){if(o.hex)gotSwatches.push(JSON.stringify([String(g.label||''),String(o.label||o.value_label||''),String(o.hex)]));});});
+      if(JSON.stringify(wantedSwatches)!==JSON.stringify(gotSwatches.sort()))throw new Error('Colour swatches did not match saved readback.');
+    }
     var media=Array.isArray(p.media)?p.media:[];
     if(intent.parcel){
       var savedParcel=p.parcel||{};
@@ -4001,6 +4040,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
         short_description:request.short_description,long_description:request.long_description,
         variation_groups:request.variation_groups,media:media,
         product_highlights:request.product_highlights,
+        option_swatches:request.option_swatches||[],
         variant_media:supplemental.variant_media,size_guide:supplemental.size_guide,
         parcel:request.parcel,
         publication_status:status==='KEEP'?(request.publication_status||'DRAFT'):status,
@@ -4429,7 +4469,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
   }
 }());
 </script>
-<dialog class="scx-drawer" id="scxDrawer" aria-label="Seller Center menu"><div class="scx-drawer-head"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><button type="button" class="scx-btn" data-scx-close aria-label="Close menu"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12m0-12L6 18"/></svg></button></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-overview/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Overview</a><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-reviews/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="../seller-settings/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></dialog>
+<dialog class="scx-drawer" id="scxDrawer" aria-label="Seller Center menu"><div class="scx-drawer-head"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><button type="button" class="scx-btn" data-scx-close aria-label="Close menu"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12m0-12L6 18"/></svg></button></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-overview/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Overview</a><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-live/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 7.5a6 6 0 0 0 0 9m8-9a6 6 0 0 1 0 9M5 4.5a10.5 10.5 0 0 0 0 15m14-15a10.5 10.5 0 0 1 0 15"/></svg>Live Host</a><a class="scx-item" href="../seller-reviews/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="../seller-settings/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></dialog>
 <script data-scx-shell>(function(){
 "use strict";
 /* Stage 7B shared Seller Center core: routes, return-link validation and the tab-scoped staff session.
@@ -4447,6 +4487,7 @@ var SCX_MODULES = [
   { id: 'chat', label: 'Chat', group: 'Engagement' },
   { id: 'promotions', label: 'Promotions', group: 'Engagement' },
   { id: 'discover', label: 'Discover', group: 'Engagement' },
+  { id: 'live', label: 'Live Host', group: 'Engagement' },
   { id: 'reviews', label: 'Reviews', group: 'Engagement' },
   { id: 'settings', label: 'Settings', group: 'Account' }
 ];
