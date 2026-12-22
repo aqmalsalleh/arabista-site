@@ -4177,6 +4177,84 @@ body.c7g #feed .post .meta .shop-btn svg{width:27px!important;height:27px!import
   .v259c.c7c .aj-chat .aj-bubble{font-size:14.5px;line-height:1.45}
 }
 </style>
+<style id="customer-7k-controls">
+/* Also mounted in the commerce shadow root. A focus destination is not always a control. */
+:is(.i71,.i72,.i73,.c7i-sheet,.aj7,.c7c-sheet,.vp-overlay)
+  :is(h1,h2,h3,.i71-scroll,.i2-child,[data-summary],.vp-ticket)[tabindex="-1"]:focus,
+.vp-overlay[role=dialog]:focus,.c7c-panel[role=dialog]:focus,
+:is(.i72,.i73,.h73) dialog:focus {outline:none}
+
+/* A tap can inherit :focus-visible when an editor hands focus back to its opener.
+   Scope this to pointer use. Tab and keyboard navigation restore native focus styling. */
+@media (forced-colors:none) {
+  body.c7g[data-c7-pointer] :is(button,a[href],summary,[role=button]):focus:not([aria-invalid=true]),
+  body.c7g[data-c7-pointer] :is(.site-header,.site-tabs,#feed .post) button:focus:not([aria-invalid=true]),
+  :host([data-c7-pointer]) :is(button,a[href],summary,[role=button]):focus:not([aria-invalid=true]){
+    outline:none!important
+  }
+  :host([data-c7-pointer]) .i72 .c7j-addr:has(input:focus-visible){outline:none}
+}
+
+/* Secondary actions and option groups share the same surfaces as the product sheet. */
+body.c7g :is(.c7g-chooser-foot button,.c7g-btn-outline,.aj7 button.aj-outline,
+  .c7r-legacy .profile-code-send,.c7c-wa,#shop .as-reset,.aj-chat button.aj-offer),
+.c7i-sheet.c7i-confirm .c7i-ghost,.i72.is-wide .i2-actions button[data-do=cancel]{
+  background:#f5efe4;border-color:transparent;color:#704f21
+}
+body.c7g :is(.c7g-pieces button,.c7g-chip):not(.is-out),
+:is(.c7i-layer,.i72) .c7i-sheet .c7i-opt:not(.is-out):not(.c7i-swatch){
+  border-color:transparent;background:#f6f3ed;box-shadow:none
+}
+body.c7g :is(.c7g-pieces button,.c7g-chip):not(.is-out)[aria-pressed=true],
+:is(.c7i-layer,.i72) .c7i-sheet .c7i-opt:not(.is-out):not(.c7i-swatch)[aria-pressed=true]{
+  border-color:transparent;background:#efdfbd;color:#5c3d11;font-weight:700;box-shadow:none
+}
+.aj7.aj-orders article.aj-chosen{background:#fbf5e8;border-color:transparent;box-shadow:none}
+.i71 .i71-step,.c7i-sheet .c7i-step,.i72 .c7j-line .c7i-step,.c7x-sheet .aj-step,
+.i72 .c7j-line:not(.has-issue) .c7j-variant,.i72 .i2-address [data-contact].is-add,
+.i72 .i2-method [data-method].is-quick button,.i72.is-wide .i2-method [data-method]:not(.is-quick) button,
+.i72.is-wide .i2-choices button:not([aria-pressed=true]),.i72 .c7j-addr:not(.is-on){
+  background-color:#f7f4ee;border-color:transparent
+}
+.i72.is-wide .i2-choices button[aria-pressed=true],.i72 .c7j-addr.is-on{
+  background:#f7edd9;border-color:transparent
+}
+
+/* One boundary per input. The pointer setting inherits into the commerce shadow root. */
+@media (forced-colors:none){
+  body.c7g[data-c7-pointer]{--c7-field-outline:none}
+}
+body.c7g :is(#shop .as-tools,.c7r-legacy,.c7r-edit,.c7r-dock,#identityModal.c7r-id,
+  .v259c.c7c .aj-write,.v259c.c7c .c7c-sheet)
+  :is(input,select,textarea,#identityPhone,#identityPassword,#identityNewPassword,#identityOtp,#identityCountryCode):not([type=checkbox],[type=radio],[type=hidden],[type=file],[aria-invalid=true]),
+.i72 .i2-form :is(input:not([type=checkbox]),select):not([aria-invalid=true]),
+.i72 .i2-picker input[type=search]:not([aria-invalid=true]){
+  background-color:var(--c7-paper,#f8f6f1)!important;border-color:var(--c7-stroke,#e8e2d8)!important;
+  box-shadow:none!important
+}
+body.c7g :is(#shop .as-tools,.c7r-legacy,.c7r-edit,.c7r-dock,#identityModal.c7r-id,
+  .v259c.c7c .aj-write,.v259c.c7c .c7c-sheet)
+  :is(input,select,textarea,#identityPhone,#identityPassword,#identityNewPassword,#identityOtp,#identityCountryCode):not([type=checkbox],[type=radio],[type=file],[aria-invalid=true]):focus,
+.i72 :is(.i2-form input:not([type=checkbox]),.i2-form select,input[type=search]):focus:not([aria-invalid=true]){
+  --c7-stroke:#a4834e;--c7-paper:#fffdf9;
+  outline:var(--c7-field-outline,2px solid #86652e)!important;outline-offset:2px!important
+}
+:is(.c7i-sheet,.i72) .c7i-field,.aj7 .aj-field,.aj7 .aj-find{
+  background-color:#f8f6f1;border-color:#e8e2d8;box-shadow:none
+}
+:is(.c7i-sheet,.i72) .c7i-field:focus-within,.aj7 :is(.aj-field,.aj-find):focus-within{
+  background-color:#fffdf9;border-color:#a4834e;box-shadow:inset 0 0 0 1px #a4834e
+}
+@supports selector(:has(input:focus-visible)){
+  :is(.aj-field,.aj-find,.c7i-field):has(:is(input,select):focus-visible){
+    outline:var(--c7-field-outline,2px solid #86652e);outline-offset:2px
+  }
+}
+@media (forced-colors:active){
+  :is(.aj7,.i72,.c7i-sheet,.c7g-shop) [aria-pressed=true]{border-color:Highlight!important}
+  :is(.aj-field,.aj-find,.c7i-field):focus-within{outline:2px solid Highlight}
+}
+</style>
 </head>
 <body class="c7g">
 <div id="globalBusy" class="premium-loader" role="status" aria-live="polite" aria-label="Loading" hidden>
@@ -16562,12 +16640,30 @@ function closeShopDetail() {
     return {init:init,open:open,close:close};
   }());
 
+  // A tap may move focus several times as a sheet opens. Never blur a control
+  // to hide its focus indicator. Keyboard navigation restores it before focus moves.
+  (function customerFocusMode(){
+    var host=document.getElementById('v248ExactRefHost');
+    function pointerMode(on){
+      if(document.body.hasAttribute('data-c7-pointer')===on)return;
+      document.body.toggleAttribute('data-c7-pointer',on);
+      if(host)host.toggleAttribute('data-c7-pointer',on);
+    }
+    window.addEventListener('pointerdown',function(){pointerMode(true)},{capture:true,passive:true});
+    window.addEventListener('keydown',function(e){
+      if(/^(Tab|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown|Escape|Enter| )$/.test(e.key)
+        &&!(e.key===' '&&e.composedPath()[0]?.matches?.('input,textarea')))pointerMode(false);
+    },true);
+  }());
+
   function v248XInit(){
     if(v248Exact.shadow)return true;
     var host=$('v248ExactRefHost'),tpl=$('v248ExactReferenceTemplate');
     if(!host||!tpl)return false;
     var root=host.attachShadow({mode:'open'});
     root.appendChild(tpl.content.cloneNode(true));
+    var controls=document.getElementById('customer-7k-controls');
+    if(controls)root.appendChild(controls.cloneNode(true));
     v248Exact.host=host;v248Exact.shadow=root;
     // A lighter highlight distinguishes chart-listed manual choices from a
     // BMI-verified recommendation (the existing gold .is-fit treatment).
@@ -24178,7 +24274,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     function trap(e,scope){
       var ns=Array.from(scope.querySelectorAll('button:not(:disabled),input:not(:disabled),[tabindex="0"]')).filter(function(n){return n.getClientRects().length&&!n.closest('[inert]')});
       if(!ns.length)return;var root=scope.getRootNode(),a=root.activeElement||document.activeElement;
-      if(e.shiftKey&&(a===ns[0]||!scope.contains(a))){e.preventDefault();ns[ns.length-1].focus()}
+      if(e.shiftKey&&(a===ns[0]||a?.matches('h2[tabindex="-1"]')||!scope.contains(a))){e.preventDefault();ns[ns.length-1].focus()}
       else if(!e.shiftKey&&(a===ns[ns.length-1]||!scope.contains(a))){e.preventDefault();ns[0].focus()}
     }
     function act(which,cmd,key,button,offer){
@@ -24241,7 +24337,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       });
       dialog=d;build(d);
       (which==='bag'?shell.host:document.body).append(layer);shell.root.inert=true;
-      var f=sheet.querySelector('[data-autofocus]')||sheet.querySelector('button:not(:disabled),input');if(f)f.focus({preventScroll:true});
+      var f=sheet.querySelector('[data-autofocus]')||sheet.querySelector('h2[tabindex]')||sheet.querySelector('button:not(:disabled),input');if(f)f.focus({preventScroll:true});
       return d;
     }
     function closeDialog(restore){
@@ -24256,7 +24352,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     }
     function head(d,title){
       var h=E('header'),t=E('h2','',title),x=B('c7i-x',null,function(){closeDialog(true)});
-      t.id='c7i-dialog-title';d.sheet.setAttribute('aria-labelledby',t.id);x.setAttribute('aria-label','Close');x.append(svg('close'));h.append(t,x);return h;
+      t.id='c7i-dialog-title';t.tabIndex=-1;d.sheet.setAttribute('aria-labelledby',t.id);x.setAttribute('aria-label','Close');x.append(svg('close'));h.append(t,x);return h;
     }
     function itemCard(image,code,name,line){
       var n=E('div','c7i-item'),copy=E('div');
@@ -25342,7 +25438,7 @@ function c7jOn(){return typeof c7jCheckout!=='undefined'&&!!c7jCheckout}
   function c7xTrap(e,scope){
     var ns=Array.from(scope.querySelectorAll('button:not(:disabled),input:not(:disabled):not([type=hidden]),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex="0"],[tabindex="-1"][data-trap]')).filter(function(n){return n.getClientRects().length&&!n.closest('[inert]')});
     if(!ns.length)return;var a=document.activeElement;
-    if(e.shiftKey&&(a===ns[0]||!scope.contains(a))){e.preventDefault();ns[ns.length-1].focus()}
+    if(e.shiftKey&&(a===ns[0]||a?.matches('h2[tabindex="-1"]')||!scope.contains(a))){e.preventDefault();ns[ns.length-1].focus()}
     else if(!e.shiftKey&&(a===ns[ns.length-1]||!scope.contains(a))){e.preventDefault();ns[0].focus()}
   }
   function c7xLogo(){var n=document.createElement('span');n.className='c7x-logo';n.setAttribute('aria-hidden','true');return n}
@@ -25843,7 +25939,7 @@ var c7rProfile=(function(){
     var status=$('profile-personal-status');if(status&&lock.parentNode!==form)form.insertBefore(lock,status);
     var c=J.box('stack c7r-sheet-body',sheetHead('Edit details','closeSheet'),form);
     c7xLayer.open({label:'Edit details',kind:'profile-edit',content:c,opener:opener,cls:'c7r-edit',onclose:function(){unwatch();lock.remove();park();render()}});
-    var name=$('profile-name');if(name)name.focus({preventScroll:true});
+    // Keep initial focus on the sheet title until the shopper selects a field.
     unwatch();
     watch=new MutationObserver(function(){if(status&&/is-success/.test(status.className)){var msg=status.textContent;c7xLayer.close(true);toast(/telephone/i.test(msg)?msg:'Details saved.')}});
     if(status)watch.observe(status,{attributes:true,attributeFilter:['class']});
@@ -25856,7 +25952,7 @@ var c7rProfile=(function(){
     var c=J.box('stack c7r-sheet-body',sheetHead(title,'addressClose'),ed,remove);
     var save=ed.querySelector('button[type=submit]');if(save)save.textContent='Save address';
     c7xLayer.open({label:title,kind:'profile-address',content:c,opener:opener,cls:'c7r-edit',onclose:function(){unwatch();if(!ed.hidden)closeOwnerAddressEditor_();park();render()}});
-    var first=$('address-label');if(first)first.focus({preventScroll:true});
+    // Keep the title focused so opening an address does not summon the phone keyboard.
     unwatch();
     watch=new MutationObserver(function(){if(ed.hidden){var cur=c7xLayer.current();if(cur&&cur.kind==='profile-address')c7xLayer.close(true)}});
     watch.observe(ed,{attributes:true,attributeFilter:['hidden']});
@@ -26092,12 +26188,13 @@ var c7rProfile=(function(){
     // Stage 7H.2: the floating campaign waits for a known non-live Shop state; returning early keeps the impression.
     function withdrawPopup(){if(modal&&kind==='popup'&&!busyClaim)close()}
     function maybePopup(){if(typeof c7hShop==='undefined'||!c7hShop||!c7hShop.popupAllowed())return;if(!snap||!enabled()||modal||tabId!=='shop'||v248Exact.current&&v248Exact.current!=='closed'||($('identityModal')&&!$('identityModal').hidden))return;var candidates=(snap.campaigns||[]).filter(function(c){return c.featured&&c.state==='LIVE'&&c.popup&&c.popup.enabled&&collectable().some(function(v){return v.campaign_id===c.campaign_id})});var requested='';try{requested=new URLSearchParams(location.search).get('campaign')||''}catch(e){}var c=candidates.find(function(c){return c.campaign_id===requested})||candidates[0];if(!c)return;var k='arabista_v258_popup:'+c.campaign_id+':'+(c.popup.version||1);if(get(k))return;set(k,'1');open('popup',collectable().find(function(v){return v.campaign_id===c.campaign_id}))}
-    function keys(e){if(!modal)return;if(e.key==='Escape'){e.preventDefault();close()}if(e.key==='Tab'){var ns=Array.from(modal.querySelectorAll('button:not(:disabled),input:not(:disabled)'));if(!ns.length)return;if(e.shiftKey&&document.activeElement===ns[0]){e.preventDefault();ns.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===ns.at(-1)){e.preventDefault();ns[0].focus()}}}
+    function keys(e){if(!modal)return;if(e.key==='Escape'){e.preventDefault();close()}if(e.key==='Tab'){var ns=Array.from(modal.querySelectorAll('button:not(:disabled),input:not(:disabled)'));if(!ns.length)return;if(e.shiftKey&&(document.activeElement===modal||document.activeElement===ns[0])){e.preventDefault();ns.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===ns.at(-1)){e.preventDefault();ns[0].focus()}}}
     function close(){if(!modal)return;modal.remove();modal=null;kind='';popup=null;walletReturn=false;walletPriority=[];walletOptimize=false;document.removeEventListener('keydown',keys);if(focus&&focus.isConnected)focus.focus({preventScroll:true});focus=null}
     function open(k,v,back,priority,optimize){
       close();focus=v248Exact.shadow&&v248Exact.shadow.activeElement||document.activeElement;kind=k;popup=v||null;walletReturn=!!back;walletPriority=Array.isArray(priority)?priority:[];walletOptimize=!!optimize;message='';
       modal=E('div','vp-overlay'+(k==='popup'?' vp-gift-overlay':''));modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label',k==='popup'?'Featured voucher':k==='select'?'Manage vouchers':'My vouchers');
-      modal.onclick=function(e){if(e.target===modal)close()};document.body.append(modal);document.addEventListener('keydown',keys);paint();modal.querySelector('button')?.focus({preventScroll:true});
+      modal.onclick=function(e){if(e.target===modal)close()};document.body.append(modal);document.addEventListener('keydown',keys);paint();
+      modal.tabIndex=-1;modal.focus({preventScroll:true});
       if(k!=='popup'){if(isIdentitySignedIn()&&guest()&&!transfer)identityChanged(true);else wallet()}
     }
     function closeIcon(){var x=B('',close,'vp-close');x.setAttribute('aria-label','Close vouchers');x.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';return x}
@@ -27391,7 +27488,7 @@ var c7rProfile=(function(){
         var scope = S.sheet || panel;
         var f = Array.prototype.filter.call(scope.querySelectorAll('button,textarea,a[href],input:not([hidden])'), function (n) { return !n.disabled && n.getClientRects().length; });
         if (!f.length) return;
-        if (ev.shiftKey && document.activeElement === f[0]) { ev.preventDefault(); f[f.length - 1].focus(); }
+        if (ev.shiftKey && (document.activeElement === scope || document.activeElement === f[0] || document.activeElement === scope.querySelector('.c7c-sheet-top h2'))) { ev.preventDefault(); f[f.length - 1].focus(); }
         else if (!ev.shiftKey && document.activeElement === f[f.length - 1]) { ev.preventDefault(); f[0].focus(); }
       });
       if (window.visualViewport) {
@@ -27968,7 +28065,12 @@ var c7rProfile=(function(){
         if (origin && !S.sel.state().picked) S.sel.suggest(origin);
         renderContext(); chips(); renderLog();
         load().then(function () { S.idle = 0; schedule(4000); });
-        setTimeout(function () { els.input.focus({ preventScroll: true }); }, 30);
+        // On a phone leave the conversation visible until the shopper chooses to type.
+        if(isMobileChat())els.panel.focus({preventScroll:true});
+        else setTimeout(function () {
+          if(S.open && !S.sheet && els.member && !els.panel.contains(document.activeElement))
+            els.input.focus({preventScroll:true});
+        },30);
       } else {
         setTimeout(function () { var f = els.view.querySelector('.aj-cover button'); (f || els.panel).focus({ preventScroll: true }); }, 30);
       }
