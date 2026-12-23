@@ -23339,9 +23339,54 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     });
   });
 
+  // Bounded automatic re-check after an inconclusive payment result: one request at a time, paused while the page is
+  // hidden, never while another check runs. The server also completes the payment without this page.
+  var v259rAuto = (function () {
+    var DELAYS = [4000, 6000, 10000, 15000, 20000, 30000, 45000, 60000];
+    var MAX_CHECKS = 14, MAX_SPAN_MS = 20 * 60 * 1000;
+    var timer = 0, due = 0, checks = 0, key = '', since = 0, flow = null;
+    function keyOf() { return state.last && state.last.order_id ? state.last.order_id + '|' + state.last.checkout_id : ''; }
+    function cancel() { if (timer) clearTimeout(timer); timer = 0; due = 0; }
+    function stop() { cancel(); checks = 0; key = ''; since = 0; flow = null; }
+    function arm() {
+      if (timer || !due || document.hidden) return;
+      timer = setTimeout(fire, Math.max(500, due - Date.now()));
+    }
+    function fire() {
+      timer = 0;
+      if (!due || document.hidden) return;
+      if (keyOf() !== key || (c7pOn() && flow !== null && !c7pPayment.current(flow))) { stop(); return; }
+      if (v251ReconcileBusy || (c7pOn() && !c7pPayment.shown())) {
+        if (Date.now() - since > MAX_SPAN_MS) { stop(); return; }
+        due = Date.now() + 5000; arm(); return;
+      }
+      due = 0;
+      checks += 1;
+      v251ReconcileAfterReturn_();
+    }
+    function schedule(busy) {
+      var k = keyOf();
+      if (!k) return;
+      if (k !== key) { stop(); key = k; since = Date.now(); }
+      if (checks >= MAX_CHECKS || Date.now() - since > MAX_SPAN_MS) { cancel(); return; }
+      flow = c7pOn() ? c7pPayment.token() : null;
+      var wait = DELAYS[Math.min(checks, DELAYS.length - 1)];
+      if (busy) wait = Math.max(20000, wait * 2);
+      cancel();
+      due = Date.now() + wait + Math.floor(Math.random() * 1500);
+      arm();
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { if (timer) clearTimeout(timer); timer = 0; return; }
+      arm();
+    });
+    return { schedule: schedule, cancel: cancel, stop: stop };
+  })();
+
   function v251ReconcileAfterReturn_() {
     if (v251ReconcileBusy) return;
     if (!(window.__ARABISTA_V251_SANDBOX_CHECKOUT__ === true)) return;
+    v259rAuto.cancel();
     if (!(state.grant && state.last && state.last.order_id && state.last.checkout_id)) {
       if (c7pOn()) c7pPayment.verify();
       v251ShowCheckoutOutcome_({
@@ -23371,7 +23416,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       buyer_session_secret: state.buyerSessionSecret || undefined
     }, function (result) {
       v251ReconcileBusy = false;
-      if (c7pStale()) { if (c7pOn()) c7pPayment.refresh(); return; }
+      if (c7pStale()) { v259rAuto.stop(); if (c7pOn()) c7pPayment.refresh(); return; }
       if(typeof v258!=='undefined'&&v258)v258.paymentReturned();
       var paid = !!(result && result.ok === true &&
         result.provider_settlement_verified === true &&
@@ -23379,6 +23424,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
         result.stock_committed === true &&
         result.display_state === 'PAYMENT_VERIFIED_SETTLED');
       var c7pKind = c7pOn() ? c7pPayment.reconciled(result) : '';
+      if (paid || c7pKind === 'review' || c7pKind === 'expired' || c7pKind === 'support' || c7pKind === 'retry') v259rAuto.stop();
       if (paid) {
         state.last = Object.assign({}, state.last, result, {
           order_id: state.last.order_id,
@@ -23398,6 +23444,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
         return;
       }
       var orderText = v259OrderText_(state.last);
+      if (result && result.ok === true && (result.outcome === 'DEV_MULTILINE_DOKU_PAID_AFTER_RELEASE' || result.retry_allowed === true)) v259rAuto.stop();
       if (result && result.ok === true && result.outcome === 'DEV_MULTILINE_DOKU_PAID_AFTER_RELEASE') {
         v251ShowCheckoutOutcome_({ paid: false, title: 'Payment received late', orderText: orderText,
           message: 'DOKU reports your payment after this order\u2019s reservation ended. Our team will review it and contact you. Do not pay again.' });
@@ -23421,8 +23468,11 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
         result.provider_status === 'PENDING' ||
         result.reason === 'payment_pending' || result.outcome === 'PENDING'
       ));
-      var busy = !pending && !!(result && /rpc_threw|quota|tables_unreadable|lock_unavailable|read requests per minute/i
+      var busy = !pending && !!(result && /rpc_threw|quota|tables_unreadable|lock_unavailable|read requests per minute|verification_interrupted/i
         .test(String(result.reason || '') + ' ' + String(result.message || '')));
+      var recheck = !!(result && /retrieve_(uncertain|failed)/.test(String(result.reason || '')));
+      if (pending || busy || recheck || c7pKind === 'waiting') v259rAuto.schedule(busy);
+      else v259rAuto.stop();
       if (busy) {
         v251ShowCheckoutOutcome_({ paid: false, title: 'Still confirming your payment', orderText: orderText, checkAgain: true,
           message: 'Our system is busy right now, so your payment could not be checked yet. Nothing was lost. Wait about a minute, then check again. Do not pay again.' });
@@ -23441,7 +23491,8 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       });
     }, function () {
       v251ReconcileBusy = false;
-      if (c7pStale()) { if (c7pOn()) c7pPayment.refresh(); return; }
+      if (c7pStale()) { v259rAuto.stop(); if (c7pOn()) c7pPayment.refresh(); return; }
+      v259rAuto.schedule(true);
       if (c7pOn() && c7pPayment.reconciled(null) === 'waiting' && typeof v259Pay !== 'undefined' && v259Pay) v259Pay.setRetry(state.last, { unresolved: true });
       v251ShowCheckoutOutcome_({
         paid: false,
@@ -25439,7 +25490,7 @@ function c7jOn(){return typeof c7jCheckout!=='undefined'&&!!c7jCheckout}
       if(r&&r.ok===true&&r.order_paid===false&&r.attempt_closed===true&&r.retry_allowed===false){set(x,{result:res,expired:true});return 'expired'}
       var text=r?String(r.reason||'')+' '+String(r.message||''):'';
       var open=!r||r.ok===true||r.provider_status==='PENDING'||r.reason==='payment_pending'||
-        /rpc_threw|quota|tables_unreadable|lock_unavailable|read requests per minute|retrieve_(uncertain|failed)/i.test(text);
+        /rpc_threw|quota|tables_unreadable|lock_unavailable|read requests per minute|verification_interrupted|retrieve_(uncertain|failed)/i.test(text);
       if(open){
         set(x,{result:res.reason?res:Object.assign(res,{reason:'payment_status_uncertain'}),unresolved:true,canCheck:true,
           url:res.provider_status==='PENDING'||!r?pending:'',method:x.method});

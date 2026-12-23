@@ -1006,7 +1006,13 @@ function createOperation(){
     batch_authorization_expired: 'Batch expired before this order was booked', runner_exception: 'Interrupted — reconcile first',
     reconciled_awb_found: 'AWB found by reconcile', reconciled_not_created: 'J&T has no booking — safe to retry',
     label_not_available: 'No active AWB', label_format_invalid: 'J&T returned an invalid label',
-    label_url_refused: 'Label link not from J&T', label_too_large: 'Label file too large', jt_booking_disabled: 'J&T not configured'
+    label_url_refused: 'Label link not from J&T', label_too_large: 'Label file too large', jt_booking_disabled: 'J&T not configured',
+    internal_error: 'The request was interrupted. Nothing was booked twice — checking progress.',
+    lock_unavailable: 'Shipping is busy with another update. Try again in a moment.',
+    requeued_after_interruption: 'Interrupted before J&T was contacted — continuing automatically',
+    recovered_after_interruption: 'Recovered after an interruption',
+    interrupted_during_carrier_call: 'Interrupted during the J&T call — reconcile first',
+    interrupted_repeatedly: 'Interrupted several times before J&T — review and book again'
   };
   var ITEM_LABEL = {
     AUTHORIZED: ['Waiting', ''], CLAIMED: ['Booking…', 'warning'], BOOKED: ['Booked', 'good'], ALREADY_BOOKED: ['Already booked', 'good'],
@@ -1069,7 +1075,7 @@ function createOperation(){
     var reason = e && e.message ? String(e.message) : '';
     if (reason === 'connection_failed') return 'Connection failed. Check your network and try again.';
     if (/^http_5/.test(reason) || reason === 'apps_script_non_json') return 'The shipping service did not respond. Try again shortly.';
-    return reason ? reason.replace(/_/g, ' ') : 'Something went wrong. Try again.';
+    return reason ? REASON[reason] || reason.replace(/_/g, ' ') : 'Something went wrong. Try again.';
   }
   function refusal(res, fallback) { return (res && (res.message || reasonText(res.reason))) || fallback; }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -1358,18 +1364,37 @@ function createOperation(){
         renderPreview(res, args, 'Some orders changed since you opened this. Review the updated list and confirm again.');
         return;
       }
-      if (!res || res.ok !== true || !res.batch) throw Object.assign(new Error(refusal(res, 'Booking was refused.')), { refused: true });
-      clearSelection();
-      startBatchView(res);
+      // An accepted batch is returned even when the response itself was interrupted.
+      if (res && res.batch && (res.ok === true || res.recoverable === true)) {
+        clearSelection();
+        startBatchView(res);
+        return;
+      }
+      if (res && res.reason === 'internal_error') throw new Error('internal_error');
+      if (!res || res.ok !== true) throw Object.assign(new Error(refusal(res, 'Booking was refused.')), { refused: true });
     } catch (e) {
       if (e && e.sessionExpired) return;
       var body = $('bookBody');
       body.insertBefore(el('p', { class: 'sc-message', 'data-tone': e.refused ? 'danger' : 'warning', style: 'margin:0',
-        text: e.refused ? e.message : 'Connection lost while booking. Nothing will be booked twice — reopening the batch status.' }), body.firstChild);
-      if (!e.refused) loadList({ quiet: true, keepMessage: true });
+        text: e.refused ? e.message : 'The booking request was interrupted. Nothing will be booked twice — checking whether J&T booking started…' }), body.firstChild);
+      if (!e.refused) await resumeAcceptedBatch();
     } finally {
       state.busy = false;
       setButtonBusy(btn, false);
+    }
+  }
+  /** After an interrupted confirm, attach to the batch the server accepted (if any) instead of booking again. */
+  async function resumeAcceptedBatch() {
+    for (var i = 0; i < 3 && !state.batchId; i += 1) {
+      if (i) await sleep(2500 * i);
+      await loadList({ quiet: true, keepMessage: true });
+    }
+    if (state.batchId) {
+      clearSelection();
+      viewBatch($('btnBatchView'));
+    } else {
+      $('bookBody').insertBefore(el('p', { class: 'sc-note', style: 'margin:0',
+        text: 'No booking is running now. The list is refreshed: booked orders show their AWB, and orders still ready to book can be confirmed again safely.' }), $('bookBody').firstChild);
     }
   }
 
@@ -1431,15 +1456,19 @@ function createOperation(){
         var res;
         try {
           res = await rpc('batch_run', { batch_id: id });
+          if (res && res.ok !== true && res.recoverable === true && res.batch) {
+            if ($('bookDialog').open) renderBatch(res);
+            throw new Error('internal_error');
+          }
           failures = 0;
         } catch (e) {
           if (e && e.sessionExpired) return;
           failures += 1;
-          if (failures >= 3) {
-            if ($('bookDialog').open) $('bookBody').prepend(el('p', { class: 'sc-message', 'data-tone': 'warning', style: 'margin:0', text: 'Connection lost. Booking continues in the background; refresh later to see results.' }));
-            return;
+          if (failures === 3 && $('bookDialog').open) {
+            $('bookBody').prepend(el('p', { class: 'sc-message', 'data-tone': 'warning', style: 'margin:0', text: 'Connection is unstable. Booking continues in the background; this view keeps checking.' }));
           }
-          await sleep(3000);
+          if (failures >= 8) return;
+          await sleep(Math.min(15000, 3000 * failures));
           continue;
         }
         if (!res || res.ok !== true || !res.batch) return;
