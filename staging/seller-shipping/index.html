@@ -1450,12 +1450,21 @@ function createOperation(){
     if (state.polling || !state.batchId) return;
     state.polling = true;
     var id = state.batchId;
-    var failures = 0;
+    var failures = 0, polls = 0, started = Date.now();
     try {
       while (state.batchId === id) {
+        // Booking runs on the server. This view reads cached status and only occasionally nudges the runner,
+        // because every Google Sheets read shares one per-minute quota with checkout and booking.
+        await sleep(polls < 12 ? 5000 : 15000);
+        if (state.batchId !== id) return;
+        if (Date.now() - started > 20 * 60 * 1000) {
+          if ($('bookDialog').open) $('bookBody').prepend(el('p', { class: 'sc-note', style: 'margin:0', text: 'Booking continues in the background. Reopen this view later to see the result.' }));
+          return;
+        }
+        polls += 1;
         var res;
         try {
-          res = await rpc('batch_run', { batch_id: id });
+          res = await rpc(polls % 12 === 0 ? 'batch_run' : 'batch', { batch_id: id });
           if (res && res.ok !== true && res.recoverable === true && res.batch) {
             if ($('bookDialog').open) renderBatch(res);
             throw new Error('internal_error');
@@ -1474,7 +1483,6 @@ function createOperation(){
         if (!res || res.ok !== true || !res.batch) return;
         if ($('bookDialog').open) renderBatch(res);
         if (res.batch.pending === 0) { finishBatch(res); return; }
-        await sleep(1500);
       }
     } finally {
       state.polling = false;

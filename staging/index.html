@@ -18848,7 +18848,9 @@ function closeShopDetail() {
       if(saved&&saved.ok===false&&typeof v259Store!=='undefined'&&v259Store&&v259Store.refused(saved)){v251PurchaseBusy=false;v251SetPurchaseMessage(saved.message||'New orders are not available right now.');return;}
       if(!saved||saved.ok!==true||!saved.order_id||!saved.checkout_id){
         try{if(paymentTab&&!paymentTab.closed)paymentTab.close();}catch(e){}
-        v251SetPurchaseMessage('Order outcome could not be confirmed. Please keep this session and contact staff before retrying.');
+        // A retry reuses this order's idempotency key, so the server replays an order it already created.
+        v251PurchaseBusy=false;
+        v251SetPurchaseMessage(v259CheckoutRefusalText_(saved));
         return;
       }
       // An order may be durable even if a later attachment step fails.
@@ -18873,8 +18875,21 @@ function closeShopDetail() {
       v251StartPayment_(saved,method,false);
     },function(){
       try{if(paymentTab&&!paymentTab.closed)paymentTab.close();}catch(e){}
-      v251SetPurchaseMessage('Checkout response is uncertain. Please keep this session and contact staff before retrying.');
+      v251PurchaseBusy=false;
+      v251SetPurchaseMessage('The connection was interrupted before your order was confirmed. Try again: the same order is reused, so you will not be charged twice.');
     });
+  }
+  // Checkout refusals happen before any order, stock hold or payment exists, except ambiguous replays.
+  function v259CheckoutRefusalText_(saved){
+    var reason=String(saved&&saved.reason||'no_response').replace(/[^a-z0-9_]/gi,'').slice(0,60)||'no_response';
+    var ref=' (ref: '+reason+')';
+    if(/ambiguous|in_progress/.test(reason))
+      return 'Order outcome could not be confirmed. Please keep this session and contact staff before retrying.'+ref;
+    if(/lock|busy|unreadable|revision_conflict|timeout|interrupted|no_response/.test(reason))
+      return 'The shop is busy right now and nothing was charged. Please try again in a moment.'+ref;
+    if(/insufficient_stock|out_of_stock|stock_/.test(reason))
+      return 'An item is no longer available in that quantity. Please review your cart.'+ref;
+    return 'We could not place your order and nothing was charged. Please try again.'+ref;
   }
   // Refusals after which the saved order can safely be paid with another (or the same) method.
   var V259F_RETRYABLE={doku_create_failed:1,payment_in_progress:1,payment_channel_unavailable:1,payment_amount_below_minimum:1,
