@@ -13697,7 +13697,7 @@ window.ArabistaPayment = (function () {
         paid:['Thank you for your order',''],
         opening:[label?'Opening '+label:'Opening payment','Complete your payment'+(label?' in '+label:'')+',\nthen return to Arabista.'],
         checking:['Confirming payment','We’re waiting for confirmation.\nPlease don’t pay again.'],
-        waiting:['Still waiting for confirmation','Your payment may have gone through.\nPlease don’t pay again.'],
+        waiting:m.result?.reason==='retrieve_channel_unverified'?['Payment needs verification','We couldn’t match the payment method. Check the status or chat with us. Please don’t pay again.']:['Still waiting for confirmation','Your payment may have gone through.\nPlease don’t pay again.'],
         retry:m.result?.attempt_closed===false
           ?['Card payment unsuccessful','Close the previous card page before trying again.']
           :['Payment unsuccessful','Try again or choose another payment method.'],
@@ -13737,8 +13737,8 @@ window.ArabistaPayment = (function () {
           primary(k==='verify'?'orders':'chat',k==='verify'?'My orders':'Chat with us');
           if(k!=='verify')link('orders','My orders');
         }else{
-          if(k==='waiting'&&m.continueAllowed)link('resume','Continue open payment');
-          if(m.canCheck===true)primary('check',locked?'Checking…':'Check status');
+          if(k==='waiting'&&m.continueAllowed&&m.result?.reason!=='retrieve_channel_unverified')link('resume','Continue open payment');
+          if(m.canCheck===true)primary('check',locked?'Checking…':'Check status');if(k==='waiting'&&m.result?.reason==='retrieve_channel_unverified')link('chat','Chat with us');
           link('orders','View in My orders');
         }
       }
@@ -25685,7 +25685,7 @@ function c7jOn(){return typeof c7jCheckout!=='undefined'&&!!c7jCheckout}
       }
       if(r&&r.ok===true&&r.order_paid===false&&r.attempt_closed===true&&r.retry_allowed===false){set(x,{result:res,expired:true});return 'expired'}
       var text=r?String(r.reason||'')+' '+String(r.message||''):'';
-      var open=!r||r.ok===true||r.provider_status==='PENDING'||r.reason==='payment_pending'||
+      var open=!r||r.ok===true||r.provider_status==='PENDING'||r.reason==='retrieve_channel_unverified'||r.reason==='payment_pending'||
         /rpc_threw|quota|tables_unreadable|lock_unavailable|read requests per minute|verification_interrupted|retrieve_(uncertain|failed)/i.test(text);
       if(open){
         set(x,{result:res.reason?res:Object.assign(res,{reason:'payment_status_uncertain'}),unresolved:true,canCheck:true,
@@ -25709,7 +25709,7 @@ function c7jOn(){return typeof c7jCheckout!=='undefined'&&!!c7jCheckout}
       token:function(){return flow},
       current:function(t){return t===flow},
       landing:function(){var x=bind(state.last);if(x)set(x,{state:'checking',method:x.method});staged=true},
-      checking:function(){var x=bind(state.last);if(x)set(x,{state:'checking',method:x.method,url:x.url});staged=true},
+      checking:function(){var x=bind(state.last);if(x&&x.result?.reason!=='retrieve_channel_unverified')set(x,{state:'checking',method:x.method,url:x.url});staged=true},
       verify:function(){b=null;staged=true},
       // An unresolved saved order opens its status instead of Checkout, so it can never be paid twice.
       guard:function(){
