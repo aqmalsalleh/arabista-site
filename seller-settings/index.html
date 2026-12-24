@@ -1,0 +1,2163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script data-scx-guard>(function(){
+"use strict";
+/* Stage 7B shared Seller Center core: routes, return-link validation and the tab-scoped staff session.
+   Never decides authorization; every module request is still verified by the staff gateway. */
+var SCX_SESSION_KEY = 'v3:arabista-v256-staff-session';
+/* Staff identity (token subject) that owns the Seller data kept in this tab. */
+var SCX_OWNER_KEY = SCX_SESSION_KEY + ':owner';
+var SCX_DEFAULT_NEXT = 'seller-overview/';
+var SCX_MODULES = [
+  { id: 'overview', label: 'Overview', group: 'Workspace' },
+  { id: 'orders', label: 'Orders', group: 'Workspace' },
+  { id: 'products', label: 'Products', group: 'Workspace' },
+  { id: 'stock', label: 'Stock', group: 'Workspace' },
+  { id: 'shipping', label: 'Shipping', group: 'Workspace' },
+  { id: 'chat', label: 'Chat', group: 'Engagement' },
+  { id: 'promotions', label: 'Promotions', group: 'Engagement' },
+  { id: 'discover', label: 'Discover', group: 'Engagement' },
+  { id: 'live', label: 'Live Host', group: 'Engagement' },
+  { id: 'reviews', label: 'Reviews', group: 'Engagement' },
+  { id: 'settings', label: 'Settings', group: 'Account' }
+];
+/* The only query or fragment each module accepts back after sign-in (opaque ids, never URLs). */
+var SCX_RETURN_SUFFIX = {
+  orders: /^\?(?:order=ord_ml_[a-f0-9]{16}|bucket=(?:TO_PREPARE|EXCEPTION))$/,
+  products: /^\?product=[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/,
+  stock: /^\?status=(?:LOW|OUT)$/,
+  chat: /^\?c=cv_[a-f0-9]{16}$/,
+  discover: /^\?status=DRAFT$/,
+  settings: /^#[a-z]{4,20}$/
+};
+/* Every Seller tab key, listed exactly: the customer storefront uses look-alike keys such as
+   "arabista-v259-chat-draft:<id>". Products' persistent save-recovery records are deliberately excluded. */
+var SCX_STAFF_VIEW_KEYS = ['v3:arabista-v259-orders-view', 'v3:arabista-v259-shipping-view', 'v3:arabista-v259-shipping-batch',
+  'v3:arabista-v259-stock-view', 'v3:arabista-v259-stock-draft', 'v3:arabista-v259-chat-view', 'v3:arabista-v259-chat-drafts',
+  'v3:arabista-v259-discover-draft'];
+
+function scxBase(pathname) {
+  var m = String(pathname || '').match(/^(\/)/);
+  return m ? m[1] : '/';
+}
+
+/** A same-origin Seller module path ("seller-orders/?order=…"), or '' when not an authorised internal route. */
+function scxSafeNext(raw) {
+  var m = /^seller-([a-z]+)\/(.*)$/.exec(String(raw || ''));
+  if (!m) return '';
+  var known = SCX_MODULES.some(function (x) { return x.id === m[1]; });
+  if (!known) return '';
+  var route = 'seller-' + m[1] + '/';
+  var rest = m[2];
+  if (!rest) return route;
+  var allowed = SCX_RETURN_SUFFIX[m[1]];
+  return allowed && allowed.test(rest) ? route + rest : route;
+}
+
+function scxReadSession(storage) {
+  try {
+    var s = JSON.parse(storage.getItem(SCX_SESSION_KEY) || 'null');
+    return s && typeof s.access_token === 'string' && s.access_token ? s : null;
+  } catch (e) { return null; }
+}
+
+/** Token claims for routing only (expiry, which staff identity owns local data); the server verifies tokens. */
+function scxTokenClaims(token) {
+  try {
+    var part = String(token || '').split('.')[1] || '';
+    var claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4)));
+    return claims && typeof claims === 'object' ? claims : null;
+  } catch (e) { return null; }
+}
+
+function scxTokenExpiryMs(session) {
+  if (!session) return 0;
+  var claims = scxTokenClaims(session.access_token);
+  var exp = claims && Number(claims.exp) > 0 ? Number(claims.exp) : Number(session.expires_at) || 0;
+  return exp > 0 ? exp * 1000 : 0;
+}
+
+function scxSessionOwner(session) {
+  var claims = session ? scxTokenClaims(session.access_token) : null;
+  return claims && typeof claims.sub === 'string' ? claims.sub : '';
+}
+
+function scxSessionUsable(session, now) {
+  if (!session) return false;
+  var exp = scxTokenExpiryMs(session);
+  return !(exp && (now || Date.now()) >= exp - 30000);
+}
+
+function scxIsStaffKey(key) {
+  return key === SCX_SESSION_KEY || key.indexOf(SCX_SESSION_KEY + ':') === 0 || SCX_STAFF_VIEW_KEYS.indexOf(key) >= 0;
+}
+
+/** Sign-out and account switch: remove every Seller tab key, nothing else. */
+function scxClearStaffStorage(storage) {
+  var keys = [];
+  for (var i = 0; i < storage.length; i += 1) {
+    var k = storage.key(i);
+    if (k && scxIsStaffKey(k)) keys.push(k);
+  }
+  keys.forEach(function (k) { try { storage.removeItem(k); } catch (e) { /* best effort */ } });
+  return keys.length;
+}
+
+/** Expiry or refusal: drop the credential but keep drafts and their owner, for the same staff member only. */
+function scxForgetSession(storage) {
+  try { storage.removeItem(SCX_SESSION_KEY); } catch (e) { /* best effort */ }
+}
+
+/** Store a verified session. Data left by another (or an unknown) staff identity is cleared first. */
+function scxAdoptSession(storage, session) {
+  var owner = scxSessionOwner(session);
+  var previous = storage.getItem(SCX_OWNER_KEY);
+  var cleared = !owner || previous !== owner;
+  if (cleared) scxClearStaffStorage(storage);
+  storage.setItem(SCX_SESSION_KEY, JSON.stringify(session));
+  if (owner) storage.setItem(SCX_OWNER_KEY, owner);
+  return cleared;
+}
+
+function scxLoginUrl(base, next, reason) {
+  var q = [];
+  var safe = scxSafeNext(next);
+  if (safe && safe !== SCX_DEFAULT_NEXT) q.push('next=' + encodeURIComponent(safe));
+  if (reason) q.push((reason === 'signed_out' ? 'signed_out=1' : 'err=' + encodeURIComponent(reason)));
+  return base + 'seller-center/' + (q.length ? '?' + q.join('&') : '');
+}
+
+/* Runs in <head> (after core.js) before any module content paints, and owns the page's session lifecycle.
+   Routing only: the staff gateway still authorises every request. */
+var MODULE = "settings";
+var root = document.documentElement;
+var base = scxBase(location.pathname);
+var pageOwner = null;
+var pageToken = '';
+var leaving = false;
+var timer = 0;
+
+function here() { return 'seller-' + MODULE + '/' + location.search + location.hash; }
+function hide() { root.classList.add('scx-pending'); }
+
+/** Leave once. Pending unsaved-edit prompts are suppressed: the decision was already made (or the session is gone). */
+function leave(url, reload) {
+  if (leaving) return;
+  leaving = true;
+  clearTimeout(timer);
+  hide();
+  root.classList.add('scx-exit');
+  if (reload) location.reload(); else location.replace(url);
+}
+
+/** Session ended: keep module drafts (restored only for the same staff identity), drop the credential, hide the page. */
+function expire() {
+  if (leaving) return;
+  if (typeof window.ArabistaDiscoverBeforeSignIn === 'function') {
+    try { window.ArabistaDiscoverBeforeSignIn(); } catch (e) { /* draft is best effort */ }
+  }
+  scxForgetSession(sessionStorage);
+  leave(scxLoginUrl(base, here(), 'session_expired'));
+}
+
+/** True while this page may stay visible for the session currently in the tab. A page restored from the
+    back/forward cache must still hold the exact session it was rendered for; otherwise it reloads. */
+function check(restored) {
+  if (leaving) return false;
+  var s = scxReadSession(sessionStorage);
+  if (!s) { leave(scxLoginUrl(base, here(), 'signin_required')); return false; }
+  if (!scxSessionUsable(s)) { expire(); return false; }
+  var owner = scxSessionOwner(s);
+  if (pageOwner === null) {
+    pageOwner = owner;
+    if (sessionStorage.getItem(SCX_OWNER_KEY) !== owner) scxAdoptSession(sessionStorage, s);
+  } else if (owner !== pageOwner || (restored === true && s.access_token !== pageToken)) {
+    leave('', true);
+    return false;
+  }
+  pageToken = s.access_token;
+  schedule(s);
+  return true;
+}
+
+/* Module draft and view stores (Chat's pagehide saveDraft, delayed callbacks, Stock, Discover…) may only write
+   for the staff session this page was rendered for. After sign-out, a staff change or while leaving they are
+   dropped; after expiry the drafts already saved stay with their owner. */
+function draftsWritable() {
+  if (leaving || !pageOwner) return false;
+  var s = scxReadSession(sessionStorage);
+  return !!s && s.access_token === pageToken && sessionStorage.getItem(SCX_OWNER_KEY) === pageOwner;
+}
+if (typeof Storage === 'function' && Storage.prototype && typeof Storage.prototype.setItem === 'function') {
+  var storageSet = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) {
+    if (this === window.sessionStorage && SCX_STAFF_VIEW_KEYS.indexOf(String(key)) >= 0 && !draftsWritable()) return;
+    return storageSet.call(this, key, value);
+  };
+}
+
+/* Recomputed from whatever session is current, so a timer set for an earlier token never ends a renewed one. */
+function schedule(s) {
+  clearTimeout(timer);
+  var exp = scxTokenExpiryMs(s);
+  if (!exp) return;
+  timer = setTimeout(check, Math.min(Math.max(exp - 30000 - Date.now(), 0) + 250, 2147483000));
+}
+
+window.addEventListener('beforeunload', function (e) { if (leaving) e.stopImmediatePropagation(); }, true);
+window.addEventListener('pageshow', function (e) {
+  if (!e.persisted) return;
+  leaving = false;
+  hide();
+  if (check(true)) root.classList.remove('scx-pending', 'scx-exit');
+});
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
+window.addEventListener('focus', function () { check(); });
+
+window.__scxSession = {
+  check: check,
+  leaving: function () { return leaving; },
+  leave: leave,
+  expire: expire
+};
+
+hide();
+if (check()) root.classList.remove('scx-pending');
+
+})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Arabista Seller Center · Settings</title>
+<style data-sc-foundation="tokens.css">
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&display=swap");
+:root {
+  color-scheme: light;
+  --sc-wine:#702a40; --sc-espresso:#211b19; --sc-gold:#b69763;
+  --sc-canvas:#f6f3ed; --sc-surface:#fffdf9; --sc-ink:#29221f; --sc-muted:#77695e; --sc-line:#e7ddcf;
+  --sc-soft:#eee5d7; --sc-good:#45623e; --sc-good-bg:#e6f0e1; --sc-danger:#8e3c39; --sc-danger-bg:#f3e8e5;
+  --sc-warn:#795d42; --sc-warn-bg:#f6ead9; --sc-focus:#702a40;
+  --sc-serif:"Cormorant Garamond",Georgia,serif; --sc-sans:"DM Sans",system-ui,sans-serif;
+  --sc-space-1:4px; --sc-space-2:8px; --sc-space-3:12px; --sc-space-4:16px; --sc-space-6:24px; --sc-space-8:32px;
+  --sc-radius:12px; --sc-panel-radius:16px; --sc-sheet-radius:24px;
+  --sc-touch:44px; --sc-control:48px; --sc-motion:140ms;
+}
+
+</style>
+<style data-sc-foundation="components.css">
+/* Scoped to Seller surfaces; do not apply to customer pages. */
+.sc *,.sc *::before,.sc *::after{box-sizing:border-box}
+.sc [hidden]{display:none!important}
+.sc button,.sc input,.sc select,.sc textarea{font:inherit;color:inherit}
+.sc button,.sc a{touch-action:manipulation}
+.sc button{cursor:pointer}
+.sc button:disabled{cursor:not-allowed;opacity:.48}
+.sc :focus-visible{outline:2px solid var(--sc-focus);outline-offset:3px}
+.sc .sc-sidebar :focus-visible{outline-color:#e8cda5}
+.sc a{color:inherit}
+.sc-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--sc-touch);padding:10px 16px;border:1px solid transparent;border-radius:var(--sc-radius);background:var(--sc-wine);color:white!important;font-weight:700!important;font-size:13px!important;text-decoration:none;line-height:1.25;transition:background var(--sc-motion),transform var(--sc-motion)}
+.sc-btn:active:not(:disabled){transform:translateY(1px)}
+.sc-btn--secondary{background:var(--sc-soft);color:var(--sc-wine)!important}
+.sc-btn--outline{background:var(--sc-surface);border-color:var(--sc-line);color:var(--sc-ink)!important}
+.sc-btn--danger{background:var(--sc-danger-bg);color:var(--sc-danger)!important}
+.sc-btn--icon{width:var(--sc-touch);padding:0;flex:none}
+.sc-icon{width:20px;height:20px;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+.sc-label{display:block;font-size:13px;font-weight:700;margin:0 0 6px}
+.sc-field{width:100%;min-height:var(--sc-touch);min-width:0;border:1px solid #d7c9ba;background:white;border-radius:10px;padding:10px 12px;font-size:16px!important;line-height:1.4}
+.sc textarea.sc-field{min-height:100px;resize:vertical}
+.sc-field:invalid:not(:placeholder-shown){border-color:#b98d88}
+.sc-search{position:relative;flex:1;min-width:0}
+.sc-search .sc-icon{position:absolute;left:13px;top:14px;pointer-events:none;color:var(--sc-muted)}
+.sc-search .sc-field{padding-left:42px;min-height:48px;background:var(--sc-surface)}
+.sc-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;align-items:center;padding:3px 3px 7px}
+.sc-tab{white-space:nowrap;flex:none;min-height:44px;padding:8px 14px;background:transparent;border:1px solid transparent;border-radius:999px;font-size:13px!important;font-weight:600!important;color:var(--sc-muted)!important}
+.sc-tab[aria-pressed=true]{background:var(--sc-wine);color:white!important}
+.sc-tag{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;padding:4px 9px;border-radius:999px;background:var(--sc-soft);color:var(--sc-muted);font-size:12px;font-weight:700;line-height:1.4}
+.sc-tag::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.sc-tag[data-tone=good]{background:var(--sc-good-bg);color:var(--sc-good)}
+.sc-tag[data-tone=warning]{background:var(--sc-warn-bg);color:var(--sc-warn)}
+.sc-tag[data-tone=danger]{background:var(--sc-danger-bg);color:var(--sc-danger)}
+.sc-panel{background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-panel-radius);padding:var(--sc-space-4);min-width:0}
+.sc-message{margin:12px 0;min-height:24px;color:var(--sc-muted);font-size:13px;overflow-wrap:anywhere}
+.sc-message[data-tone=good]{color:var(--sc-good)}
+.sc-message[data-tone=danger]{color:var(--sc-danger)}
+.sc-message[data-tone=warning]{color:var(--sc-warn)}
+.sc-empty{padding:32px 16px;text-align:center;border:1px dashed #d7c9ba;border-radius:var(--sc-panel-radius);background:var(--sc-surface);color:var(--sc-muted)}
+.sc-empty strong{display:block;color:var(--sc-ink);font-size:16px;margin-bottom:5px}
+.sc-check{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer}
+.sc-check input{width:19px;height:19px;accent-color:var(--sc-wine)}
+.sc-skeleton{height:14px;border-radius:6px;background:#e9e0d5;animation:sc-breathe 1.2s ease-in-out infinite alternate}
+@keyframes sc-breathe{to{opacity:.48}}
+.sc-spinner{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sc-spin .8s linear infinite;flex:none}
+@keyframes sc-spin{to{transform:rotate(360deg)}}
+.sc-dialog{padding:0;border:1px solid var(--sc-line);border-radius:var(--sc-sheet-radius);background:var(--sc-surface);color:var(--sc-ink);width:min(100% - 32px,560px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 80px #211b1930}
+.sc-dialog::backdrop{background:#211b197d}
+.sc-dialog-head{position:sticky;top:0;background:var(--sc-surface);z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--sc-line)}
+.sc-dialog-head h2{font:600 29px/1.1 var(--sc-serif);margin:0;color:var(--sc-wine)}
+.sc-dialog-body{padding:20px;display:grid;gap:16px}
+.sc-dialog-foot{position:sticky;bottom:0;background:var(--sc-surface);padding:12px 20px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--sc-line);display:flex;gap:8px;z-index:2}
+.sc-dialog-foot .sc-btn{flex:1}
+.sc-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sc-dialog:focus{outline:none}
+.sc .sc-visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:760px){.sc-dialog{margin:auto 0 0;width:100%;max-width:100%;max-height:94dvh;border-radius:24px 24px 0 0;border-bottom:0}.sc-dialog-head,.sc-dialog-body{padding-inline:16px}.sc-dialog-foot{padding-inline:16px}}
+@media(prefers-reduced-motion:reduce){.sc *,.sc *::before,.sc *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+</style>
+<style data-sc-foundation="layout.css">
+/* Shared shell conventions; Stage 7 owns real navigation integration. */
+body.sc{margin:0;background:var(--sc-canvas);color:var(--sc-ink);font:14px/1.5 var(--sc-sans);min-height:100dvh;-webkit-text-size-adjust:100%}
+.sc-shell{min-height:100dvh;display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1560px;margin:auto}
+.sc-sidebar{background:var(--sc-espresso);color:#d9cfc0;position:sticky;top:0;height:100dvh;overflow:auto;padding:32px 18px 20px;display:flex;flex-direction:column;gap:24px}
+.sc-brand{color:#fff9ed;font:600 35px/.95 var(--sc-serif);letter-spacing:-.02em}
+.sc-brand small{display:block;margin-top:10px;font:600 10px/1.4 var(--sc-sans);letter-spacing:.19em;text-transform:uppercase;color:#c6b193}
+.sc-nav{display:grid;gap:5px}
+.sc-nav-label{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#c6b193;padding:8px 12px}
+.sc-nav-item{display:flex;align-items:center;gap:11px;min-height:44px;padding:10px 12px;border:0;border-radius:9px;background:transparent;text-align:left;font-size:14px!important;color:inherit}
+.sc-nav-item[aria-current=page]{background:#422830;box-shadow:inset 3px 0 var(--sc-gold);color:#fff0d7;font-weight:700}
+.sc-nav-item:disabled{opacity:.58}
+.sc-sidebar-note{margin-top:auto;font-size:12px;color:#c6b193;line-height:1.6}
+.sc-main{min-width:0;padding:24px clamp(20px,3.5vw,48px) 48px}
+.sc-workspace{max-width:1120px;margin:auto}
+.sc-mobile-bar{display:none}
+.sc-eyebrow{font-size:11px;letter-spacing:.13em;text-transform:uppercase;font-weight:700;color:#795d42}
+.sc-title{font:600 clamp(36px,4vw,48px)/1.05 var(--sc-serif);letter-spacing:-.02em;margin:4px 0 0}
+.sc-subtitle{margin:6px 0 0;color:var(--sc-muted);font-size:14px}
+.sc-page-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:20px 0 24px}
+.sc-toolbar{display:flex;gap:8px;align-items:center;margin:14px 0 8px}
+.sc-section-title{font:600 26px/1.15 var(--sc-serif);margin:0 0 8px}
+.sc-preview-notice{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sc-warn);border-bottom:1px solid var(--sc-line);padding:0 0 10px}
+.sc-preview-notice .sc-icon{width:16px;height:16px}
+.sc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.sc-flow{display:grid;gap:12px}
+.sc-batch{position:sticky;bottom:12px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:14px;box-shadow:0 4px 24px #211b1910;margin-top:12px}
+.sc-batch-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sc-drawer .sc-nav-item{color:var(--sc-ink)}
+.sc-drawer .sc-nav-item[aria-current=page]{color:var(--sc-wine);background:var(--sc-soft)}
+@media(max-width:760px){
+ .sc-shell{display:block}.sc-sidebar{display:none}.sc-main{padding:0 max(16px,env(safe-area-inset-right)) 32px max(16px,env(safe-area-inset-left))}
+ .sc-mobile-bar{display:flex;position:sticky;top:0;z-index:5;align-items:center;justify-content:space-between;gap:8px;margin:0 -16px 12px;padding:max(6px,env(safe-area-inset-top)) 16px 6px;background:var(--sc-canvas);border-bottom:1px solid var(--sc-line)}
+ .sc-mobile-brand{font:600 24px/1 var(--sc-serif)}.sc-mobile-brand small{display:block;text-align:center;font:600 9px/1.6 var(--sc-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--sc-muted)}
+ .sc-page-head{margin:17px 0 14px;gap:8px}.sc-title{font-size:38px}.sc-subtitle{font-size:13px}
+ .sc-grid{grid-template-columns:1fr}.sc-batch{bottom:max(8px,env(safe-area-inset-bottom));flex-wrap:wrap}.sc-batch-actions{width:100%}.sc-batch-actions .sc-btn{flex:1}
+}
+@media(max-width:360px){.sc-main{padding-inline:12px}.sc-mobile-bar{margin-inline:-12px;padding-inline:12px}.sc-page-head .sc-btn{padding-inline:12px}.sc-title{font-size:34px}}
+
+</style>
+<style data-sc-foundation="stage7d/operations.css">
+/* Stage 7D shared presentation for operational modules (7D.1: Orders, Shipping, Stock).
+   Scoped to body.sc-7d: modules opt in with that class, the other modules are unaffected.
+   Refines the Stage 2 foundation to the approved 7A / 7C standard and adds reusable sc-* parts. */
+.sc-7d{--sc-fast:140ms;--sc-short:180ms;--sc-panel:240ms;--sc-ease:cubic-bezier(.2,.72,.24,1);
+  --sc-dim:#71655c;--sc-hover:#f0eae1;--sc-row-hover:#f9f4ec;--sc-row-press:#f4ede2;--sc-divider:#eee8df;
+  --sc-box-radius:18px;--sc-elev:0 3px 8px #3b251004;font-variant-numeric:tabular-nums}
+
+/* Page frame: the shell top bar replaces the module mobile bar. */
+.sc-7d .sc-main{padding-top:0}
+.sc-7d .sc-page-head{margin:28px 0 22px}
+.sc-7d .sc-title{font-size:clamp(36px,3.4vw,48px);line-height:1.05;letter-spacing:-.035em}
+.sc-7d .sc-subtitle{margin-top:7px;color:var(--sc-dim);font-size:13px}
+
+/* Actions */
+.sc-7d .sc-btn{padding:8px 18px;transition:background var(--sc-fast),color var(--sc-fast),border-color var(--sc-fast),box-shadow var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-btn:hover:not(:disabled){background:#5a1f32}
+.sc-7d .sc-btn--outline:hover:not(:disabled){background:var(--sc-hover);border-color:#dccfbf}
+.sc-7d .sc-btn--secondary:hover:not(:disabled){background:#e7dccc}
+.sc-7d .sc-btn--danger:hover:not(:disabled){background:#ecd9d4}
+.sc-7d .sc-btn:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-btn[aria-busy=true]{opacity:1;cursor:progress}
+.sc-7d .sc-btn--icon{padding:0;border-radius:50%}
+.sc-7d .sc-close{background:transparent;border-color:transparent;color:var(--sc-ink)!important}
+.sc-7d .sc-close .sc-icon{width:20px;height:20px}
+.sc-7d .sc-link{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:13px;font-weight:700;transition:background var(--sc-fast)}
+.sc-7d .sc-link:hover{background:#f4e9e9}
+.sc-7d .sc-copy{display:inline-flex;align-items:center;min-height:44px;min-width:44px;margin:-11px 0 -11px 4px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--sc-wine);font-size:12px;font-weight:700;vertical-align:middle;transition:background var(--sc-fast)}
+.sc-7d .sc-copy:hover{background:#f4e9e9}
+
+/* Fields, search and filters */
+.sc-7d .sc-field{background:#fffefa;transition:border-color var(--sc-fast),box-shadow var(--sc-fast)}
+.sc-7d .sc-field:hover:not(:disabled):not(:focus){border-color:#cbb9a6}
+.sc-7d .sc-field:focus{border-color:var(--sc-wine);outline:none;box-shadow:0 0 0 3px #702a4016}
+.sc-7d .sc-field:disabled{background:var(--sc-canvas);color:var(--sc-muted);cursor:not-allowed}
+.sc-7d .sc-field::placeholder{color:#a3968b}
+.sc-7d .sc-search .sc-field{background:var(--sc-surface)}
+.sc-7d .sc-label{font-weight:600}
+.sc-7d .sc-filter-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--sc-wine);color:#fff;font-size:11px;font-weight:700}
+.sc-7d .sc-collapsible:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+
+/* Tabs and counts */
+.sc-7d .sc-tabs{padding:2px 2px 8px;overscroll-behavior-x:contain}
+.sc-7d .sc-tab{padding:0 14px;transition:background var(--sc-fast),color var(--sc-fast),transform var(--sc-fast)}
+.sc-7d .sc-tab:hover:not([aria-pressed=true]):not(:disabled){background:#eee6db;color:var(--sc-ink)!important}
+.sc-7d .sc-tab:active:not(:disabled){transform:scale(.98)}
+.sc-7d .sc-count{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:7px;padding:0 6px;border-radius:999px;background:#eee5d7;color:var(--sc-ink);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.sc-7d .sc-count:empty{display:none}
+.sc-7d .sc-tab[aria-pressed=true] .sc-count{background:#ffffff2b;color:#fff}
+
+/* Status, panels and feedback */
+.sc-7d .sc-tag{font-size:11px;font-weight:600}
+.sc-7d .sc-panel{border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .sc-message[data-tone=good]:not(:empty),.sc-7d .sc-message[data-tone=danger]:not(:empty),.sc-7d .sc-message[data-tone=warning]:not(:empty){padding:10px 14px;border-radius:12px;border:1px solid;line-height:1.5}
+.sc-7d .sc-message[data-tone=good]:not(:empty){background:var(--sc-good-bg);border-color:#cfe0c8}
+.sc-7d .sc-message[data-tone=danger]:not(:empty){background:var(--sc-danger-bg);border-color:#e3c8c3}
+.sc-7d .sc-message[data-tone=warning]:not(:empty){background:var(--sc-warn-bg);border-color:#ead7bd}
+.sc-7d .sc-message:not([hidden]){animation:sc7d-reveal var(--sc-short) var(--sc-ease)}
+.sc-7d .sc-note{margin:0;font-size:12px;line-height:1.5;color:var(--sc-muted)}
+.sc-7d .sc-note[data-tone=good]{color:var(--sc-good)}
+.sc-7d .sc-note[data-tone=danger]{color:var(--sc-danger);font-weight:600}
+.sc-7d .sc-note[data-tone=warning]{color:var(--sc-warn);font-weight:600}
+.sc-7d .sc-empty{border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);padding:38px 16px;box-shadow:var(--sc-elev)}
+.sc-7d .sc-banner{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:0 0 14px;padding:14px 16px;border-radius:16px;border:1px solid #ead7bd;background:var(--sc-warn-bg);box-shadow:inset 3px 0 var(--sc-gold);font-size:13px;line-height:1.5}
+.sc-7d .sc-banner[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-banner>div{flex:1 1 260px;min-width:0}
+.sc-7d .sc-banner strong{display:block;font-size:14px;margin-bottom:2px}
+.sc-7d .sc-banner .sc-btn{flex:none}
+
+/* Summary metrics: the grid gap draws the dividers, so any count wraps cleanly. */
+.sc-7d .sc-metrics{display:grid;grid-template-columns:repeat(var(--sc-metric-cols,4),minmax(0,1fr));gap:1px;margin:0 0 14px;background:var(--sc-line);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-metric{position:relative;min-width:0;min-height:74px;padding:13px 16px;display:flex;flex-direction:column;justify-content:center;gap:3px;border:0;border-radius:0;background:var(--sc-surface);color:inherit;font:inherit;text-align:left}
+.sc-7d .sc-metric strong{font:600 24px/1.15 var(--sc-sans);letter-spacing:-.02em;color:var(--sc-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-7d .sc-metric span{font-size:12px;font-weight:600;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d button.sc-metric{cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d button.sc-metric:hover{background:#fbf7f1}
+.sc-7d button.sc-metric:active{background:var(--sc-row-press)}
+.sc-7d .sc-metric:focus-visible{outline-offset:-3px}
+.sc-7d .sc-metric[aria-pressed=true]{background:#f8efea}
+.sc-7d .sc-metric[aria-pressed=true]::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--sc-wine)}
+.sc-7d .sc-metric[aria-pressed=true] span{color:var(--sc-wine)}
+.sc-7d .sc-metric[data-alert=true] strong{color:var(--sc-danger)}
+.sc-7d .sc-resultline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-height:28px;margin:6px 2px 10px;font-size:13px;color:var(--sc-muted)}
+
+/* One list surface with divided rows, as in the 7A reference. */
+.sc-7d .sc-list{display:grid;list-style:none;margin:0;padding:0;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-box-radius);overflow:hidden;box-shadow:var(--sc-elev)}
+.sc-7d .sc-list:empty{display:none}
+.sc-7d .sc-list>li+li{border-top:1px solid var(--sc-divider)}
+.sc-7d .sc-card{display:flex;align-items:stretch;gap:14px;width:100%;min-width:0;padding:14px 18px;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background var(--sc-fast)}
+.sc-7d .sc-card::after{content:"";flex:none;align-self:center;width:7px;height:7px;margin:0 4px 0 2px;border-top:1.6px solid #a09284;border-right:1.6px solid #a09284;transform:rotate(45deg)}
+.sc-7d .sc-card:hover{background:var(--sc-row-hover)}
+.sc-7d .sc-card:active{background:var(--sc-row-press)}
+.sc-7d .sc-card:focus-visible{outline-offset:-3px}
+.sc-7d .sc-card.is-current{background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+.sc-7d .sc-card.is-alert{box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-next{display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:999px;background:#f4e9e9;color:var(--sc-wine);font-size:12px;font-weight:700;white-space:nowrap}
+.sc-7d .sc-pager{display:flex;justify-content:center;align-items:center;gap:10px;margin:18px 0 0}
+.sc-7d .sc-pager span{min-width:104px;text-align:center;font-size:13px;color:var(--sc-muted);font-variant-numeric:tabular-nums}
+
+/* Detail sheets */
+.sc-7d .sc-section{display:grid;gap:10px;min-width:0}
+.sc-7d .sc-section+.sc-section{padding-top:18px;border-top:1px solid var(--sc-line)}
+.sc-7d .sc-section h3{margin:0;font:600 22px/1.2 var(--sc-serif);letter-spacing:-.01em;color:var(--sc-ink)}
+.sc-7d .sc-kv{display:grid;grid-template-columns:minmax(0,var(--sc-kv-label,150px)) minmax(0,1fr);gap:8px 16px;margin:0;font-size:13px}
+.sc-7d .sc-kv dt{color:var(--sc-muted)}
+.sc-7d .sc-kv dd{margin:0;min-width:0;overflow-wrap:anywhere;font-weight:500}
+.sc-7d .sc-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.sc-7d .sc-steps li{display:grid;gap:6px;min-width:0;font-size:11px;font-weight:700;text-align:center;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-7d .sc-steps li::before{content:"";height:4px;border-radius:4px;background:var(--sc-soft)}
+.sc-7d .sc-steps li.done{color:var(--sc-good)}
+.sc-7d .sc-steps li.done::before{background:var(--sc-good)}
+.sc-7d .sc-steps li.halt{color:var(--sc-danger)}
+.sc-7d .sc-steps li.halt::before{background:var(--sc-danger)}
+.sc-7d .sc-callout{display:grid;gap:10px;padding:16px;border-radius:14px;border:1px solid var(--sc-line);background:#fbf7f1;box-shadow:inset 3px 0 var(--sc-gold)}
+.sc-7d .sc-callout[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3;box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .sc-callout[data-tone=good]{background:var(--sc-good-bg);border-color:#cfe0c8;box-shadow:inset 3px 0 var(--sc-good)}
+.sc-7d .sc-callout>strong{font-size:15px}
+.sc-7d .sc-callout>p{margin:0;font-size:13px;line-height:1.55;color:var(--sc-muted)}
+.sc-7d .sc-callout>.sc-btn{justify-self:start}
+.sc-7d .sc-timeline{display:grid;list-style:none;margin:0;padding:0}
+.sc-7d .sc-timeline li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:10px;padding-bottom:12px;font-size:13px;overflow-wrap:anywhere}
+.sc-7d .sc-timeline li>span:first-child{width:10px;height:10px;margin-top:4px;border-radius:50%;border:2px solid var(--sc-surface);background:var(--sc-line);box-shadow:0 0 0 1px var(--sc-line)}
+.sc-7d .sc-timeline li[data-tone=ok]>span:first-child{background:var(--sc-good)}
+.sc-7d .sc-timeline li[data-tone=warn]>span:first-child{background:var(--sc-gold)}
+.sc-7d .sc-timeline li[data-tone=bad]>span:first-child{background:var(--sc-danger)}
+.sc-7d .sc-timeline time{display:block;font-size:12px;color:var(--sc-muted)}
+.sc-7d .sc-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.sc-7d .sc-table th,.sc-7d .sc-table td{padding:9px 8px;border-bottom:1px solid var(--sc-divider);text-align:left}
+.sc-7d .sc-table th{font-size:12px;font-weight:700;color:var(--sc-muted)}
+.sc-7d .sc-table tbody tr:last-child td{border-bottom:0}
+
+/* Dialogs and mobile sheets: open at 240 ms, backdrop at 180 ms; closing stays immediate. */
+.sc-7d .sc-dialog{box-shadow:0 12px 60px #2b0c142b}
+.sc-7d .sc-dialog[open]{animation:sc7d-sheet-in var(--sc-panel) var(--sc-ease)}
+.sc-7d .sc-dialog[open]::backdrop{animation:sc7d-fade var(--sc-short) ease-out}
+.sc-7d .sc-dialog-head{min-height:64px;padding-block:10px}
+.sc-7d .sc-dialog-head h2{min-width:0;font-size:28px}
+.sc-7d .sc-dialog-body{gap:18px}
+.sc-7d .sc-dialog-foot{gap:12px;padding-top:14px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.sc-7d .sc-dialog-foot .sc-btn{min-height:48px}
+body.sc-7d:has(dialog.sc-dialog[open]){overflow:hidden}
+
+/* Sticky bulk actions stay above content without covering the end of the list. */
+.sc-7d .sc-batch{border-radius:var(--sc-box-radius);padding:10px 12px;box-shadow:0 8px 28px #211b191f;animation:sc7d-rise var(--sc-short) var(--sc-ease)}
+
+@keyframes sc7d-sheet-in{from{transform:translateY(25px);opacity:0}}
+@keyframes sc7d-fade{from{opacity:0}}
+@keyframes sc7d-reveal{from{transform:translateY(-4px);opacity:0}}
+@keyframes sc7d-rise{from{transform:translateY(12px);opacity:0}}
+
+@media(max-width:760px){
+  .sc-7d .sc-page-head{margin:23px 0 18px}
+  .sc-7d .sc-title{font-size:36px}
+  .sc-7d .sc-subtitle{font-size:12.5px;margin-top:5px}
+  .sc-7d .sc-metrics{--sc-metric-cols:2}
+  .sc-7d .sc-metric{min-height:68px;padding:12px 14px}
+  .sc-7d .sc-metric strong{font-size:22px}
+  .sc-7d .sc-card{padding:13px 14px;gap:12px}
+  .sc-7d .sc-kv{--sc-kv-label:120px}
+  .sc-7d .sc-callout>.sc-btn{justify-self:stretch}
+  .sc-7d .sc-dialog-head h2{font-size:26px}
+  .sc-7d .sc-batch-actions .sc-btn{padding-inline:8px;line-height:1.15}
+}
+@media(max-width:380px){
+  .sc-7d .sc-metric{padding:10px 12px}
+  .sc-7d .sc-metric strong{font-size:20px}
+  .sc-7d .sc-card{padding:12px 11px;gap:10px}
+  .sc-7d .sc-card::after{display:none}
+  .sc-7d .sc-kv{grid-template-columns:1fr;gap:0}
+  .sc-7d .sc-kv dd{margin-bottom:8px}
+}
+@media(max-width:360px){.sc-7d .sc-title{font-size:31px}}
+@media(prefers-reduced-motion:reduce){.sc-7d .sc-dialog[open]::backdrop{animation:none!important}}
+
+</style>
+<style data-sc-settings="v259-stage6e">
+.sc .sc-nav-item{text-decoration:none}
+.sc .se-signout{margin-top:8px;color:#d9cfc0!important;background:transparent;border:1px solid #4a3c37;width:100%}
+.sc .se-menu-btn{display:none}
+.sc .se-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
+.sc .se-index{position:sticky;top:16px;display:grid;gap:2px;padding:8px;background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-panel-radius)}
+.sc .se-index button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;width:100%;min-height:52px;padding:8px 12px;border:0;border-radius:10px;background:transparent;text-align:left;color:var(--sc-ink)}
+.sc .se-index button[aria-current=true]{background:var(--sc-soft);box-shadow:inset 3px 0 var(--sc-wine)}
+.sc .se-index strong{font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc .se-index small{grid-column:1/-1;font-size:12px;color:var(--sc-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc .se-index .se-chev{display:none;color:var(--sc-muted)}
+.sc .se-index .sc-tag{font-size:11px;padding:2px 8px}
+.sc .se-panel{min-width:0;display:grid;gap:12px}
+.sc .se-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sc .se-head h2{margin:0;font:600 28px/1.1 var(--sc-serif);color:var(--sc-ink)}
+.sc .se-head p{margin:4px 0 0;font-size:13px;color:var(--sc-muted)}
+.sc .se-back{display:none}
+.sc .se-card{background:var(--sc-surface);border:1px solid var(--sc-line);border-radius:var(--sc-panel-radius);padding:16px;display:grid;gap:12px;min-width:0}
+.sc .se-card h3{margin:0;font-size:15px;font-weight:700}
+.sc .se-card p{margin:0}
+.sc .se-muted{font-size:13px;color:var(--sc-muted)}
+.sc .se-field{display:grid;gap:4px;min-width:0}
+.sc .se-field .sc-field{width:100%}
+.sc .se-hint{font-size:12px;color:var(--sc-muted)}
+.sc .se-err{font-size:12px;font-weight:700;color:var(--sc-danger)}
+.sc .se-field.is-bad .sc-field{border-color:var(--sc-danger);background:var(--sc-danger-bg)}
+.sc .se-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sc .se-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-width:0}
+.sc .se-row>div{min-width:0}
+.sc .se-switch{display:inline-flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-size:14px;font-weight:600}
+.sc .se-switch input{appearance:none;-webkit-appearance:none;width:44px;height:26px;border-radius:999px;background:#d8ccbd;position:relative;flex:none;cursor:pointer;transition:background var(--sc-motion)}
+.sc .se-switch input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform var(--sc-motion)}
+.sc .se-switch input:checked{background:var(--sc-wine)}
+.sc .se-switch input:checked::after{transform:translateX(18px)}
+.sc .se-switch input:disabled{opacity:.45;cursor:not-allowed}
+.sc .se-switch input:focus-visible{outline:2px solid var(--sc-focus);outline-offset:2px}
+.sc .se-logo{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.sc .se-logo-box{width:88px;height:88px;border-radius:14px;border:1px solid var(--sc-line);background:var(--sc-canvas) center/contain no-repeat;display:grid;place-items:center;font:600 13px var(--sc-serif);color:var(--sc-muted);flex:none}
+.sc .se-hours{display:grid;gap:0;border:1px solid var(--sc-line);border-radius:var(--sc-radius);overflow:hidden}
+.sc .se-day{display:grid;grid-template-columns:110px 70px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--sc-line)}
+.sc .se-day:last-child{border-bottom:0}
+.sc .se-day .sc-field{min-height:40px;height:40px}
+.sc .se-day.is-closed .sc-field{opacity:.45}
+.sc .se-day.is-bad{background:var(--sc-danger-bg)}
+.sc .se-channel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--sc-line)}
+.sc .se-channel:last-child{border-bottom:0}
+.sc .se-channel .se-tags{display:flex;gap:6px;flex-wrap:wrap}
+.sc .se-channel p{grid-column:1/-1;font-size:12px;color:var(--sc-muted)}
+.sc .se-foot{position:sticky;bottom:max(8px,env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:var(--sc-panel-radius);background:var(--sc-espresso);color:#f6efe5;box-shadow:0 10px 24px rgba(33,27,25,.2)}
+.sc .se-foot span{font-size:13px;font-weight:600}
+.sc .se-foot .sc-btn--outline{background:transparent;color:#f6efe5!important;border-color:rgba(246,239,229,.45)}
+.sc .se-foot-actions{display:flex;gap:8px}
+.sc .se-kv{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:6px 14px;margin:0;font-size:13px}
+.sc .se-kv dt{color:var(--sc-muted)}
+.sc .se-kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.sc .se-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.sc .se-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 12px;border:1px solid var(--sc-line);border-radius:12px;background:var(--sc-canvas);font-size:13px;min-width:0}
+.sc .se-list li small{grid-column:1/-1;color:var(--sc-muted);font-size:12px;overflow-wrap:anywhere}
+.sc .se-int{display:grid;gap:8px;padding:14px;border:1px solid var(--sc-line);border-radius:var(--sc-panel-radius);background:var(--sc-surface);min-width:0}
+.sc .se-int-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sc .se-int-head strong{font-size:15px}
+.sc .se-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--sc-line);border-radius:var(--sc-radius);overflow:hidden}
+.sc .se-stat{padding:10px 12px;display:grid;gap:2px;min-width:0}
+.sc .se-stat+.se-stat{border-left:1px solid var(--sc-line)}
+.sc .se-stat strong{font:600 24px/1.1 var(--sc-serif);font-variant-numeric:tabular-nums}
+.sc .se-stat span{font-size:12px;color:var(--sc-muted)}
+.sc .se-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.sc .se-table th,.sc .se-table td{padding:7px 6px;border-bottom:1px solid var(--sc-line);text-align:left}
+.sc .se-table th{font-size:12px;color:var(--sc-muted)}
+.sc .se-scroll{overflow-x:auto;min-width:0}
+.sc .se-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:var(--sc-panel-radius);background:var(--sc-warn-bg);border:1px solid #ead7bd;font-size:13px}
+.sc .se-banner[data-tone=danger]{background:var(--sc-danger-bg);border-color:#e3c8c3}
+.sc .se-banner strong{display:block;font-size:14px}
+.sc .se-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sc .se-links a{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--sc-line);border-radius:12px;background:var(--sc-canvas);text-decoration:none;color:var(--sc-ink);font-size:13px;min-height:44px}
+.sc .se-links a strong{color:var(--sc-wine)}
+.sc .se-skel{display:grid;gap:10px}
+@media(max-width:960px){.sc .se-layout{grid-template-columns:220px minmax(0,1fr)}}
+@media(max-width:760px){
+  .sc .se-menu-btn{display:inline-flex}
+  .sc .se-layout{grid-template-columns:minmax(0,1fr)}
+  .sc .se-index{position:static;padding:4px}
+  .sc .se-index button{min-height:60px}
+  .sc .se-index .se-chev{display:block}
+  .sc[data-view=section] .se-index{display:none}
+  .sc[data-view=list] .se-panel{display:none}
+  .sc[data-view=section] .sc-page-head{display:none}
+  .sc .se-back{display:inline-flex}
+  .sc .se-head h2{font-size:24px}
+  .sc .se-grid2,.sc .se-links{grid-template-columns:minmax(0,1fr)}
+  .sc .se-day{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;padding:8px 12px}
+  .sc .se-day .se-dayname{grid-column:1;grid-row:1}
+  .sc .se-day .se-open{grid-column:2;grid-row:1;justify-self:end}
+  .sc .se-day .se-from{grid-column:1;grid-row:2}
+  .sc .se-day .se-to{grid-column:2;grid-row:2}
+  .sc .se-kv{grid-template-columns:minmax(0,120px) minmax(0,1fr)}
+  .sc .se-stats{grid-template-columns:minmax(0,1fr)}
+  .sc .se-stat+.se-stat{border-left:0;border-top:1px solid var(--sc-line)}
+  .sc .se-foot{flex-direction:column;align-items:stretch}
+  .sc .se-foot-actions .sc-btn{flex:1 1 0}
+}
+</style>
+<style data-sc-settings="v259-7d4">
+/* Stage 7D.4: Settings on the shared 7D layer (stage7d/operations.css). Scoped to body.sc-7d. */
+.sc-7d .se-layout{grid-template-columns:304px minmax(0,1fr);gap:24px}
+.sc-7d .se-index{top:24px;gap:2px;padding:6px;border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .se-index button{gap:3px 10px;min-height:60px;padding:10px 14px;border-radius:12px;transition:background var(--sc-fast)}
+.sc-7d .se-index button:hover:not([aria-current=true]){background:var(--sc-row-hover)}
+.sc-7d .se-index button:active{background:var(--sc-row-press)}
+.sc-7d .se-index button:focus-visible{outline-offset:-3px}
+.sc-7d .se-index button[aria-current=true]{background:#fbf6f0;box-shadow:inset 3px 0 var(--sc-wine)}
+.sc-7d .se-index button[aria-current=true] strong{color:var(--sc-wine)}
+.sc-7d .se-index button[data-dirty] strong::after{content:"";display:inline-block;width:7px;height:7px;margin-left:8px;border-radius:50%;background:var(--sc-gold);vertical-align:middle}
+.sc-7d .se-index strong{grid-column:1}
+.sc-7d .se-index .sc-tag{grid-column:2;grid-row:1}
+.sc-7d .se-index small{grid-column:1/-1;line-height:1.4;color:var(--sc-dim)}
+.sc-7d .se-index .se-chev{display:none;width:7px;height:7px;margin-right:4px;border-top:1.6px solid #a09284;border-right:1.6px solid #a09284;transform:rotate(45deg)}
+.sc-7d .se-panel{gap:16px}
+.sc-7d .se-head{align-items:flex-end}
+.sc-7d .se-head h2{font-size:32px;letter-spacing:-.02em}
+.sc-7d .se-head p{margin-top:6px;color:var(--sc-dim)}
+.sc-7d .se-head .sc-tag{align-self:center}
+.sc-7d .se-back{gap:4px;margin:0 0 6px -8px}
+.sc-7d .se-back .sc-icon{width:18px;height:18px}
+.sc-7d .se-foot-actions{flex-wrap:wrap}
+
+/* Cards, fields and read-only details */
+.sc-7d .se-card{gap:14px;padding:20px 22px;border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .se-card h3{font:600 20px/1.2 var(--sc-serif);letter-spacing:-.01em;color:var(--sc-ink)}
+.sc-7d .se-row .se-muted{margin-top:4px}
+.sc-7d .se-muted{color:var(--sc-dim);line-height:1.55}
+.sc-7d .se-hint{color:var(--sc-dim);line-height:1.45}
+.sc-7d .se-grid2{gap:14px 16px}
+.sc-7d .se-field{gap:6px}
+.sc-7d .se-field.is-bad .sc-field{box-shadow:0 0 0 3px #a6342a14}
+.sc-7d .se-kv{gap:8px 16px}
+.sc-7d .se-kv dd{font-weight:500}
+.sc-7d .se-switch{gap:12px}
+.sc-7d .se-switch input{width:46px;height:28px;transition:background var(--sc-fast)}
+.sc-7d .se-switch input::after{width:22px;height:22px;transition:transform var(--sc-short) var(--sc-ease)}
+.sc-7d .se-wait{display:grid;gap:10px;padding:4px 0}
+.sc-7d .se-links a{min-height:56px;padding:12px 14px;border-radius:14px;transition:background var(--sc-fast),border-color var(--sc-fast)}
+.sc-7d .se-links a:hover{background:var(--sc-row-hover);border-color:#dccfbf}
+.sc-7d .se-banner{margin:0}
+
+/* Shop profile */
+.sc-7d .se-logo{gap:18px;padding:14px;border:1px solid var(--sc-divider);border-radius:14px;background:#fbf8f3}
+.sc-7d .se-logo-box{width:96px;height:96px;border-radius:16px;background-color:var(--sc-surface)}
+.sc-7d .se-hours{border-radius:14px}
+.sc-7d .se-day{min-height:56px;border-bottom-color:var(--sc-divider)}
+.sc-7d .se-day .sc-field{min-height:44px;height:44px}
+.sc-7d .se-day.is-closed .se-dayname{color:var(--sc-muted)}
+.sc-7d .se-open{justify-content:flex-start;gap:8px}
+
+/* Store availability: the current state first, then each mode with its consequence. */
+.sc-7d .se-mode[data-on=true][data-mode=maintenance]{box-shadow:var(--sc-elev),inset 3px 0 var(--sc-danger)}
+.sc-7d .se-mode[data-on=true][data-mode=checkout_paused]{box-shadow:var(--sc-elev),inset 3px 0 var(--sc-gold)}
+.sc-7d .se-keeps{margin:0;padding:10px 12px;border-radius:12px;background:#fbf8f3;font-size:12.5px;line-height:1.5;color:var(--sc-dim)}
+
+/* Payments: each channel row is marked by its state; sandbox verification has its own tone. */
+.sc-7d .sc-tag[data-tone=sandbox]{background:#f3ece1;color:#6b5634;box-shadow:inset 0 0 0 1px #e3d4bb}
+.sc-7d .se-legend{display:flex;flex-wrap:wrap;gap:6px}
+.sc-7d .se-channel{gap:8px 16px;padding:14px 0 14px 14px;border-bottom-color:var(--sc-divider);box-shadow:inset 3px 0 var(--sc-line)}
+.sc-7d .se-channel[data-tone=good]{box-shadow:inset 3px 0 var(--sc-good)}
+.sc-7d .se-channel[data-tone=warning]{box-shadow:inset 3px 0 var(--sc-gold)}
+.sc-7d .se-channel[data-tone=danger]{box-shadow:inset 3px 0 var(--sc-danger)}
+.sc-7d .se-channel[data-tone=sandbox]{box-shadow:inset 3px 0 #b8a27c}
+.sc-7d .se-channel-id{display:grid;gap:6px;min-width:0}
+.sc-7d .se-channel-id strong{font-size:15px}
+.sc-7d .se-channel p{line-height:1.5;color:var(--sc-dim)}
+.sc-7d .se-channel[data-locked=true] .se-switch{color:var(--sc-muted)}
+
+/* Checkout holds and notification lists */
+.sc-7d .se-stats{gap:1px;background:var(--sc-line);border-radius:14px}
+.sc-7d .se-stat{padding:12px 16px;background:var(--sc-surface)}
+.sc-7d .se-stat+.se-stat{border:0}
+.sc-7d .se-stat strong{font:600 24px/1.15 var(--sc-sans);letter-spacing:-.02em}
+.sc-7d .se-stat span{font-weight:600}
+.sc-7d .se-list{gap:0;border:1px solid var(--sc-line);border-radius:14px;background:var(--sc-surface);overflow:hidden}
+.sc-7d .se-list li{min-height:56px;padding:12px 14px;border:0;border-radius:0;background:transparent}
+.sc-7d .se-list li+li{border-top:1px solid var(--sc-divider)}
+.sc-7d .se-table th,.sc-7d .se-table td{padding:9px 8px;border-bottom-color:var(--sc-divider)}
+.sc-7d .se-table th{font-weight:700}
+.sc-7d .se-table tbody tr:last-child td{border-bottom:0}
+
+/* Integrations */
+.sc-7d .se-int{gap:12px;padding:18px 20px;border-radius:var(--sc-box-radius);box-shadow:var(--sc-elev)}
+.sc-7d .se-int[data-tone=good]{box-shadow:var(--sc-elev),inset 3px 0 var(--sc-good)}
+.sc-7d .se-int[data-tone=warning]{box-shadow:var(--sc-elev),inset 3px 0 var(--sc-gold)}
+.sc-7d .se-int[data-tone=danger]{box-shadow:var(--sc-elev),inset 3px 0 var(--sc-danger)}
+.sc-7d .se-int-head strong{font:600 18px/1.2 var(--sc-serif)}
+
+/* Unsaved changes: the shared sticky bar surface with a gold marker. */
+.sc-7d .se-foot{bottom:max(16px,env(safe-area-inset-bottom));padding:10px 12px 10px 18px;background:var(--sc-surface);color:var(--sc-ink);border:1px solid var(--sc-line);box-shadow:0 8px 28px #211b191f,inset 3px 0 var(--sc-gold)}
+.sc-7d .se-foot .sc-btn--outline{background:var(--sc-surface);color:var(--sc-ink)!important;border-color:var(--sc-line)}
+.sc-7d .se-foot .sc-btn--outline:hover:not(:disabled){background:var(--sc-hover)}
+.sc-7d .se-dirty{display:inline-flex;align-items:center;gap:8px}
+.sc-7d .se-dirty::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--sc-gold)}
+
+/* Change history */
+.sc-7d .se-history li>div{display:grid;gap:2px;min-width:0}
+.sc-7d .se-history strong{font-size:13.5px;font-weight:600}
+.sc-7d .se-history small{font-size:12px;color:var(--sc-muted)}
+
+@media(max-width:1180px){.sc-7d .se-layout{grid-template-columns:264px minmax(0,1fr);gap:18px}.sc-7d .se-index .sc-tag{grid-row:3;grid-column:1/-1;margin-top:3px}}
+/* Tablets and phones: the section list, then one section at a time (isMobile() uses the same width). */
+@media(max-width:1023px){
+  .sc-7d .se-layout{grid-template-columns:minmax(0,1fr);gap:0}
+  .sc-7d .se-index{position:static;gap:0;padding:0;overflow:hidden}
+  .sc-7d .se-index button{grid-template-columns:minmax(0,1fr) auto auto;min-height:64px;padding:12px 14px 12px 16px;border-radius:0}
+  .sc-7d .se-index button+button{border-top:1px solid var(--sc-divider)}
+  .sc-7d .se-index .se-chev{display:block;grid-column:3;grid-row:1/span 2;align-self:center}
+  .sc-7d .se-index small{grid-column:1/3}
+  .sc-7d .se-index .sc-tag{grid-row:1;grid-column:2;margin-top:0}
+  .sc-7d .se-index button[aria-current=true]{background:transparent;box-shadow:none}
+  .sc-7d .se-index button[aria-current=true] strong{color:var(--sc-ink)}
+  .sc-7d[data-view=section] .se-index,.sc-7d[data-view=list] .se-panel,.sc-7d[data-view=section] .sc-page-head{display:none}
+  .sc-7d .se-back{display:inline-flex}
+}
+@media(max-width:760px){
+  .sc-7d .se-head h2{font-size:28px}
+  .sc-7d .se-card,.sc-7d .se-int{padding:16px}
+  .sc-7d .se-day{min-height:0}
+  .sc-7d .se-foot{bottom:max(10px,env(safe-area-inset-bottom));flex-wrap:nowrap;padding:10px}
+}
+@media(prefers-reduced-motion:reduce){.sc-7d .se-switch input,.sc-7d .se-switch input::after{transition:none}}
+</style>
+<script>
+(function () {
+  var GATEWAY = 'https://gacygwvsfwoycqqpqrmm.supabase.co/functions/v1/staff';
+  var SUPABASE_URL = 'https://gacygwvsfwoycqqpqrmm.supabase.co';
+  var ASSET_BASE = (location.pathname.match(/^(\/)seller-settings(?:\/|$)/) || [0, '/'])[1];
+  var SESSION_KEY = 'v3:arabista-v256-staff-session';
+  var LOGIN_URL = ASSET_BASE + 'seller-settings/login.html';
+
+  function readSession() {
+    try {
+      var s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+      return s && s.access_token && s.anon_key ? s : null;
+    } catch (e) { return null; }
+  }
+  // Only a known settings section survives sign-in; nothing else from the URL is carried.
+  function nextParam() {
+    var h = String(location.hash || '');
+    return /^#[a-z]{4,20}$/.test(h) ? 'next=' + encodeURIComponent(h) : '';
+  }
+  function signIn(reason) {
+    try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+    var q = [reason ? 'err=' + encodeURIComponent(reason) : '', nextParam()].filter(Boolean).join('&');
+    location.replace(LOGIN_URL + (q ? '?' + q : ''));
+  }
+  var initial = readSession();
+  if (!initial) { signIn(''); return; }
+
+  function authHeaders(session, json) {
+    var h = { 'Authorization': 'Bearer ' + session.access_token, 'apikey': session.anon_key };
+    if (json) h['Content-Type'] = 'application/json';
+    return h;
+  }
+  function jwtExpiry(token) {
+    try {
+      var part = String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      var claims = JSON.parse(atob(part + '==='.slice((part.length + 3) % 4)));
+      return claims && claims.exp ? claims.exp * 1000 : null;
+    } catch (e) { return null; }
+  }
+  function maskPhone(digits) {
+    var d = String(digits || '').replace(/\D/g, '');
+    return d.length >= 8 ? '+' + d.slice(0, d.length - 7) + ' ••• ' + d.slice(-4) : '';
+  }
+  function fail(message) { var e = new Error(message); e.userFacing = true; return e; }
+
+  window.arabistaSettingsSignOutV259 = function () {
+    var session = readSession();
+    try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+    var leave = function () { location.replace(LOGIN_URL); };
+    if (!session) { leave(); return; }
+    fetch(SUPABASE_URL + '/auth/v1/logout?scope=local', { method: 'POST', headers: authHeaders(session, false) })
+      .catch(function () {}).then(leave);
+  };
+
+  // Account actions run against Supabase Auth from this page with the existing staff session.
+  window.arabistaSettingsAuthV259 = {
+    session: function () {
+      var s = readSession() || {};
+      return { issued_at_ms: s.issued_at_ms || null, expires_at_ms: s.access_token ? jwtExpiry(s.access_token) : null };
+    },
+    user: async function () {
+      var session = readSession();
+      if (!session) { signIn('session_expired'); throw fail('Your session has expired.'); }
+      var res = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: authHeaders(session, false) });
+      if (res.status === 401) { signIn('session_expired'); throw fail('Your session has expired.'); }
+      var u = await res.json().catch(function () { return null; });
+      if (!res.ok || !u) throw fail('Account details could not be loaded.');
+      var m = /^p(\d{8,15})@identity\.arabista\.local$/.exec(String(u.email || ''));
+      return {
+        phone_masked: maskPhone(u.phone || (m ? m[1] : '')),
+        user_ref: String(u.id || '').slice(0, 8),
+        last_sign_in_at: u.last_sign_in_at || null
+      };
+    },
+    changePassword: async function (current, next) {
+      var session = readSession();
+      if (!session) { signIn('session_expired'); throw fail('Your session has expired.'); }
+      var who = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: authHeaders(session, false) });
+      var u = await who.json().catch(function () { return null; });
+      if (!who.ok || !u || !u.email) throw fail('Your account could not be confirmed. Sign in again and retry.');
+      var re = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': session.anon_key },
+        body: JSON.stringify({ email: u.email, password: current })
+      });
+      var fresh = await re.json().catch(function () { return null; });
+      if (!re.ok || !fresh || !fresh.access_token) throw fail('Your current password is not correct.');
+      var upd = await fetch(SUPABASE_URL + '/auth/v1/user', {
+        method: 'PUT', headers: authHeaders({ access_token: fresh.access_token, anon_key: session.anon_key }, true),
+        body: JSON.stringify({ password: next })
+      });
+      var body = await upd.json().catch(function () { return null; });
+      if (!upd.ok) {
+        var code = String(body && (body.error_code || body.code) || '');
+        if (code === 'weak_password') throw fail('That password is too weak. Use a longer password with letters and numbers.');
+        if (code === 'same_password') throw fail('Choose a password different from your current one.');
+        throw fail('The password could not be changed.');
+      }
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ access_token: fresh.access_token, anon_key: session.anon_key, issued_at_ms: Date.now() }));
+      return true;
+    },
+    signOutOthers: async function () {
+      var session = readSession();
+      if (!session) { signIn('session_expired'); throw fail('Your session has expired.'); }
+      var res = await fetch(SUPABASE_URL + '/auth/v1/logout?scope=others', { method: 'POST', headers: authHeaders(session, false) });
+      if (res.status === 401) { signIn('session_expired'); throw fail('Your session has expired.'); }
+      if (!res.ok) throw fail('Other devices could not be signed out.');
+      return true;
+    }
+  };
+
+  window.arabistaSettingsRpcV259 = async function (op, args) {
+    var session = readSession();
+    if (!session) {
+      signIn('session_expired');
+      var err0 = new Error('session_expired'); err0.sessionExpired = true; throw err0;
+    }
+    var res;
+    try {
+      res = await fetch(GATEWAY, {
+        method: 'POST',
+        headers: authHeaders(session, true),
+        body: JSON.stringify({ rpc: 'arabistaDevSettingsStaffInvokeV259', args: { op: op, args: args || {} } })
+      });
+    } catch (e) {
+      var netErr = new Error('connection_failed'); netErr.uncertain = true; throw netErr;
+    }
+    var data = await res.json().catch(function () { return null; });
+    var reason = data && data.reason ? String(data.reason) : '';
+    if (res.status === 401 || reason === 'access_token_required' || reason === 'access_token_invalid'
+        || reason === 'staff_not_authorized') {
+      signIn(reason || 'session_expired');
+      var authErr = new Error(reason || 'session_expired'); authErr.sessionExpired = true; throw authErr;
+    }
+    if (!res.ok || !data) {
+      var httpErr = new Error(reason || ('http_' + res.status)); httpErr.uncertain = true; throw httpErr;
+    }
+    return data;
+  };
+})();
+</script>
+<style data-scx-shell>
+/* Stage 7B Seller Center shell: the approved 7A navigation, scoped to .scx-* so module interiors keep their own styles. */
+html.scx-pending body{visibility:hidden}
+html.scx-exit::before{content:"Opening Seller Center sign-in…";position:fixed;inset:0;display:grid;place-items:center;font:500 15px/1.4 "DM Sans",system-ui,sans-serif;color:#71655c;background:#f6f3ed}
+body.scx-on{--scx-wine:#702a40;--scx-rail:#241d1b;--scx-rail-ink:#e6dcd2;--scx-canvas:#f6f3ed;--scx-ink:#29221f;--scx-dim:#71655c;--scx-line:#e7ddcf;--scx-serif:"Cormorant Garamond",Georgia,serif;--scx-sans:"DM Sans",system-ui,sans-serif;--scx-fast:140ms;--scx-short:180ms;--scx-panel:240ms;--scx-ease:cubic-bezier(.2,.72,.24,1);--scx-side:232px;--scx-bar:60px}
+
+/* Each module's former navigation, menu and sign-out controls stay in the DOM (bindings intact) but are not shown. */
+.scx-on .sc-sidebar:not(.scx-rail),.scx-on .sc-mobile-bar,.scx-on #navDialog,.scx-on #moduleMenu,.scx-on #menu,
+.scx-on .shell>.side,.scx-on .mobile-nav,.scx-m-promotions #signout{display:none!important}
+.scx-on .sc-shell,.scx-on .shell{grid-template-columns:minmax(0,1fr)!important;min-height:calc(100dvh - var(--scx-bar))}
+body.scx-m-chat .ch-app{height:calc(100dvh - 32px - var(--scx-bar))}
+
+.scx-rail,.scx-top,.scx-drawer{box-sizing:border-box;font:14px/1.5 var(--scx-sans);-webkit-text-size-adjust:100%}
+.scx-rail *,.scx-top *,.scx-drawer *{box-sizing:border-box}
+.scx-rail,.scx-drawer{background:var(--scx-rail);color:var(--scx-rail-ink);display:flex;flex-direction:column;gap:16px;scrollbar-width:thin;scrollbar-color:#5d4140 transparent}
+.scx-ic{display:block;width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.scx-brand{font:500 27px/1 var(--scx-serif);letter-spacing:.12em;text-indent:.12em;color:#fff8e9;margin:0 0 10px 10px;text-decoration:none;display:block}
+.scx-brand small{font:500 9px/1.3 var(--scx-sans);display:block;letter-spacing:.25em;color:#d6b98a;margin-top:8px;text-indent:0}
+.scx-nav{display:flex;flex-direction:column;gap:3px}
+.scx-label{display:block;font:600 10px/1.5 var(--scx-sans);color:#bdad99;letter-spacing:.17em;text-transform:uppercase;padding:15px 12px 8px}
+.scx-item{display:flex;align-items:center;gap:13px;width:100%;min-height:44px;padding:8px 13px;border-radius:9px;color:var(--scx-rail-ink);text-decoration:none;font:500 14px/1.3 var(--scx-sans);transition:background var(--scx-fast),color var(--scx-fast),transform var(--scx-fast);-webkit-tap-highlight-color:transparent}
+.scx-item:hover,.scx-person:hover{background:#ffffff0f;color:#fff}
+.scx-item:active{transform:scale(.98)}
+.scx-item[aria-current=page]{background:#653045;box-shadow:inset 3px 0 #d9b481;color:#fff}
+.scx-item b{margin-left:auto;font-size:11px;font-weight:600;color:#f5dbac}
+.scx-item b:empty{display:none}
+.scx-person{margin-top:auto;display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:15px 6px 2px;border:0;border-top:1px solid #ffffff22;border-radius:0;background:transparent;color:#fff8e9;font:500 14px/1.4 var(--scx-sans);text-align:left;cursor:pointer;transition:background var(--scx-fast)}
+.scx-person>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.scx-person small{display:block;color:#cdbeae;font-size:11px}
+.scx-avatar{display:grid;place-content:center;flex:none;border-radius:50%;width:36px;height:36px;color:#f9e5b9;background:#5d4140;font:600 21px/1 var(--scx-serif)}
+.scx-rail :focus-visible,.scx-drawer :focus-visible{outline:2px solid #efce94;outline-offset:2px}
+.scx-top :focus-visible{outline:2px solid var(--scx-wine);outline-offset:3px}
+
+.scx-top{display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--scx-line);background:var(--scx-canvas);color:var(--scx-ink)}
+.scx-crumb{display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:var(--scx-dim);font-size:13px}
+.scx-crumb strong{color:var(--scx-ink);font-weight:600}
+.scx-crumb .scx-ic{width:14px;height:14px}
+.scx-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--scx-ink);font:500 12px/1 var(--scx-sans);text-decoration:none;cursor:pointer;transition:background var(--scx-fast),color var(--scx-fast),transform var(--scx-fast);-webkit-tap-highlight-color:transparent}
+.scx-btn:hover{background:#f0eae1}
+.scx-btn:active{transform:scale(.98)}
+.scx-site{border-radius:22px;padding:0 12px;color:var(--scx-dim);white-space:nowrap}
+.scx-site:hover{color:var(--scx-wine)}
+.scx-site .scx-ic{width:15px;height:15px}
+.scx-menu,.scx-mini{display:none}
+
+.scx-drawer{position:fixed;inset:0 auto 0 0;margin:0;width:min(310px,89vw);height:100%;height:100dvh;max-height:100dvh;max-width:100%;border:0;border-radius:0;outline:0;padding:max(env(safe-area-inset-top),18px) 16px max(env(safe-area-inset-bottom),18px) max(16px,env(safe-area-inset-left));overflow:auto;overscroll-behavior:contain}
+.scx-drawer:not([open]){display:none}
+.scx-drawer[open]{animation:scx-slide var(--scx-panel) var(--scx-ease)}
+.scx-drawer[open]::backdrop{background:#1f141380;animation:scx-fade var(--scx-short)}
+.scx-drawer.scx-leaving{animation:scx-slide-back var(--scx-short) var(--scx-ease) forwards}
+.scx-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.scx-drawer .scx-brand{margin-bottom:0}
+.scx-drawer .scx-btn{color:var(--scx-rail-ink)}
+.scx-drawer .scx-btn:hover{background:#ffffff15}
+body.scx-on:has(.scx-drawer[open]){overflow:hidden}
+@keyframes scx-slide{from{transform:translateX(-100%)}}
+@keyframes scx-slide-back{to{transform:translateX(-100%)}}
+@keyframes scx-fade{from{opacity:0}}
+
+@media(min-width:761px){
+body.scx-on{padding-left:var(--scx-side)}
+.scx-rail{position:fixed;inset:0 auto 0 0;z-index:30;width:var(--scx-side);padding:28px 16px 18px;overflow:auto;overscroll-behavior:contain}
+.scx-top{min-height:var(--scx-bar);padding:0 clamp(20px,3.5vw,48px)}
+.scx-drawer{display:none!important}
+}
+@media(min-width:761px) and (max-width:930px){body.scx-on{--scx-side:200px}.scx-rail{padding-inline:12px}}
+@media(max-width:760px){
+.scx-rail{display:none}
+.scx-top{position:sticky;top:0;z-index:40;gap:10px;min-height:calc(var(--scx-bar) + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.scx-menu{display:inline-flex;margin-left:-10px}
+.scx-menu .scx-ic{width:23px;height:23px}
+.scx-mini{display:block;flex:1;min-width:0;font:500 21px/1 var(--scx-serif);letter-spacing:.07em;color:var(--scx-ink);text-decoration:none}
+.scx-crumb{display:none}
+.scx-site span{display:none}
+.scx-site{padding:0;border-radius:50%}
+.scx-m-products .topbar{top:calc(var(--scx-bar) + env(safe-area-inset-top))!important;padding-top:8px!important}
+.scx-m-products #app[data-view=list] .topbar{display:none!important}
+.scx-on .sc-shell,.scx-on .shell{min-height:calc(100dvh - var(--scx-bar) - env(safe-area-inset-top))}
+body.scx-m-chat .ch-app{height:calc(100dvh - var(--scx-bar) - env(safe-area-inset-top))}
+.scx-m-products .product-bulk-bar{top:calc(var(--scx-bar) + env(safe-area-inset-top) + 62px)!important}
+}
+@media(max-width:360px){.scx-mini{font-size:17px}.scx-top{padding-inline:12px}}
+@media(prefers-reduced-motion:reduce){.scx-drawer[open],.scx-drawer.scx-leaving,.scx-drawer[open]::backdrop{animation:none!important}.scx-item,.scx-btn,.scx-person{transition:none!important}}
+
+</style>
+</head>
+<body class="sc sc-7d scx-on scx-m-settings" data-view="list">
+<aside class="scx-rail" aria-label="Seller Center"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-overview/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Overview</a><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="../seller-products/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-live/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 7.5a6 6 0 0 0 0 9m8-9a6 6 0 0 1 0 9M5 4.5a10.5 10.5 0 0 0 0 15m14-15a10.5 10.5 0 0 1 0 15"/></svg>Live Host</a><a class="scx-item" href="../seller-reviews/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></aside><header class="scx-top"><button type="button" class="scx-btn scx-menu" aria-label="Open Seller Center menu" aria-haspopup="dialog" aria-controls="scxDrawer" aria-expanded="false"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H16"/></svg></button><div class="scx-mini" aria-hidden="true">ARABISTA</div><div class="scx-crumb">Seller Center <svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><strong>Settings</strong></div><a class="scx-btn scx-site" href="/staging/" aria-label="Open customer website"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Customer site</span></a></header>
+<div class="sc-shell">
+  <aside class="sc-sidebar" aria-label="Seller Center">
+    <div class="sc-brand">Arabista<small>Seller Center</small></div>
+    <nav class="sc-nav" aria-label="Seller Center sections">
+      <div class="sc-nav-label">Workspace</div>
+      <a class="sc-nav-item" href="../seller-orders/">Orders</a>
+      <a class="sc-nav-item" href="../seller-chat/">Chat</a>
+      <a class="sc-nav-item" href="../seller-shipping/">Shipping</a>
+      <a class="sc-nav-item" href="../seller-products/">Products</a>
+      <a class="sc-nav-item" href="../seller-stock/">Stock</a>
+      <a class="sc-nav-item" href="../seller-promotions/">Promotions</a>
+      <a class="sc-nav-item" href="../seller-reviews/">Reviews</a>
+      <a class="sc-nav-item" href="../seller-discover/">Discover</a>
+      <a class="sc-nav-item" href="./" aria-current="page">Settings</a>
+    </nav>
+    <div class="sc-sidebar-note">Settings changes apply to new activity; existing orders and payments keep their terms.
+      <button type="button" class="sc-btn se-signout" id="btnSignOut">Sign out</button>
+    </div>
+  </aside>
+
+  <div class="sc-main"><div class="sc-workspace">
+    <div class="sc-mobile-bar">
+      <button type="button" class="sc-btn sc-btn--outline sc-btn--icon se-menu-btn" id="btnMenu" aria-label="Seller Center menu" aria-haspopup="dialog">
+        <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="sc-mobile-brand">Arabista<small>Seller Center</small></div>
+      <a class="sc-btn sc-btn--outline sc-btn--icon" href="/staging/" aria-label="Open customer website">
+        <svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+      </a>
+    </div>
+
+    <header class="sc-page-head">
+      <div>
+        <h1 class="sc-title">Settings</h1>
+        <p class="sc-subtitle">How your shop looks, takes payment and stays available.</p>
+      </div>
+    </header>
+
+    <p class="sc-message" id="pageMsg" role="status" aria-live="polite" hidden></p>
+    <div class="se-skel" id="skeleton" aria-hidden="true">
+      <div class="sc-panel"><div class="sc-skeleton" style="width:40%"></div><div class="sc-skeleton" style="width:70%;margin-top:10px"></div></div>
+      <div class="sc-panel"><div class="sc-skeleton" style="width:35%"></div><div class="sc-skeleton" style="width:60%;margin-top:10px"></div></div>
+    </div>
+    <div class="se-layout" id="layout" hidden>
+      <nav class="se-index" id="sectionIndex" aria-label="Settings sections"></nav>
+      <section class="se-panel" id="sectionPanel" aria-labelledby="sectionTitle" tabindex="-1" data-focus-fallback>
+        <div class="se-head">
+          <div>
+            <button type="button" class="sc-link se-back" id="btnBack"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>All settings</button>
+            <h2 id="sectionTitle"></h2>
+            <p id="sectionDesc"></p>
+          </div>
+          <div class="se-foot-actions" id="sectionTools"></div>
+        </div>
+        <p class="sc-message" id="sectionMsg" role="status" aria-live="polite" hidden></p>
+        <div id="sectionBody" class="se-panel"></div>
+        <div class="se-foot sc-batch" id="saveBar" hidden>
+          <span id="saveText" class="se-dirty">Unsaved changes</span>
+          <div class="se-foot-actions">
+            <button type="button" class="sc-btn sc-btn--outline" id="btnDiscard">Discard</button>
+            <button type="button" class="sc-btn" id="btnSave">Save changes</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div></div>
+</div>
+
+<dialog class="sc-dialog sc-drawer" id="navDialog" aria-labelledby="navTitle">
+  <div class="sc-dialog-head"><h2 id="navTitle">Seller Center</h2>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseNav" aria-label="Close menu"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <nav class="sc-dialog-body sc-nav" aria-label="Seller Center sections">
+    <a class="sc-nav-item" href="../seller-orders/">Orders</a>
+    <a class="sc-nav-item" href="../seller-chat/">Chat</a>
+    <a class="sc-nav-item" href="../seller-shipping/">Shipping</a>
+    <a class="sc-nav-item" href="../seller-products/">Products</a>
+    <a class="sc-nav-item" href="../seller-stock/">Stock</a>
+    <a class="sc-nav-item" href="../seller-promotions/">Promotions</a>
+    <a class="sc-nav-item" href="../seller-reviews/">Reviews</a>
+    <a class="sc-nav-item" href="../seller-discover/">Discover</a>
+    <a class="sc-nav-item" href="./" aria-current="page">Settings</a>
+    <button type="button" class="sc-btn sc-btn--outline" id="btnSignOutMob">Sign out</button>
+  </nav>
+</dialog>
+
+<dialog class="sc-dialog" id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText" style="max-width:480px">
+  <form method="dialog" id="confirmForm">
+    <div class="sc-dialog-head"><h2 id="confirmTitle">Confirm</h2></div>
+    <div class="sc-dialog-body" style="display:grid;gap:12px">
+      <p id="confirmText" style="margin:0"></p>
+      <label class="se-field" id="confirmWordWrap" hidden><span class="sc-label" id="confirmWordLabel"></span>
+        <input class="sc-field" id="confirmWord" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    </div>
+    <div class="sc-dialog-foot">
+      <button type="button" class="sc-btn sc-btn--outline" id="confirmCancel">Cancel</button>
+      <button type="submit" class="sc-btn" id="confirmOk">Confirm</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="sc-dialog" id="historyDialog" aria-labelledby="historyTitle" style="max-width:640px">
+  <div class="sc-dialog-head"><h2 id="historyTitle">Change history</h2>
+    <button type="button" class="sc-btn sc-btn--outline sc-btn--icon sc-close" id="btnCloseHistory" aria-label="Close history"><svg class="sc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sc-dialog-body"><p class="sc-message" id="historyMsg" role="status" hidden></p><ol class="sc-timeline se-history" id="historyList"></ol></div>
+</dialog>
+
+<script>
+/* Small, transport-neutral UI primitives. Never decides authorization. */
+function announce(node,text,tone=""){node.textContent=text;node.dataset.tone=tone}
+function openDialog(dialog,trigger=document.activeElement){
+  if(dialog.open)return;
+  const restore=()=>{if(trigger?.isConnected&&!trigger.disabled)trigger.focus();else {const fallback=[...document.querySelectorAll("[data-focus-fallback]")].find(x=>!x.disabled&&x.getClientRects().length);fallback?.focus()}};
+  dialog.addEventListener("close",restore,{once:true});
+  dialog.showModal();
+}
+function setButtonBusy(button,busy,label="Working…"){
+  if(busy){
+    if(button.dataset.busy==="true")return;
+    button.dataset.originalLabel=button.textContent;
+    button.dataset.busy="true";button.disabled=true;button.setAttribute("aria-busy","true");
+    const spinner=document.createElement("span");spinner.className="sc-spinner";spinner.setAttribute("aria-hidden","true");
+    button.replaceChildren(spinner,document.createTextNode(label));
+  }else if(button.dataset.busy==="true"){
+    button.textContent=button.dataset.originalLabel;delete button.dataset.originalLabel;delete button.dataset.busy;
+    button.disabled=false;button.removeAttribute("aria-busy");
+  }
+}
+/* A caller must map its authoritative contract to one of these states.
+   Throwing, missing evidence, or an unfamiliar result is uncertain, not success. */
+function classifyOperation(result){
+  if(result?.confirmed===true&&result?.refused===true)return "uncertain";
+  if(result?.confirmed===true&&result?.projectionFresh===true)return "confirmed";
+  if(result?.confirmed===true)return "confirmed-stale";
+  if(result?.refused===true&&result?.confirmed!==true)return "rejected";
+  return "uncertain";
+}
+function createOperation(){
+  let pending=false,blocked=false;
+  return {
+    get pending(){return pending},get blocked(){return blocked},
+    async run(invoke){
+      if(pending||blocked)return {state:"blocked"};
+      pending=true;
+      try{
+        const result=await invoke(),state=classifyOperation(result);
+        blocked=state==="uncertain"||state==="confirmed-stale";
+        return {state,result};
+      }catch(error){blocked=true;return {state:"uncertain",error}}
+      finally{pending=false}
+    },
+    /* Call ONLY after contract-specific authoritative readback, not on timeout. */
+    reconcile(verified){if(!pending&&verified===true){blocked=false;return true}return false}
+  };
+}
+
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var rpc = function (op, args) { return window.arabistaSettingsRpcV259(op, args || {}); };
+  var auth = window.arabistaSettingsAuthV259;
+  var SECTIONS = [
+    { id: 'profile', title: 'Shop profile', desc: 'Name, logo, contact details and hours customers see.', editable: true },
+    { id: 'availability', title: 'Store availability', desc: 'Maintenance mode and pausing new orders.', editable: true },
+    { id: 'payments', title: 'Payments', desc: 'Payment methods offered at checkout.', editable: true },
+    { id: 'checkout', title: 'Checkout', desc: 'How long unpaid orders hold stock.', editable: true },
+    { id: 'notifications', title: 'Notifications', desc: 'Who is told about orders and messages.' },
+    { id: 'integrations', title: 'Integrations', desc: 'Payment, delivery, messaging and media services.' },
+    { id: 'account', title: 'Account & security', desc: 'Your sign-in, password and sessions.' }
+  ];
+  var DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  var CHANNEL_STATE = {
+    ENABLED: ['Enabled', 'good'], DISABLED: ['Disabled', ''], INTEGRATION_INCOMPLETE: ['Integration incomplete', 'warning'],
+    AWAITING_ACTIVATION: ['Awaiting provider activation', 'warning'], AWAITING_PROVIDER_ACTIVATION: ['Awaiting provider activation', 'warning'],
+    SANDBOX_VERIFIED: ['Sandbox verified', 'sandbox'], SANDBOX_UNAVAILABLE: ['Sandbox unavailable', 'danger'],
+    CONFIGURATION_INCOMPLETE: ['Configuration incomplete', 'warning'], VERIFICATION_FAILED: ['Verification failed', 'danger'],
+    NOT_VERIFIED: ['Not verified yet', 'warning']
+  };
+  var INT_STATE = {
+    VERIFIED: ['Verified', 'good'], CONFIGURED: ['Configured', ''], DISABLED: ['Disabled', ''],
+    INCOMPLETE: ['Incomplete', 'warning'], UNAVAILABLE: ['Unavailable', 'danger'], UNKNOWN: ['Unknown', 'warning']
+  };
+  var ENV_LABEL = { SANDBOX: 'Sandbox', DEV_SANDBOX: 'Sandbox', DEV_TEST_NUMBERS: 'Approved numbers only',
+    PRODUCTION_SERVICE: 'Production service', STAGING: 'Pre-release', PRODUCTION: 'Production' };
+  var state = { session: null, current: '', baseline: '', form: null, busy: false, extra: {}, seq: 0 };
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k === 'text') node.textContent = v;
+      else if (k === 'class') node.className = v;
+      else node.setAttribute(k, v === true ? '' : v);
+    });
+    (children || []).forEach(function (c) {
+      if (c == null || c === false) return;
+      node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return node;
+  }
+  function tag(text, tone) { return el('span', { class: 'sc-tag', 'data-tone': tone || null, text: text }); }
+  function button(text, cls, onClick, attrs) {
+    var b = el('button', Object.assign({ type: 'button', class: 'sc-btn' + (cls ? ' ' + cls : ''), text: text }, attrs || {}));
+    if (onClick) b.addEventListener('click', function () { onClick(b); });
+    return b;
+  }
+  var fmt = new Intl.DateTimeFormat('en-MY', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  function when(iso) { var t = typeof iso === 'number' ? iso : Date.parse(iso || ''); return t ? fmt.format(new Date(t)) : '—'; }
+  function rm(sen) { return 'RM' + (Number(sen || 0) / 100).toFixed(2); }
+  function say(node, text, tone) { node.hidden = !text; node.textContent = text || ''; node.dataset.tone = tone || ''; }
+  function errorText(e) {
+    var reason = e && e.message ? String(e.message) : '';
+    if (reason === 'connection_failed') return 'Connection failed. Check your network and try again.';
+    if (/^http_5/.test(reason)) return 'The settings service did not respond. Try again shortly.';
+    return reason ? reason.replace(/_/g, ' ') : 'Something went wrong. Try again.';
+  }
+  function refusal(res, fallback) { return (res && (res.message || String(res.reason || '').replace(/_/g, ' '))) || fallback; }
+  function field(label, control, opts) {
+    opts = opts || {};
+    return el('label', { class: 'se-field', 'data-field': opts.key || null }, [
+      el('span', { class: 'sc-label', text: label }), control,
+      opts.hint ? el('span', { class: 'se-hint', text: opts.hint }) : null,
+      el('span', { class: 'se-err', hidden: true })
+    ]);
+  }
+  function input(attrs) { return el('input', Object.assign({ class: 'sc-field' }, attrs)); }
+  function switchEl(label, checked, attrs) {
+    var box = el('input', Object.assign({ type: 'checkbox', role: 'switch' }, attrs || {}));
+    box.checked = !!checked;
+    return { root: el('label', { class: 'se-switch' }, [box, el('span', { text: label })]), input: box };
+  }
+  function placeholder() {
+    return el('div', { class: 'se-wait', 'aria-busy': 'true' }, [el('span', { class: 'sc-visually-hidden', text: 'Loading…' }),
+      el('div', { class: 'sc-skeleton', style: 'width:46%' }), el('div', { class: 'sc-skeleton', style: 'width:72%' }), el('div', { class: 'sc-skeleton', style: 'width:58%' })]);
+  }
+  function section(id) { return SECTIONS.filter(function (s) { return s.id === id; })[0]; }
+  function sectionValues(id) { return state.session.sections[id]; }
+
+  /* ------------------------------ confirm ------------------------------ */
+  function askConfirm(opts) {
+    return new Promise(function (resolve) {
+      $('confirmTitle').textContent = opts.title || 'Confirm';
+      $('confirmText').textContent = opts.text || '';
+      $('confirmOk').textContent = opts.ok || 'Confirm';
+      $('confirmOk').className = 'sc-btn' + (opts.danger ? ' sc-btn--danger' : '');
+      var word = opts.word || '';
+      $('confirmWordWrap').hidden = !word;
+      $('confirmWordLabel').textContent = word ? 'Type ' + word + ' to confirm' : '';
+      $('confirmWord').value = '';
+      var done = function (v) { cleanup(); if ($('confirmDialog').open) $('confirmDialog').close(); resolve(v); };
+      var onSubmit = function (ev) {
+        ev.preventDefault();
+        if (word && $('confirmWord').value.trim().toUpperCase() !== word) { $('confirmWord').focus(); return; }
+        done(word || true);
+      };
+      var onCancel = function () { done(false); };
+      function cleanup() {
+        $('confirmForm').removeEventListener('submit', onSubmit);
+        $('confirmCancel').removeEventListener('click', onCancel);
+        $('confirmDialog').removeEventListener('cancel', onCancel);
+      }
+      $('confirmForm').addEventListener('submit', onSubmit);
+      $('confirmCancel').addEventListener('click', onCancel);
+      $('confirmDialog').addEventListener('cancel', onCancel);
+      openDialog($('confirmDialog'));
+      if (word) $('confirmWord').focus();
+      else if (opts.danger) $('confirmCancel').focus();
+    });
+  }
+
+  /* ------------------------------ index + routing ------------------------------ */
+  function summaryTag(id) {
+    var s = state.session;
+    if (!s) return null;
+    var a = s.storefront.availability;
+    if (id === 'availability') {
+      if (a.maintenance.on) return tag('Maintenance on', 'danger');
+      if (a.checkout_paused.on) return tag('Orders paused', 'warning');
+      return tag('Open', 'good');
+    }
+    if (id === 'payments') return a.payments_available ? tag(s.storefront.payments.channels.length + ' on', 'good') : tag('None on', 'danger');
+    if (id === 'checkout') return tag(s.sections.checkout.unpaid_expiry_minutes + ' min');
+    return null;
+  }
+  function renderIndex() {
+    var nav = $('sectionIndex');
+    var had = nav.contains(document.activeElement) ? document.activeElement.dataset.section : '';
+    nav.replaceChildren();
+    SECTIONS.forEach(function (s) {
+      var b = el('button', { type: 'button', 'data-section': s.id, 'aria-current': s.id === state.current ? 'true' : null }, [
+        el('strong', { text: s.title }),
+        summaryTag(s.id),
+        el('span', { class: 'se-chev', 'aria-hidden': 'true' }),
+        el('small', { text: s.desc })
+      ]);
+      b.addEventListener('click', function () { go(s.id, true); });
+      nav.appendChild(b);
+    });
+    if (had) { var again = nav.querySelector('[data-section="' + had + '"]'); if (again && again.getClientRects().length) again.focus({ preventScroll: true }); }
+  }
+  function isMobile() { return window.matchMedia('(max-width: 1023px)').matches; }
+  function dirty() { return !!(state.form && state.form.collect && JSON.stringify(state.form.collect()) !== state.baseline); }
+  async function go(id, push) {
+    if (!section(id)) id = 'profile';
+    if (id === state.current && !isMobile()) return;
+    if (dirty()) {
+      var ok = await askConfirm({ title: 'Discard unsaved changes?', text: 'Your changes to ' + section(state.current).title + ' have not been saved.', ok: 'Discard', danger: true });
+      if (!ok) return;
+    }
+    state.current = id;
+    if (push && location.hash !== '#' + id) history.pushState({ s: id }, '', '#' + id);
+    document.body.dataset.view = 'section';
+    renderIndex();
+    renderSection();
+    if (isMobile()) { window.scrollTo(0, 0); $('sectionPanel').focus({ preventScroll: true }); }
+  }
+  function showList() {
+    if (dirty()) { go(state.current, false); return; }
+    document.body.dataset.view = 'list';
+    if (location.hash) history.pushState({}, '', location.pathname + location.search);
+  }
+  window.addEventListener('popstate', function () {
+    var id = location.hash.replace('#', '');
+    if (section(id)) { go(id, false); }
+    else if (isMobile()) { if (dirty()) { history.pushState({ s: state.current }, '', '#' + state.current); return; } document.body.dataset.view = 'list'; }
+  });
+  window.addEventListener('beforeunload', function (e) { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ------------------------------ section shell ------------------------------ */
+  function renderSection() {
+    var s = section(state.current);
+    $('sectionTitle').textContent = s.title;
+    $('sectionDesc').textContent = s.desc;
+    say($('sectionMsg'), '');
+    $('sectionTools').replaceChildren();
+    if (s.editable) $('sectionTools').appendChild(button('History', 'sc-btn--outline', function (b) { openHistory(s.id, b); }));
+    else if (s.id !== 'account') $('sectionTools').appendChild(tag('View only'));
+    state.form = null;
+    var body = $('sectionBody');
+    body.replaceChildren();
+    var renderer = RENDER[s.id];
+    renderer(body);
+    if (state.form) {
+      state.baseline = JSON.stringify(state.form.collect());
+      body.addEventListener('input', syncSaveBar);
+      body.addEventListener('change', syncSaveBar);
+    }
+    syncSaveBar();
+  }
+  function syncSaveBar() {
+    var d = dirty();
+    $('saveBar').hidden = !d;
+    $('saveText').textContent = 'Unsaved changes to ' + section(state.current).title.toLowerCase();
+    var cur = $('sectionIndex').querySelector('[aria-current=true]');
+    if (cur) cur.toggleAttribute('data-dirty', d);
+  }
+  function clearErrors() {
+    $('sectionBody').querySelectorAll('.se-field.is-bad').forEach(function (f) { f.classList.remove('is-bad'); });
+    $('sectionBody').querySelectorAll('.se-err').forEach(function (e) { e.hidden = true; e.textContent = ''; });
+    $('sectionBody').querySelectorAll('.se-day.is-bad').forEach(function (d) { d.classList.remove('is-bad'); });
+  }
+  function showFieldErrors(fields) {
+    var first = null;
+    Object.keys(fields || {}).forEach(function (key) {
+      var node = $('sectionBody').querySelector('[data-field="' + key + '"]');
+      if (!node) {
+        var day = /^hours\.days\.(\d)$/.exec(key);
+        if (day) { var row = $('sectionBody').querySelectorAll('.se-day')[Number(day[1])]; if (row) { row.classList.add('is-bad'); first = first || row; } }
+        return;
+      }
+      node.classList.add('is-bad');
+      var err = node.querySelector('.se-err');
+      if (err) { err.hidden = false; err.textContent = String(fields[key]).replace(/_/g, ' '); }
+      first = first || node;
+    });
+    if (first) { var ctl = first.querySelector('input,select,textarea'); (ctl || first).focus && (ctl || first).focus(); }
+  }
+  $('btnDiscard').addEventListener('click', function () {
+    if (state.busy) return;
+    renderSection(); say($('sectionMsg'), 'Changes discarded.', '');
+    $('sectionPanel').focus({ preventScroll: true });
+  });
+  $('btnSave').addEventListener('click', function () { save(null); });
+
+  async function save(confirmWord) {
+    if (!state.form || state.busy) return;
+    var id = state.current;
+    var b = $('btnSave');
+    clearErrors();
+    var stale = $('sectionBody').querySelector('.se-conflict');
+    if (stale) stale.remove();
+    state.busy = true;
+    $('btnDiscard').disabled = true;
+    setButtonBusy(b, true, 'Saving…');
+    try {
+      var res = await rpc('save', { section: id, expected_revision: sectionValues(id).revision, values: state.form.collect(), confirm: confirmWord || '' });
+      if (res && res.ok) {
+        state.session.sections[id] = res.values;
+        state.session.storefront = res.storefront;
+        renderIndex();
+        renderSection();
+        var trig = res.trigger && res.trigger.ok === false ? ' The automatic release schedule could not be updated; open Checkout again to retry.' : '';
+        say($('sectionMsg'), (res.saved ? 'Saved. Changes apply to new activity right away.' : 'Nothing changed.')
+          + (res.saved && res.audit_recorded === false ? ' (The change history entry could not be written.)' : '') + trig, res.saved ? 'good' : '');
+        $('sectionPanel').focus({ preventScroll: true });
+        return;
+      }
+      if (res && res.reason === 'confirm_required' && res.confirm && !confirmWord) {
+        setButtonBusy(b, false); state.busy = false; $('btnDiscard').disabled = false;
+        var word = await askConfirm({ title: 'Confirm this change', text: res.impact || res.message, ok: 'Confirm and save', word: res.confirm, danger: true });
+        if (word) await save(word);
+        return;
+      }
+      if (res && res.reason === 'settings_conflict') {
+        var banner = el('div', { class: 'se-banner sc-banner se-conflict', 'data-tone': 'danger', role: 'alert' }, [
+          el('div', {}, [el('strong', { text: 'Changed somewhere else' }), el('span', { text: res.message })]),
+          button('Load latest', '', function () {
+            if (res.current) state.session.sections[id] = res.current;
+            renderIndex(); renderSection();
+            say($('sectionMsg'), 'Latest values loaded. Re-apply your change and save.', 'warning');
+          })
+        ]);
+        $('sectionBody').prepend(banner);
+        return;
+      }
+      if (res && res.fields) showFieldErrors(res.fields);
+      say($('sectionMsg'), refusal(res, 'The settings could not be saved.'), 'danger');
+    } catch (e) {
+      if (!e.sessionExpired) say($('sectionMsg'), errorText(e) + ' Your changes are still on this page; check the saved values before retrying.', 'danger');
+    } finally {
+      if (b.isConnected) setButtonBusy(b, false);
+      $('btnDiscard').disabled = false;
+      state.busy = false;
+    }
+  }
+
+  async function openHistory(id, trigger) {
+    $('historyTitle').textContent = section(id).title + ' history';
+    $('historyList').replaceChildren();
+    $('historyList').setAttribute('aria-busy', 'true');
+    say($('historyMsg'), 'Loading…', '');
+    openDialog($('historyDialog'), trigger);
+    try {
+      var res = await rpc('audit', { section: id });
+      if (!res || !res.ok) { say($('historyMsg'), refusal(res, 'History could not be loaded.'), 'danger'); return; }
+      say($('historyMsg'), res.events.length ? '' : 'No changes recorded yet. Defaults are in use.', '');
+      res.events.forEach(function (ev) {
+        var keys = Object.keys(ev.changes || {});
+        var label = ev.action === 'SETTINGS_SAVED' ? 'Changed ' + (keys.join(', ').replace(/_/g, ' ') || 'settings')
+          : ev.action === 'HOLDS_RELEASED' ? 'Released ' + ((ev.changes.orders || []).length) + ' expired unpaid order(s)'
+          : ev.action.replace(/_/g, ' ').toLowerCase();
+        $('historyList').appendChild(el('li', { 'data-tone': ev.action === 'SETTINGS_SAVED' ? 'ok' : 'warn' }, [el('span', { 'aria-hidden': 'true' }),
+          el('div', {}, [el('strong', { text: label }), el('time', { text: when(ev.at_utc) }),
+            el('small', { text: (ev.actor.indexOf('system') === 0 ? 'Automatic' : 'Staff ' + ev.actor) + (ev.revision_after ? ' · revision ' + ev.revision_after : '') })])]));
+      });
+    } catch (e) { if (!e.sessionExpired) say($('historyMsg'), errorText(e), 'danger'); }
+    finally { $('historyList').removeAttribute('aria-busy'); }
+  }
+  $('btnCloseHistory').addEventListener('click', function () { $('historyDialog').close(); });
+
+  /* ------------------------------ A. profile ------------------------------ */
+  var RENDER = {};
+  RENDER.profile = function (body) {
+    var v = sectionValues('profile');
+    var name = input({ maxlength: 60, value: v.shop_name, autocomplete: 'organization' });
+    var biz = input({ maxlength: 100, value: v.business_name, placeholder: 'Registered business name' });
+    var tagline = el('textarea', { class: 'sc-field', maxlength: 160, rows: 2, placeholder: 'One line about your shop' });
+    tagline.value = v.tagline;
+    var wa = input({ type: 'tel', inputmode: 'tel', value: v.contact.whatsapp, placeholder: '+60…' });
+    var phone = input({ type: 'tel', inputmode: 'tel', value: v.contact.phone, placeholder: 'Optional' });
+    var email = input({ type: 'email', inputmode: 'email', value: v.contact.email, placeholder: 'Optional', maxlength: 120 });
+    var logo = { asset_id: v.logo ? v.logo.asset_id : '', url: v.logo ? v.logo.url : '' };
+    var box = el('div', { class: 'se-logo-box', role: 'img', 'aria-label': 'Shop logo preview' });
+    function paintLogo() {
+      box.style.backgroundImage = logo.url ? 'url("' + logo.url.replace(/"/g, '') + '")' : '';
+      box.textContent = logo.url ? '' : 'Arabista';
+      removeBtn.hidden = !logo.url;
+    }
+    var file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
+    var uploadBtn = button(logo.url ? 'Replace logo' : 'Upload logo', 'sc-btn--outline', function () { file.click(); });
+    var removeBtn = button('Use default logo', 'sc-btn--outline', function () { logo = { asset_id: '', url: '' }; paintLogo(); syncSaveBar(); });
+    var logoMsg = el('span', { class: 'se-hint', text: 'Square PNG, JPG or WebP up to 2 MB. Shown beside your shop name at checkout and on the maintenance screen.' });
+    file.addEventListener('change', async function () {
+      var f = file.files && file.files[0];
+      file.value = '';
+      if (!f) return;
+      if (['image/png', 'image/jpeg', 'image/webp'].indexOf(f.type) < 0) { logoMsg.textContent = 'Use a PNG, JPG or WebP image.'; return; }
+      if (f.size > 2 * 1024 * 1024) { logoMsg.textContent = 'That image is larger than 2 MB.'; return; }
+      setButtonBusy(uploadBtn, true, 'Uploading…');
+      try {
+        var init = await rpc('logo_upload_init', {});
+        if (!init || !init.ok) { logoMsg.textContent = refusal(init, 'The upload could not start.'); return; }
+        var fd = new FormData(); fd.append('file', f, f.name);
+        var up = await fetch(init.upload_url, { method: 'POST', body: fd });
+        if (!up.ok) { logoMsg.textContent = 'The image could not be uploaded. Try again.'; return; }
+        var done = await rpc('logo_upload_complete', { asset_id: init.asset_id });
+        if (!done || !done.ok) { logoMsg.textContent = refusal(done, 'The image could not be confirmed.'); return; }
+        logo = { asset_id: done.asset_id, url: done.url };
+        paintLogo(); syncSaveBar();
+        logoMsg.textContent = 'Uploaded. Save to show it in the shop.';
+      } catch (e) { if (!e.sessionExpired) logoMsg.textContent = errorText(e); }
+      finally { if (uploadBtn.isConnected) { setButtonBusy(uploadBtn, false); uploadBtn.textContent = logo.url ? 'Replace logo' : 'Upload logo'; } }
+    });
+    var hoursOn = switchEl('Show opening hours to customers', v.hours.enabled);
+    var dayRows = v.hours.days.map(function (d, i) {
+      var open = el('input', { type: 'checkbox', 'aria-label': DAYS[i] + ' open' }); open.checked = d.open;
+      var from = input({ type: 'time', value: d.from, step: 900, 'aria-label': DAYS[i] + ' opens' });
+      var to = input({ type: 'time', value: d.to, step: 900, 'aria-label': DAYS[i] + ' closes' });
+      var row = el('div', { class: 'se-day' + (d.open ? '' : ' is-closed') }, [
+        el('strong', { class: 'se-dayname', text: DAYS[i] }),
+        el('label', { class: 'sc-check se-open' }, [open, el('span', { class: 'se-hint', text: 'Open' })]),
+        el('span', { class: 'se-from' }, [from]), el('span', { class: 'se-to' }, [to])
+      ]);
+      open.addEventListener('change', function () { row.classList.toggle('is-closed', !open.checked); from.disabled = to.disabled = !open.checked; });
+      from.disabled = to.disabled = !d.open;
+      return { row: row, open: open, from: from, to: to };
+    });
+    var note = input({ maxlength: 120, value: v.hours.note, placeholder: 'e.g. Closed on public holidays' });
+
+    body.append(
+      el('div', { class: 'se-card' }, [el('h3', { text: 'Shop identity' }),
+        el('div', { class: 'se-grid2' }, [field('Shop name', name, { key: 'shop_name', hint: 'Shown in the browser tab, at checkout and on the maintenance screen.' }),
+          field('Business name', biz, { key: 'business_name', hint: 'Shown with your contact details on the maintenance screen.' })]),
+        field('Short description', tagline, { key: 'tagline' }),
+        el('div', { class: 'se-logo' }, [box, el('div', { style: 'display:grid;gap:8px' }, [el('div', { class: 'se-foot-actions' }, [uploadBtn, removeBtn]), logoMsg]), file])]),
+      el('div', { class: 'se-card' }, [el('h3', { text: 'Customer service' }),
+        el('div', { class: 'se-grid2' }, [field('WhatsApp', wa, { key: 'contact.whatsapp', hint: 'Customers can message this number.' }),
+          field('Phone', phone, { key: 'contact.phone' })]),
+        field('Email', email, { key: 'contact.email' })]),
+      el('div', { class: 'se-card' }, [el('div', { class: 'se-row' }, [el('h3', { text: 'Opening hours' }), hoursOn.root]),
+        el('p', { class: 'se-muted', text: 'Malaysia time. Customers see these in Chat, in the Need Help panel on My Order and on the maintenance screen.' }),
+        el('div', { class: 'se-hours', 'data-field': 'hours.days' }, dayRows.map(function (r) { return r.row; })),
+        field('Note', note, { key: 'hours.note' })]),
+      el('div', { class: 'se-card' }, [el('h3', { text: 'Managed elsewhere' }),
+        el('p', { class: 'se-muted', text: 'Your private sender address for parcels is never shown to customers and stays in Shipping.' }),
+        managedLinks(['shipping', 'products'])])
+    );
+    paintLogo();
+    state.form = { collect: function () {
+      return {
+        shop_name: name.value, business_name: biz.value, tagline: tagline.value,
+        contact: { whatsapp: wa.value, phone: phone.value, email: email.value },
+        hours: { enabled: hoursOn.input.checked, note: note.value,
+          days: dayRows.map(function (r) { return { open: r.open.checked, from: r.from.value, to: r.to.value }; }) },
+        logo_asset_id: logo.asset_id || null
+      };
+    } };
+  };
+  function managedLinks(keys) {
+    var m = state.session.managed_elsewhere;
+    return el('div', { class: 'se-links' }, keys.map(function (k) {
+      return el('a', { href: m[k].href }, [el('strong', { text: k.charAt(0).toUpperCase() + k.slice(1) + ' ›' }), el('span', { class: 'se-muted', text: m[k].label })]);
+    }));
+  }
+
+  /* ------------------------------ G. availability ------------------------------ */
+  RENDER.availability = function (body) {
+    var v = sectionValues('availability');
+    var live = v.maintenance.on ? ['danger', 'Maintenance mode is on', 'Customers see the maintenance screen instead of the shop.']
+      : v.checkout_paused.on ? ['', 'New orders are paused', 'Customers can browse and check their orders, but cannot place new orders.']
+      : ['good', 'Your shop is open', 'Customers can browse and place orders.'];
+    body.appendChild(el('div', { class: 'sc-callout se-live', 'data-tone': live[0] || null }, [el('strong', { text: live[1] }), el('p', { text: live[2] })]));
+    function card(key, title, onLabel, explain, keeps, placeholder, onText, offText) {
+      var sw = switchEl(onLabel, v[key].on);
+      var msg = el('textarea', { class: 'sc-field', rows: 3, maxlength: 300, placeholder: placeholder });
+      msg.value = v[key].message;
+      var status = v[key].on ? tag('On since ' + when(v[key].since_utc), key === 'maintenance' ? 'danger' : 'warning') : tag('Off', 'good');
+      var pending = el('p', { class: 'sc-note', 'data-tone': 'warning', hidden: true });
+      sw.input.addEventListener('change', function () {
+        var changed = sw.input.checked !== !!v[key].on;
+        pending.hidden = !changed;
+        pending.textContent = changed ? 'After saving: ' + (sw.input.checked ? onText : offText) : '';
+      });
+      body.appendChild(el('div', { class: 'se-card se-mode', 'data-mode': key, 'data-on': String(!!v[key].on) }, [
+        el('div', { class: 'se-row' }, [el('div', {}, [el('h3', { text: title }), el('p', { class: 'se-muted', text: explain })]), status]),
+        sw.root, pending,
+        field('Message for customers', msg, { key: key + '.message', hint: 'Leave empty to use the standard message.' }),
+        el('p', { class: 'se-keeps', text: keeps })
+      ]));
+      return { sw: sw.input, msg: msg };
+    }
+    var m = card('maintenance', 'Maintenance mode', 'Show the maintenance screen',
+      'Replaces the shop with a branded maintenance screen.',
+      'Still working: Seller Center, existing orders and My Orders, payment returns and confirmation, tracking, chat and provider webhooks.',
+      'We are making a few improvements and will be back shortly.',
+      'customers see the maintenance screen instead of the shop.', 'the shop is shown to customers again.');
+    var p = card('checkout_paused', 'Pause new checkout', 'Pause new orders',
+      'Customers can browse, read Discover and check their orders, but cannot place new orders.',
+      'Orders already placed can still be paid, confirmed and tracked.',
+      'New orders are paused for a short while.',
+      'customers cannot place new orders.', 'customers can place new orders again.');
+    body.appendChild(el('p', { class: 'se-muted', text: 'Both switches start off and you can turn them back off here at any time. The developer emergency switch for the whole public site is separate and is not changed by this page.' }));
+    state.form = { collect: function () {
+      return { maintenance: { on: m.sw.checked, message: m.msg.value }, checkout_paused: { on: p.sw.checked, message: p.msg.value } };
+    } };
+  };
+
+  /* ------------------------------ B. payments ------------------------------ */
+  RENDER.payments = function (body) {
+    var v = sectionValues('payments');
+    var boxes = {};
+    function channelDetail(c) {
+      var bits = [];
+      if (c.verification && c.verification.result) {
+        bits.push('Last sandbox check ' + when(c.verification.at_utc) + ': ' + c.verification.result.toLowerCase().replace(/_/g, ' ')
+          + (c.verification.detail ? ' (' + c.verification.detail + ')' : '') + '.');
+      } else if (c.readiness_detail) bits.push(c.readiness_detail);
+      if (c.settled && c.settled.count) bits.push(c.settled.count + ' settled sandbox payment(s), last ' + when(c.settled.last_at_utc) + '.');
+      if (c.min_sen) bits.push('Minimum ' + rm(c.min_sen) + '.');
+      return bits.join(' ');
+    }
+    function channelRow(c) {
+      var st = CHANNEL_STATE[c.state] || [String(c.state || '').replace(/_/g, ' ').toLowerCase(), ''];
+      var sw = switchEl(c.enabled ? 'Offered' : 'Not offered', c.stored_enabled && c.can_enable, { disabled: !c.can_enable, 'aria-label': 'Offer ' + c.label });
+      sw.input.addEventListener('change', function () { sw.root.lastChild.textContent = sw.input.checked ? 'Offered' : 'Not offered'; });
+      boxes[c.id] = sw.input;
+      var detail = el('p', { class: 'se-muted', text: channelDetail(c) });
+      var verifyBtn = c.can_verify ? button('Run sandbox check', 'sc-btn--outline', async function (b) {
+        if (dirty()) { say($('sectionMsg'), 'Save or discard your changes before running a check.', 'warning'); return; }
+        setButtonBusy(b, true, 'Checking…');
+        try {
+          var r = await rpc('payment_channel_verify', { channel: c.id });
+          if (r && r.ok) {
+            state.session.sections.payments = r.values;
+            if (r.storefront) state.session.storefront = r.storefront;
+            renderIndex(); renderSection();
+            say($('sectionMsg'), c.label + ': ' + (r.result === 'VERIFIED' ? 'DOKU sandbox accepted a test payment request. Nothing was charged.'
+              : r.result === 'UNAVAILABLE' ? 'DOKU sandbox does not offer this method for this merchant yet' + (r.detail ? ' (' + r.detail + ')' : '') + '.'
+              : 'The check was inconclusive' + (r.detail ? ' (' + r.detail + ')' : '') + '.'), r.result === 'VERIFIED' ? 'good' : 'warning');
+            var again = $('sectionBody').querySelector('[data-field="enabled.' + c.id + '"] .se-foot-actions .sc-btn');
+            (again || $('sectionPanel')).focus({ preventScroll: true });
+            return;
+          }
+          detail.textContent = refusal(r, 'The check did not run.');
+        } catch (e) { if (!e.sessionExpired) detail.textContent = errorText(e); }
+        finally { if (b.isConnected) setButtonBusy(b, false); }
+      }) : null;
+      return el('div', { class: 'se-channel', 'data-field': 'enabled.' + c.id, 'data-tone': st[1] || null, 'data-locked': String(!c.can_enable) }, [
+        el('div', { class: 'se-channel-id' }, [el('strong', { text: c.label }),
+          el('div', { class: 'se-tags' }, [tag(st[0], st[1]), c.readiness_warning ? tag('Latest check inconclusive', 'warning') : null,
+            c.sandbox_only && c.can_enable ? tag('Sandbox only', 'warning') : null])]),
+        sw.root, el('p', { text: c.note }), detail,
+        verifyBtn ? el('div', { class: 'se-foot-actions' }, [verifyBtn]) : null,
+        el('span', { class: 'se-err', hidden: true })
+      ]);
+    }
+    var cats = (v.categories || [{ id: '', label: 'Payment methods' }]);
+    var groups = cats.map(function (cat) {
+      var rows = v.channels.filter(function (c) { return !cat.id || c.category === cat.id; });
+      if (!rows.length) return null;
+      return el('div', { class: 'se-card' }, [el('h3', { text: cat.label }), el('div', {}, rows.map(channelRow))]);
+    });
+    body.append(
+      el('div', { class: 'se-card' }, [el('h3', { text: 'Payment methods at checkout' }),
+        el('p', { class: 'se-muted', text: 'Customers only see methods that are switched on, sandbox-verified and above their minimum amount. Each payment is verified with DOKU before an order is marked paid; the method shown on an order is the one DOKU reports. Switching a method off stops new payments only — payments already started can still finish.' }),
+        el('p', { class: 'se-muted', text: '“Run sandbox check” sends one small DOKU sandbox payment request that is never paid or settled, to confirm DOKU offers the method to this merchant. Production is enabled separately.' }),
+        el('div', { class: 'se-legend', role: 'group', 'aria-label': 'Status meanings' }, [tag('Enabled', 'good'), tag('Sandbox verified · not production approval', 'sandbox'),
+          tag('Awaiting provider activation', 'warning'), tag('Verification failed', 'danger')])])
+    );
+    groups.forEach(function (g) { if (g) body.appendChild(g); });
+    state.form = { collect: function () {
+      var en = {}; Object.keys(boxes).forEach(function (k) { en[k] = boxes[k].checked; }); return { enabled: en };
+    } };
+  };
+
+  /* ------------------------------ C. checkout ------------------------------ */
+  RENDER.checkout = function (body) {
+    var v = sectionValues('checkout');
+    var sel = el('select', { class: 'sc-field' }, v.choices.map(function (m) {
+      return el('option', { value: String(m), text: m + ' minutes' + (m === 15 ? ' (recommended)' : ''), selected: m === v.unpaid_expiry_minutes });
+    }));
+    var auto = switchEl('Release expired unpaid orders automatically', v.auto_release);
+    var holds = el('div', { class: 'se-card' }, [el('h3', { text: 'Unpaid orders holding stock' }), placeholder()]);
+    body.append(
+      el('div', { class: 'se-card' }, [el('h3', { text: 'Unpaid order expiry' }),
+        field('Customers must pay within', sel, { key: 'unpaid_expiry_minutes',
+          hint: 'Stock is held for this long after an order is placed. The payment deadline sent to DOKU never runs past the hold. Applies to new orders; existing orders keep their deadline.' }),
+        auto.root,
+        el('p', { class: 'se-muted', text: 'Checked every 10 minutes, 2 minutes after the deadline. An order is released only when no payment can exist for it; orders that reached DOKU wait for a payment check below. Released orders return their stock, vouchers and flash-sale places.' })]),
+      holds
+    );
+    state.form = { collect: function () { return { unpaid_expiry_minutes: Number(sel.value), auto_release: auto.input.checked }; } };
+    loadHolds(holds);
+  };
+  async function loadHolds(card) {
+    var seq = ++state.seq;
+    try {
+      var res = await rpc('expiry_overview', {});
+      if (seq !== state.seq || !card.isConnected) return;
+      renderHolds(card, res);
+    } catch (e) { if (!e.sessionExpired && card.isConnected) card.replaceChildren(el('h3', { text: 'Unpaid orders holding stock' }), el('p', { class: 'se-err', text: errorText(e) })); }
+  }
+  function renderHolds(card, res) {
+    card.replaceChildren(el('h3', { text: 'Unpaid orders holding stock' }));
+    if (!res || !res.ok) { card.appendChild(el('p', { class: 'se-err', text: refusal(res, 'Holds could not be loaded.') })); return; }
+    var h = res.holds;
+    card.appendChild(el('div', { class: 'se-stats' }, [
+      el('div', { class: 'se-stat' }, [el('strong', { text: String(h.active) }), el('span', { text: 'Within deadline' })]),
+      el('div', { class: 'se-stat' }, [el('strong', { text: String(h.awaiting_release) }), el('span', { text: 'Expired, releasing next run' })]),
+      el('div', { class: 'se-stat' }, [el('strong', { text: String(h.awaiting_check.length) }), el('span', { text: 'Expired, need a payment check' })])
+    ]));
+    var run = res.last_run;
+    var schedule = !res.policy.auto_release ? 'Automatic release is off.'
+      : res.trigger.installed === false ? 'Automatic release is on but its schedule is not running' + (res.trigger.reason ? ' (' + res.trigger.reason.replace(/_/g, ' ') + ')' : '') + '.'
+      : 'Automatic release runs every ' + res.policy.sweep_every_minutes + ' minutes.';
+    card.appendChild(el('p', { class: 'se-muted', text: schedule + (run ? ' Last run ' + when(run.at_utc) + (run.ok === false ? ' did not finish.' : ': released ' + (run.released || 0) + '.') : '') }));
+    if (h.awaiting_check.length) {
+      card.appendChild(el('p', { class: 'se-muted', text: 'These orders reached DOKU. “Check payment” asks DOKU once (read-only) and releases the stock only if DOKU confirms the payment expired, failed or was never created.' }));
+      card.appendChild(el('ul', { class: 'se-list' }, h.awaiting_check.map(function (o) {
+        var msg = el('small', { text: 'Deadline passed ' + when(o.expired_at_utc) + ' · ' + rm(o.payable_sen) + (o.channel_label ? ' · ' + o.channel_label : '') });
+        async function check(b, confirmWord) {
+          setButtonBusy(b, true, 'Checking…');
+          try {
+            var r = await rpc('expiry_check', { order_id: o.order_id, confirm: confirmWord || '' });
+            msg.textContent = refusal(r, 'The check did not finish.');
+            if (r && r.ok && (r.released || (r.settlement && r.settlement.order_paid))) setTimeout(function () { loadHolds(card); }, 1200);
+            if (r && r.ok && r.result === 'CARD_UNCONFIRMED' && r.confirm && !confirmWord) {
+              setButtonBusy(b, false);
+              var word = await askConfirm({ title: 'Release without a final card answer?', text: r.impact || r.message, ok: 'Release stock', word: r.confirm, danger: true });
+              if (word) await check(b, word);
+            }
+          } catch (e) { if (!e.sessionExpired) msg.textContent = errorText(e) + ' Nothing was released.'; }
+          finally { if (b.isConnected) setButtonBusy(b, false); }
+        }
+        var btn = button('Check payment', 'sc-btn--outline', function (b) { check(b, ''); });
+        return el('li', {}, [el('strong', { text: o.order_number || o.order_id }), btn, msg]);
+      })));
+    }
+    if (h.needs_review.length) {
+      card.appendChild(el('p', { class: 'se-muted', text: h.needs_review.length + ' expired order(s) need review in Orders and are never released automatically.' }));
+    }
+    var runBtn = button('Release expired orders now', 'sc-btn--outline', async function (b) {
+      var ok = await askConfirm({ title: 'Release expired unpaid orders?', text: 'Orders past their deadline with no possible DOKU payment will expire, and their stock, vouchers and flash-sale places return. Orders that reached DOKU are not touched.', ok: 'Release now' });
+      if (!ok) return;
+      setButtonBusy(b, true, 'Releasing…');
+      try {
+        var r = await rpc('expiry_run', { confirm: true });
+        if (r && r.ok) { renderHolds(card, r.overview); say($('sectionMsg'), 'Released ' + r.summary.released + ' expired order(s).', 'good'); }
+        else say($('sectionMsg'), refusal(r, 'The release did not run.'), 'danger');
+      } catch (e) { if (!e.sessionExpired) say($('sectionMsg'), errorText(e) + ' Refresh before trying again.', 'danger'); }
+      finally { if (b.isConnected) setButtonBusy(b, false); }
+    }, { disabled: !h.awaiting_release });
+    card.appendChild(el('div', { class: 'se-foot-actions' }, [runBtn, button('Refresh', 'sc-btn--outline', function () { loadHolds(card); })]));
+  }
+
+  /* ------------------------------ D. notifications ------------------------------ */
+  var BLOCKER = {
+    telegram_send_not_authorized: 'Telegram sending is not switched on', bot_token_missing: 'Telegram bot is not connected',
+    admin_chat_id_missing: 'Seller Telegram group is not set', whatsapp_send_not_authorized: 'WhatsApp order confirmations are not switched on',
+    access_token_missing: 'WhatsApp is not connected', phone_number_id_missing: 'WhatsApp number is not connected',
+    template_missing: 'Approved WhatsApp template is missing'
+  };
+  RENDER.notifications = function (body) { loadReadOnly(body, 'notifications', renderNotifications); };
+  function loadReadOnly(body, op, render) {
+    body.appendChild(el('div', { class: 'se-card' }, [placeholder()]));
+    var seq = ++state.seq;
+    rpc(op, {}).then(function (res) {
+      if (seq !== state.seq || !body.isConnected) return;
+      body.replaceChildren();
+      if (!res || !res.ok) { body.appendChild(el('p', { class: 'se-err', text: refusal(res, 'This section could not be loaded.') })); return; }
+      render(body, res);
+    }).catch(function (e) { if (!e.sessionExpired && body.isConnected) { body.replaceChildren(el('p', { class: 'se-err', text: errorText(e) })); } });
+  }
+  function readyTag(ok, blockers) {
+    return ok ? tag('Ready', 'good') : tag((blockers && blockers.length ? BLOCKER[blockers[0]] || blockers[0].replace(/_/g, ' ') : 'Not ready'), 'warning');
+  }
+  function renderNotifications(body, res) {
+    var r = res.readiness;
+    var policy = el('ul', { class: 'se-list' }, res.policy.map(function (p) {
+      var ready = p.event === 'PAYMENT_VERIFIED_SETTLED' ? readyTag(r.whatsapp_order_confirmation.ready, r.whatsapp_order_confirmation.blockers)
+        : readyTag(r.telegram.ready, r.telegram.blockers);
+      return el('li', {}, [el('span', { text: p.label }), ready, el('small', { text: p.audience + ' · ' + (p.channel === 'TELEGRAM' ? 'Telegram' : 'WhatsApp') })]);
+    }));
+    var stats = res.delivery_last_7_days;
+    var LABEL = { SEND_TELEGRAM_ORDER_ALERT: 'Order alerts', SEND_TELEGRAM_CUSTOMER_MESSAGE_ALERT: 'Chat alerts', SEND_WHATSAPP_ORDER_CONFIRMATION: 'WhatsApp confirmations' };
+    var table = null;
+    if (stats && Object.keys(stats).length) {
+      table = el('div', { class: 'se-scroll' }, [el('table', { class: 'se-table' }, [
+        el('thead', {}, [el('tr', {}, ['Type', 'Delivered', 'Retrying', 'Failed', 'Waiting'].map(function (h) { return el('th', { text: h }); }))]),
+        el('tbody', {}, Object.keys(stats).map(function (k) {
+          var s = stats[k];
+          return el('tr', {}, [el('td', { text: LABEL[k] || k.replace(/_/g, ' ').toLowerCase() }), el('td', { text: String(s.SUCCEEDED || 0) }),
+            el('td', { text: String(s.RETRY_DUE || 0) }), el('td', { text: String(s.DEAD_LETTER || 0) }), el('td', { text: String((s.QUEUED || 0) + (s.RUNNING || 0)) })]);
+        }))
+      ])]);
+    }
+    var chat = r.seller_chat_whatsapp;
+    body.append(
+      el('div', { class: 'se-card' }, [el('h3', { text: 'What is sent' }),
+        el('p', { class: 'se-muted', text: 'This policy is fixed. Customers are never messaged about shipping, tracking, delivery or pending payments.' }), policy]),
+      el('div', { class: 'se-card' }, [el('h3', { text: 'Delivery in the last 7 days' }),
+        table || el('p', { class: 'se-muted', text: stats === null ? 'Delivery records could not be read.' : 'No notifications in the last 7 days.' }),
+        res.recent_failures.length ? el('ul', { class: 'se-list' }, res.recent_failures.map(function (f) {
+          return el('li', {}, [el('span', { text: (LABEL[f.job_type] || f.job_type) + (f.status === 'DEAD_LETTER' ? ' — gave up' : ' — retrying') }),
+            el('time', { text: when(f.updated_at_utc) }), el('small', { text: f.attempts + ' attempt(s)' + (f.error ? ' · ' + f.error.replace(/_/g, ' ') : '') })]);
+        })) : null]),
+      el('div', { class: 'se-card' }, [el('h3', { text: 'Seller Chat on WhatsApp' }),
+        chat ? el('dl', { class: 'se-kv' }, [el('dt', { text: 'Incoming messages' }), el('dd', { text: chat.inbound_enabled ? 'On' : 'Off' }),
+          el('dt', { text: 'Replies from Seller Chat' }), el('dd', { text: chat.send_enabled ? 'On (approved numbers only)' : 'Off' }),
+          el('dt', { text: 'Business number' }), el('dd', { text: chat.number_verified ? (chat.display_number || 'Verified') : 'Not verified recently' })])
+          : el('p', { class: 'se-muted', text: 'Seller Chat is not available.' }),
+        managedLinks(['chat'])])
+    );
+  }
+
+  /* ------------------------------ E. integrations ------------------------------ */
+  RENDER.integrations = function (body) {
+    $('sectionTools').appendChild(button('Refresh', 'sc-btn--outline', function () { renderSection(); }));
+    loadReadOnly(body, 'integrations', renderIntegrations);
+  };
+  function renderIntegrations(body, res) {
+    body.appendChild(el('p', { class: 'se-muted', text: '“Configured” means the settings are installed; only a successful check or real activity proves a service is working. Checks are read-only: they never send messages, create payments or book shipments.' }));
+    res.integrations.forEach(function (it) { body.appendChild(integrationCard(it)); });
+  }
+  function integrationCard(it) {
+    var st = INT_STATE[it.state] || [it.state, ''];
+    var check = it.check || {};
+    var checkText = check.state === 'VERIFIED' ? 'Verified ' + when(check.at_utc) : check.state === 'FAILED' ? 'Last check failed ' + when(check.at_utc)
+      : check.state === 'STALE' ? 'Last verified ' + when(check.at_utc) + ' (older than 7 days)' : 'Not checked yet';
+    var kv = [el('dt', { text: 'Environment' }), el('dd', { text: ENV_LABEL[it.environment] || it.environment }),
+      el('dt', { text: 'Configured' }), el('dd', { text: it.configured ? 'Yes' : 'No' + (it.missing_count ? ' (' + it.missing_count + ' setting(s) missing)' : '') }),
+      el('dt', { text: 'Switched on' }), el('dd', { text: it.enabled ? 'Yes' : 'No' }),
+      el('dt', { text: 'Status check' }), el('dd', { text: checkText + (check.detail ? ' · ' + check.detail : '') })];
+    if (it.flags) kv.push(el('dt', { text: 'Inbound / replies' }), el('dd', { text: (it.flags.inbound ? 'On' : 'Off') + ' / ' + (it.flags.replies ? 'On' : 'Off') }));
+    if (it.evidence) kv.push(el('dt', { text: it.evidence.label }), el('dd', { text: when(it.evidence.at_utc) }));
+    var msg = el('p', { class: 'se-muted', role: 'status', 'aria-live': 'polite' });
+    var card = el('div', { class: 'se-int', 'data-tone': check.state === 'FAILED' ? 'danger' : st[1] || null }, [
+      el('div', { class: 'se-int-head' }, [el('strong', { text: it.name }), tag(st[0], st[1])]),
+      el('dl', { class: 'se-kv' }, kv),
+      el('p', { class: 'se-muted', text: it.guidance }), msg
+    ]);
+    if (it.can_check) {
+      card.appendChild(el('div', { class: 'se-foot-actions' }, [button('Check now', 'sc-btn--outline', async function (b) {
+        setButtonBusy(b, true, 'Checking…');
+        try {
+          var r = await rpc('integration_check', { target: it.id });
+          if (r && r.ok && r.integration) {
+            var next = integrationCard(r.integration);
+            card.replaceWith(next);
+            (next.querySelector('.se-foot-actions .sc-btn') || $('sectionPanel')).focus({ preventScroll: true });
+            return;
+          }
+          msg.textContent = refusal(r, 'The check did not finish.');
+        } catch (e) { if (!e.sessionExpired) msg.textContent = errorText(e); }
+        finally { if (b.isConnected) setButtonBusy(b, false); }
+      })]));
+    }
+    return card;
+  }
+
+  /* ------------------------------ F. account ------------------------------ */
+  RENDER.account = function (body) {
+    var info = el('div', { class: 'se-card' }, [el('h3', { text: 'Signed in' }), placeholder()]);
+    var cur = input({ type: 'password', autocomplete: 'current-password' });
+    var nw = input({ type: 'password', autocomplete: 'new-password', minlength: 8 });
+    var nw2 = input({ type: 'password', autocomplete: 'new-password', minlength: 8 });
+    var pwMsg = el('p', { class: 'sc-message', role: 'status', 'aria-live': 'polite', hidden: true });
+    var pwBtn = button('Change password', '', async function (b) {
+      if (!cur.value || nw.value.length < 8) { say(pwMsg, 'Enter your current password and a new password of at least 8 characters.', 'danger'); return; }
+      if (nw.value !== nw2.value) { say(pwMsg, 'The new passwords do not match.', 'danger'); return; }
+      if (nw.value === cur.value) { say(pwMsg, 'Choose a password different from your current one.', 'danger'); return; }
+      setButtonBusy(b, true, 'Changing…');
+      try {
+        await auth.changePassword(cur.value, nw.value);
+        cur.value = nw.value = nw2.value = '';
+        say(pwMsg, 'Password changed. Use the new password next time you sign in.', 'good');
+      } catch (e) { say(pwMsg, e && e.message ? e.message : 'The password could not be changed.', 'danger'); }
+      finally { if (b.isConnected) setButtonBusy(b, false); }
+    });
+    var sessMsg = el('p', { class: 'sc-message', role: 'status', 'aria-live': 'polite', hidden: true });
+    var othersBtn = button('Sign out other devices', 'sc-btn--outline', async function (b) {
+      var ok = await askConfirm({ title: 'Sign out other devices?', text: 'Every other browser or device signed in to this staff account will need to sign in again. This device stays signed in.', ok: 'Sign out others' });
+      if (!ok) return;
+      setButtonBusy(b, true, 'Signing out…');
+      try { await auth.signOutOthers(); say(sessMsg, 'Other devices were signed out.', 'good'); }
+      catch (e) { say(sessMsg, e && e.message ? e.message : 'Other devices could not be signed out.', 'danger'); }
+      finally { if (b.isConnected) setButtonBusy(b, false); }
+    });
+    body.append(info,
+      el('div', { class: 'se-card' }, [el('h3', { text: 'Change password' }),
+        el('p', { class: 'se-muted', text: 'For security, enter your current password first.' }),
+        field('Current password', cur), el('div', { class: 'se-grid2' }, [field('New password', nw, { hint: 'At least 8 characters.' }), field('Repeat new password', nw2)]),
+        el('div', { class: 'se-foot-actions' }, [pwBtn]), pwMsg]),
+      el('div', { class: 'se-card' }, [el('h3', { text: 'Sessions' }),
+        el('p', { class: 'se-muted', text: 'Signing out here ends this session on the server, not only in this browser.' }),
+        el('div', { class: 'se-foot-actions' }, [othersBtn, button('Sign out', 'sc-btn--outline', function () { signOut(); })]), sessMsg]),
+      el('p', { class: 'se-muted', text: 'Staff access and roles are managed by the Arabista administrator and cannot be changed here.' })
+    );
+    var seq = ++state.seq;
+    Promise.all([auth.user().catch(function (e) { return { error: e }; }), rpc('account', {}).catch(function () { return null; })]).then(function (pair) {
+      if (seq !== state.seq || !info.isConnected) return;
+      var u = pair[0], a = pair[1], s = auth.session();
+      if (u && u.error) { info.replaceChildren(el('h3', { text: 'Signed in' }), el('p', { class: 'se-err', text: u.error.message || 'Account details could not be loaded.' })); return; }
+      var pwSupported = !a || !a.supports || a.supports.password_change !== false;
+      pwBtn.disabled = !pwSupported;
+      othersBtn.disabled = !(!a || !a.supports || a.supports.sign_out_other_sessions !== false);
+      info.replaceChildren(el('h3', { text: 'Signed in' }), el('dl', { class: 'se-kv' }, [
+        el('dt', { text: 'Mobile number' }), el('dd', { text: u.phone_masked || '—' }),
+        el('dt', { text: 'Account' }), el('dd', { text: u.user_ref ? 'Staff · ' + u.user_ref : 'Staff' }),
+        el('dt', { text: 'Staff access' }), el('dd', { text: a && a.staff_identity_verified ? 'Verified for this request' : 'Not confirmed' }),
+        el('dt', { text: 'Last sign-in' }), el('dd', { text: when(u.last_sign_in_at) }),
+        el('dt', { text: 'This session' }), el('dd', { text: 'Started ' + when(s.issued_at_ms) + (s.expires_at_ms ? ' · expires ' + when(s.expires_at_ms) : '') })
+      ]));
+    });
+  };
+
+  /* ------------------------------ shell ------------------------------ */
+  function signOut() {
+    if (dirty() && !window.confirm('Discard unsaved settings and sign out?')) return;
+    state.baseline = state.form ? JSON.stringify(state.form.collect()) : '';
+    window.arabistaSettingsSignOutV259();
+  }
+  $('btnSignOut').addEventListener('click', signOut);
+  $('btnSignOutMob').addEventListener('click', signOut);
+  $('btnMenu').addEventListener('click', function (e) { openDialog($('navDialog'), e.currentTarget); });
+  $('btnCloseNav').addEventListener('click', function () { $('navDialog').close(); });
+  $('btnBack').addEventListener('click', showList);
+
+  async function boot() {
+    try {
+      var res = await rpc('session', {});
+      if (!res || !res.ok) { $('skeleton').hidden = true; say($('pageMsg'), refusal(res, 'Settings could not be loaded.'), 'danger'); return; }
+      state.session = res;
+      $('skeleton').hidden = true;
+      $('layout').hidden = false;
+      var id = location.hash.replace('#', '');
+      if (section(id)) go(id, false);
+      else if (isMobile()) { document.body.dataset.view = 'list'; state.current = ''; renderIndex(); }
+      else go('profile', false);
+    } catch (e) {
+      $('skeleton').hidden = true;
+      if (!e.sessionExpired) say($('pageMsg'), errorText(e), 'danger');
+    }
+  }
+  boot();
+})();
+</script>
+<dialog class="scx-drawer" id="scxDrawer" aria-label="Seller Center menu"><div class="scx-drawer-head"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><button type="button" class="scx-btn" data-scx-close aria-label="Close menu"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12m0-12L6 18"/></svg></button></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-overview/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Overview</a><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="../seller-products/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-live/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 7.5a6 6 0 0 0 0 9m8-9a6 6 0 0 1 0 9M5 4.5a10.5 10.5 0 0 0 0 15m14-15a10.5 10.5 0 0 1 0 15"/></svg>Live Host</a><a class="scx-item" href="../seller-reviews/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></dialog>
+<script data-scx-shell>(function(){
+"use strict";
+/* Stage 7B shared Seller Center core: routes, return-link validation and the tab-scoped staff session.
+   Never decides authorization; every module request is still verified by the staff gateway. */
+var SCX_SESSION_KEY = 'v3:arabista-v256-staff-session';
+/* Staff identity (token subject) that owns the Seller data kept in this tab. */
+var SCX_OWNER_KEY = SCX_SESSION_KEY + ':owner';
+var SCX_DEFAULT_NEXT = 'seller-overview/';
+var SCX_MODULES = [
+  { id: 'overview', label: 'Overview', group: 'Workspace' },
+  { id: 'orders', label: 'Orders', group: 'Workspace' },
+  { id: 'products', label: 'Products', group: 'Workspace' },
+  { id: 'stock', label: 'Stock', group: 'Workspace' },
+  { id: 'shipping', label: 'Shipping', group: 'Workspace' },
+  { id: 'chat', label: 'Chat', group: 'Engagement' },
+  { id: 'promotions', label: 'Promotions', group: 'Engagement' },
+  { id: 'discover', label: 'Discover', group: 'Engagement' },
+  { id: 'live', label: 'Live Host', group: 'Engagement' },
+  { id: 'reviews', label: 'Reviews', group: 'Engagement' },
+  { id: 'settings', label: 'Settings', group: 'Account' }
+];
+/* The only query or fragment each module accepts back after sign-in (opaque ids, never URLs). */
+var SCX_RETURN_SUFFIX = {
+  orders: /^\?(?:order=ord_ml_[a-f0-9]{16}|bucket=(?:TO_PREPARE|EXCEPTION))$/,
+  products: /^\?product=[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/,
+  stock: /^\?status=(?:LOW|OUT)$/,
+  chat: /^\?c=cv_[a-f0-9]{16}$/,
+  discover: /^\?status=DRAFT$/,
+  settings: /^#[a-z]{4,20}$/
+};
+/* Every Seller tab key, listed exactly: the customer storefront uses look-alike keys such as
+   "arabista-v259-chat-draft:<id>". Products' persistent save-recovery records are deliberately excluded. */
+var SCX_STAFF_VIEW_KEYS = ['v3:arabista-v259-orders-view', 'v3:arabista-v259-shipping-view', 'v3:arabista-v259-shipping-batch',
+  'v3:arabista-v259-stock-view', 'v3:arabista-v259-stock-draft', 'v3:arabista-v259-chat-view', 'v3:arabista-v259-chat-drafts',
+  'v3:arabista-v259-discover-draft'];
+
+function scxBase(pathname) {
+  var m = String(pathname || '').match(/^(\/)/);
+  return m ? m[1] : '/';
+}
+
+/** A same-origin Seller module path ("seller-orders/?order=…"), or '' when not an authorised internal route. */
+function scxSafeNext(raw) {
+  var m = /^seller-([a-z]+)\/(.*)$/.exec(String(raw || ''));
+  if (!m) return '';
+  var known = SCX_MODULES.some(function (x) { return x.id === m[1]; });
+  if (!known) return '';
+  var route = 'seller-' + m[1] + '/';
+  var rest = m[2];
+  if (!rest) return route;
+  var allowed = SCX_RETURN_SUFFIX[m[1]];
+  return allowed && allowed.test(rest) ? route + rest : route;
+}
+
+function scxReadSession(storage) {
+  try {
+    var s = JSON.parse(storage.getItem(SCX_SESSION_KEY) || 'null');
+    return s && typeof s.access_token === 'string' && s.access_token ? s : null;
+  } catch (e) { return null; }
+}
+
+/** Token claims for routing only (expiry, which staff identity owns local data); the server verifies tokens. */
+function scxTokenClaims(token) {
+  try {
+    var part = String(token || '').split('.')[1] || '';
+    var claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4)));
+    return claims && typeof claims === 'object' ? claims : null;
+  } catch (e) { return null; }
+}
+
+function scxTokenExpiryMs(session) {
+  if (!session) return 0;
+  var claims = scxTokenClaims(session.access_token);
+  var exp = claims && Number(claims.exp) > 0 ? Number(claims.exp) : Number(session.expires_at) || 0;
+  return exp > 0 ? exp * 1000 : 0;
+}
+
+function scxSessionOwner(session) {
+  var claims = session ? scxTokenClaims(session.access_token) : null;
+  return claims && typeof claims.sub === 'string' ? claims.sub : '';
+}
+
+function scxSessionUsable(session, now) {
+  if (!session) return false;
+  var exp = scxTokenExpiryMs(session);
+  return !(exp && (now || Date.now()) >= exp - 30000);
+}
+
+function scxIsStaffKey(key) {
+  return key === SCX_SESSION_KEY || key.indexOf(SCX_SESSION_KEY + ':') === 0 || SCX_STAFF_VIEW_KEYS.indexOf(key) >= 0;
+}
+
+/** Sign-out and account switch: remove every Seller tab key, nothing else. */
+function scxClearStaffStorage(storage) {
+  var keys = [];
+  for (var i = 0; i < storage.length; i += 1) {
+    var k = storage.key(i);
+    if (k && scxIsStaffKey(k)) keys.push(k);
+  }
+  keys.forEach(function (k) { try { storage.removeItem(k); } catch (e) { /* best effort */ } });
+  return keys.length;
+}
+
+/** Expiry or refusal: drop the credential but keep drafts and their owner, for the same staff member only. */
+function scxForgetSession(storage) {
+  try { storage.removeItem(SCX_SESSION_KEY); } catch (e) { /* best effort */ }
+}
+
+/** Store a verified session. Data left by another (or an unknown) staff identity is cleared first. */
+function scxAdoptSession(storage, session) {
+  var owner = scxSessionOwner(session);
+  var previous = storage.getItem(SCX_OWNER_KEY);
+  var cleared = !owner || previous !== owner;
+  if (cleared) scxClearStaffStorage(storage);
+  storage.setItem(SCX_SESSION_KEY, JSON.stringify(session));
+  if (owner) storage.setItem(SCX_OWNER_KEY, owner);
+  return cleared;
+}
+
+function scxLoginUrl(base, next, reason) {
+  var q = [];
+  var safe = scxSafeNext(next);
+  if (safe && safe !== SCX_DEFAULT_NEXT) q.push('next=' + encodeURIComponent(safe));
+  if (reason) q.push((reason === 'signed_out' ? 'signed_out=1' : 'err=' + encodeURIComponent(reason)));
+  return base + 'seller-center/' + (q.length ? '?' + q.join('&') : '');
+}
+
+(function () {
+  'use strict';
+  /* Stage 7B shared Seller Center navigation runtime. Module behaviour, data and authorization are untouched. */
+  var SUPABASE_URL = 'https://gacygwvsfwoycqqpqrmm.supabase.co';
+  var base = scxBase(location.pathname);
+  var drawer = document.getElementById('scxDrawer');
+  var menu = document.querySelector('.scx-menu');
+  var reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  var session = window.__scxSession;
+
+  function openDrawer() {
+    if (!drawer || drawer.open || typeof drawer.showModal !== 'function') return;
+    drawer.classList.remove('scx-leaving');
+    drawer.showModal();
+    menu.setAttribute('aria-expanded', 'true');
+    var current = drawer.querySelector('[aria-current=page]') || drawer.querySelector('.scx-item');
+    if (current) current.focus();
+  }
+  function closeDrawer() {
+    if (!drawer || !drawer.open || drawer.classList.contains('scx-leaving')) return;
+    var finish = function () {
+      drawer.classList.remove('scx-leaving');
+      drawer.close();
+      menu.setAttribute('aria-expanded', 'false');
+      if (menu.getClientRects().length) menu.focus();
+    };
+    if (reduced.matches) { finish(); return; }
+    drawer.classList.add('scx-leaving');
+    setTimeout(finish, 175);
+  }
+  if (menu && drawer) {
+    menu.addEventListener('click', openDrawer);
+    drawer.addEventListener('cancel', function (e) { e.preventDefault(); closeDrawer(); });
+    drawer.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); closeDrawer(); } });
+    drawer.addEventListener('click', function (e) {
+      if (e.target.closest('[data-scx-close]')) { closeDrawer(); return; }
+      if (e.target !== drawer) return;
+      var r = drawer.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDrawer();
+    });
+    window.matchMedia('(min-width: 761px)').addEventListener('change', function (e) {
+      if (e.matches && drawer.open) { drawer.classList.remove('scx-leaving'); drawer.close(); menu.setAttribute('aria-expanded', 'false'); }
+    });
+  }
+
+  /* Unsaved-edit protection for every module: a field counts as edited while it is still shown and differs
+     from its value when first focused. Searches and filters never count. Module guards stay in place. */
+  var baseline = new Map();
+  var NOT_EDITS = /search|filter|query|sort|find/i;
+  function tracked(el) {
+    if (!el || !el.matches || !el.matches('input,textarea,select,[contenteditable=true]')) return false;
+    if (el.closest('.scx-rail,.scx-top,.scx-drawer,[role=search]')) return false;
+    if (el.matches('[type=search],[type=hidden],[type=file],[type=button],[type=submit],[type=reset],[readonly],[role=searchbox]')) return false;
+    return !NOT_EDITS.test([el.id, el.name, el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.className].join(' '));
+  }
+  function valueOf(el) {
+    if (el.isContentEditable) return el.textContent;
+    if (el.type === 'checkbox' || el.type === 'radio') return String(el.checked);
+    return String(el.value);
+  }
+  document.addEventListener('focusin', function (e) {
+    if (tracked(e.target) && !baseline.has(e.target)) baseline.set(e.target, valueOf(e.target));
+  }, true);
+  document.addEventListener('submit', function (e) {
+    baseline.forEach(function (_, el) { if (e.target.contains(el)) baseline.set(el, valueOf(el)); });
+  }, true);
+  function unsavedEdits() {
+    var dirty = false;
+    baseline.forEach(function (initial, el) {
+      if (!el.isConnected) { baseline.delete(el); return; }
+      if (!dirty && !el.disabled && el.getClientRects().length && valueOf(el) !== initial) dirty = true;
+    });
+    return dirty;
+  }
+  window.addEventListener('beforeunload', function (e) {
+    if (session.leaving() || !unsavedEdits()) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+
+  /* The one Seller sign-out. Nothing is removed until the staff member has confirmed, so cancelling keeps
+     the session; afterwards every Seller key is gone before the page leaves. Expiry lives in the head guard. */
+  function signOut(confirmed) {
+    if (session.leaving()) return;
+    if (confirmed !== true && unsavedEdits() && !window.confirm('You have unsaved changes. Sign out and discard them?')) return;
+    var s = scxReadSession(sessionStorage);
+    if (s && s.anon_key) {
+      try {
+        fetch(SUPABASE_URL + '/auth/v1/logout?scope=local', {
+          method: 'POST', keepalive: true,
+          headers: { 'Authorization': 'Bearer ' + s.access_token, 'apikey': s.anon_key }
+        }).catch(function () { /* local session is cleared either way */ });
+      } catch (e) { /* best effort */ }
+    }
+    scxClearStaffStorage(sessionStorage);
+    session.leave(scxLoginUrl(base, '', 'signed_out'));
+  }
+  document.querySelectorAll('[data-scx-signout]').forEach(function (b) { b.addEventListener('click', signOut); });
+  /* Module sign-out entry points (including Settings › Account, which confirms its own unsaved changes)
+     resolve to the shared sign-out, also when a module assigns them after start-up. */
+  [['arabistaSettingsSignOutV259', true], ['arabistaChatSignOutV259', false],
+    ['arabistaReviewsSignOutV257', false], ['arabistaReviewsLogoutV257', false]].forEach(function (entry) {
+    var fn = function () { signOut(entry[1]); };
+    try { Object.defineProperty(window, entry[0], { configurable: true, get: function () { return fn; }, set: function () {} }); } catch (e) { /* keep module default */ }
+  });
+
+  /* Chat keeps computing its unread count in its own (hidden) navigation; show it on the shared Chat link. */
+  var count = document.getElementById('navCount');
+  if (count) {
+    var mirror = function () {
+      var text = count.hidden ? '' : String(count.textContent || '').trim();
+      document.querySelectorAll('[data-scx-count=chat]').forEach(function (b) { b.textContent = text; });
+    };
+    new MutationObserver(mirror).observe(count, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    mirror();
+  }
+})();
+
+})();</script>
+</body>
+</html>

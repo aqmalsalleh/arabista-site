@@ -12,6 +12,9 @@
       var invoice = String(args.get('invoice') || args.get('invoice_no') || '').trim();
       if (/^INV[0-9]{14}$/.test(invoice)) {
         window.location.replace('/v251-staging/?invoice=' + encodeURIComponent(invoice));
+      } else if (/^AV3[0-9]{14,20}$/.test(invoice)) {
+        // V3 invoices (Arabista V3 storefront). The Meta approved URL button is fixed at /my-order.
+        window.location.replace('/staging/?invoice=' + encodeURIComponent(invoice));
       }
     } catch (e) { /* fall back to verification-only screen */ }
   })();
