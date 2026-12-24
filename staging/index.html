@@ -4397,6 +4397,34 @@ body .c7x-sheet.c7r-edit:has(#profile-address-editor){padding-inline:20px!import
 .c7x-sheet.c7r-edit #profile-address-form .my-address textarea::placeholder{color:#887e70;opacity:.94}
 .c7x-sheet.c7r-edit #profile-address-form :is(input,textarea,select)[aria-invalid=true]{border-color:#a12c35!important}
 @media(forced-colors:active){#profile-address-form :focus-visible{outline:2px solid Highlight!important}}
+</style><style data-discover-cover>/* The first paint needs no fetch. Each slide takes over with its own poster. */
+body.c7g #feedStatus[data-state="loading"]{padding:0;background:#554a40}
+body.c7g #feedStatus[data-state="loading"]>h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body.c7g #discover .dc-veil{
+  position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;display:grid;place-items:center;
+  background:radial-gradient(ellipse at 14% 12%,#988675,transparent 64%),
+    radial-gradient(ellipse at 95% 75%,#786657,transparent 62%),linear-gradient(150deg,#584c43,#2e2926 70%);
+}
+body.c7g #discover .dc-veil::before{
+  content:"";position:absolute;inset:-36px;background:var(--dc-art,none) center/cover no-repeat;
+  filter:blur(20px) brightness(.78) saturate(.82);opacity:.93
+}
+body.c7g #discover .dc-veil::after{
+  content:"";position:relative;width:30px;height:30px;border-radius:50%;box-sizing:border-box;
+  border:2px solid rgb(255 247 226 / .23);border-top-color:#fff9eb;border-right-color:#e1c491;
+  filter:drop-shadow(0 1px 3px rgb(36 24 18 / .18));animation:dc-orbit .86s linear infinite
+}
+@keyframes dc-orbit{to{transform:rotate(1turn)}}
+body.c7g #feed .slide.dc-shown>.dc-veil{
+  opacity:0;visibility:hidden;transition:opacity .18s ease-out,visibility 0s linear .18s
+}
+body.c7g #feed .slide:is(.dc-shown,.dc-rest)>.dc-veil::after{opacity:0;animation:none}
+body.c7g #feed .slide.c7g-stream>iframe{transition:none}
+body.c7g #feed .slide:has(>.dc-veil){background-color:#554a40}
+@media(prefers-reduced-motion:reduce){
+ body.c7g #discover .dc-veil::after{animation:none}
+ body.c7g #feed .slide.dc-shown>.dc-veil{transition:none}
+}
 </style></head>
 <body class="c7g">
 <div id="globalBusy" class="premium-loader" role="status" aria-live="polite" aria-label="Loading" hidden>
@@ -4438,8 +4466,7 @@ body .c7x-sheet.c7r-edit:has(#profile-address-editor){padding-inline:20px!import
       <button type="button" data-go-tab="shop" data-shop-products="true" aria-label="Find products"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16.4 16.4 5 5"/></svg></button>
       <button id="fypCart" class="fyp-cart" type="button" data-go-tab="cart" aria-label="Open Cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.1 11h11.7L21 7H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg><span id="fypCartCount" class="cart-count" hidden>0</span></button>
     </div>
-    <div id="discoverFirstArt" aria-hidden="true"><img src="https://imagedelivery.net/32oxijRdypCO4dk5WrGLwg/c2726925-9313-4bc7-9733-83f5d9429600/public" alt="" fetchpriority="high"></div>
-    <div id="feedStatus" class="feed-status" role="status" aria-live="polite"></div>
+    <div id="feedStatus" class="feed-status" role="status" aria-live="polite" data-state="loading"><span class="dc-veil" aria-hidden="true"></span></div>
     <div id="feed" tabindex="0" aria-label="Discover posts. Scroll vertically between posts." hidden></div>
     <div id="c7gPostPos" class="c7g-postpos" aria-hidden="true"></div>
     <div id="c7gPostNav" class="c7g-postnav" role="group" aria-label="Posts">
@@ -20697,10 +20724,7 @@ function closeShopDetail() {
     feedStatusEl.hidden = false;
     feedStatusEl.setAttribute('data-state', kind);
     if (kind === 'loading') {
-      var coin = el('span', null, 'coin-loader');
-      coin.setAttribute('aria-hidden', 'true');
-      coin.innerHTML = '<span class="coin-inner"><span class="coin-face"></span><span class="coin-face coin-back"></span></span>';
-      feedStatusEl.appendChild(coin);
+      var veil=el('span',null,'dc-veil');veil.setAttribute('aria-hidden','true');feedStatusEl.appendChild(veil);
     }
     feedStatusEl.appendChild(el('h3', title));
     if (detail) feedStatusEl.appendChild(el('div', detail));
@@ -21158,7 +21182,7 @@ function closeShopDetail() {
     if (slide.video) {
       slide.video.addEventListener('timeupdate', function () { v246UpdateTimeline(slide); });
       slide.video.addEventListener('loadedmetadata', function () { v246UpdateTimeline(slide); });
-      slide.video.addEventListener('playing', function () { v246MarkFirstFrame(slide); });
+      slide.dcWatch(slide.video);
     }
   }
   function v246InitStream(slide) {
@@ -21185,14 +21209,11 @@ function closeShopDetail() {
         player.addEventListener(event, function () { v246UpdateTimeline(slide); });
       });
       player.addEventListener('play', function () { v246UpdateTimeline(slide); });
-      // Cloudflare's player document paints white until media arrives; keep the poster until then.
-      ['loadeddata', 'canplay', 'playing'].forEach(function (event) {
-        player.addEventListener(event, function () { slide.node.classList.add('c7g-painted'); });
-      });
+      slide.dcWatch(player);
+      player.addEventListener('error',function(){if(slide.stream===player&&slide.node.isConnected)slide.dcUnavailable('Video unavailable')});
       player.addEventListener('playing', function () {
         slide.streamPlayRequested = true;
         slide.blocked = false;
-        v246MarkFirstFrame(slide);
       });
       player.addEventListener('pause', function () {
         slide.streamPlayRequested = false;
@@ -21201,13 +21222,88 @@ function closeShopDetail() {
       v246UpdateTimeline(slide);
       syncAll();
     }).catch(function () {
-      slide.node.classList.add('c7g-painted');
-      // No bypass to native fullscreen controls: surface the temporary unavailability.
-      if (slide.playBtn) { slide.playBtn.hidden = false; slide.playBtn.textContent = '▶'; }
+      if(slide.node.isConnected&&slide.iframe.getAttribute('src'))slide.dcUnavailable('Video unavailable');
     }).finally(function () { slide.streamInitPending = false; });
   }
 
   /* ---- slide builders ---- */
+
+  function dcCover(slide,spec) {
+    const node=slide.node, cover=el('span',null,'dc-veil');
+    cover.setAttribute('aria-hidden','true');
+    node.appendChild(cover);
+    let generation=0, armed=false, showing=false, prepared=false;
+    const usable=()=>!slide.disposed&&!slide.failed&&node.isConnected;
+    slide.dcPrepare=()=>{
+      if(prepared)return;
+      prepared=true;
+      const art=spec.kind==='IMAGE'?spec.src:spec.poster;
+      if(art)cover.style.setProperty('--dc-art','url('+JSON.stringify(art)+')');
+    };
+    slide.dcHold=()=>{
+      generation++;armed=false;showing=false;
+      node.classList.remove('dc-shown','c7g-painted');
+    };
+    function reveal(valid){
+      if(showing||armed)return;
+      armed=true;
+      const token=generation;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(token!==generation)return;
+        armed=false;
+        if(!usable()||!valid())return;
+        showing=true;
+        node.classList.add('c7g-painted','dc-shown');
+        if(!slide.image)v246MarkFirstFrame(slide);
+      }));
+    }
+    slide.dcPhoto=img=>{
+      const ready=()=>reveal(()=>img.complete&&img.naturalWidth>0);
+      if(img.decode)img.decode().then(ready,ready);else ready();
+    };
+    slide.dcWatch=player=>{
+      const native=player===slide.video;
+      const owns=()=>usable()&&v246Player(slide)===player;
+      const active=()=>owns()&&!slide.userPaused&&!player.paused&&
+        (!native||(player.readyState>=2&&player.videoWidth>0&&!player.seeking));
+      let running=false,start=0;
+      function paint(){
+        if(!running||!active()||showing||armed)return;
+        const t=Number(player.currentTime);
+        if(t>0 && Math.abs(t-start)>.001)reveal(active);
+      }
+      player.addEventListener('playing',()=>{
+        if(!owns())return;
+        running=true;start=Number(player.currentTime)||0;
+        node.classList.remove('dc-rest');
+        if(native&&player.requestVideoFrameCallback&&!showing){
+          const token=generation;
+          player.requestVideoFrameCallback((_,frame)=>{
+            if(generation===token&&running&&frame.mediaTime>0&&active())reveal(active);
+          });
+        }
+      });
+      player.addEventListener('timeupdate',paint);
+      player.addEventListener('pause',()=>{running=false});
+      player.addEventListener('waiting',()=>{
+        if(!owns()||slide.userPaused||player.paused||slide.seekDragging)return;
+        running=false;
+        if(!native||player.readyState<2)slide.dcHold();
+      });
+      if(native)player.addEventListener('emptied',()=>{running=false;if(owns())slide.dcHold()});
+    };
+  }
+
+  // Hardware keys reach the page only on some browsers. Do not consume them or change system volume.
+  window.addEventListener('keydown',function(e){
+    if(!e.isTrusted||e.repeat||e.defaultPrevented||soundOn||!live()||
+       !['AudioVolumeUp','AudioVolumeDown','VolumeUp','VolumeDown'].includes(e.key))return;
+    const c=posts[activeIdx],s=c&&c.slides[c.index],p=s&&v246Player(s);
+    if(!p||p.paused||s.userPaused||s.blocked)return;
+    soundChoiceIsManual=false;autoSoundScrollHandled=false;
+    enableSoundAfterScroll();
+  });
+
 
   function buildSlide(post, spec, ctrl, mediaOpts) {
     mediaOpts = mediaOpts || {};
@@ -21229,8 +21325,10 @@ function closeShopDetail() {
       slide.node.appendChild(box);
     }
     if (!spec.src || !spec.kind) { unavailable('Media unavailable'); return slide; }
+    dcCover(slide,spec);slide.dcUnavailable=unavailable;
     if (spec.kind === 'IMAGE') {
       var img = document.createElement('img');
+      img.addEventListener('load',function(){slide.dcPhoto(img)},{once:true});
       img.alt = post.caption ? post.caption.slice(0, 120) : 'Discover post image';
       img.decoding = 'async';
       img.loading = mediaOpts.eager ? 'eager' : 'lazy';
@@ -21240,7 +21338,7 @@ function closeShopDetail() {
       // Defer non-visible images until the shared preload scheduler selects them.
       img.dataset.src = spec.src;
       slide.image = img;
-      if(mediaOpts.eager) img.src = spec.src;
+      if(mediaOpts.eager){slide.dcPrepare();img.src=spec.src;}
       slide.node.appendChild(img);
       c7FramePhoto(slide.node,img);
       return slide;
@@ -21333,7 +21431,7 @@ function closeShopDetail() {
     slide.c7gFlashTimer = setTimeout(function () { mark.classList.remove('on'); }, 650);
   }
 
-  function ensureSrc(slide) { if(slide.pendingPoster){slide.node.style.backgroundImage="url("+JSON.stringify(slide.pendingPoster)+")";slide.pendingPoster=null} if(slide.pendingVideoPoster && slide.video){slide.video.poster=slide.pendingVideoPoster; slide.pendingVideoPoster=null}
+  function ensureSrc(slide) { slide.dcPrepare?.();if(slide.pendingPoster){slide.node.style.backgroundImage="url("+JSON.stringify(slide.pendingPoster)+")";slide.pendingPoster=null} if(slide.pendingVideoPoster && slide.video){slide.video.poster=slide.pendingVideoPoster; slide.pendingVideoPoster=null}
     if(slide.image){
       if(!slide.image.getAttribute('src') && slide.image.dataset.src){
         slide.image.loading='eager';
@@ -21763,14 +21861,14 @@ function closeShopDetail() {
             s.stream = null;
             s.streamPlayRequested = false;
             s.iframe.removeAttribute('src');
-            s.node.classList.remove('c7g-painted');
+            s.dcHold();
           }
           updatePlayBtn(s, c, i);
           return;
         }
         var v = s.video;
         if (!v) return;
-        if(s.nativeStream && !active && on && !warmVideos.has(i) && v.getAttribute('src')){s.c7gResumeAt=v.currentTime||0;s.playAttemptToken=(s.playAttemptToken||0)+1;s.playPending=false;v.pause();v.removeAttribute('src');v.load();return}
+        if(s.nativeStream && !active && on && !warmVideos.has(i) && v.getAttribute('src')){s.c7gResumeAt=v.currentTime||0;s.playAttemptToken=(s.playAttemptToken||0)+1;s.playPending=false;s.dcHold();v.pause();v.removeAttribute('src');v.load();return}
         if (active && si === c.index) ensureSrc(s);
         if (wantPlay) {
           if (v.paused && !s.playPending && !s.blocked) v247TryPlay(s, c, i, v);
@@ -21795,6 +21893,7 @@ function closeShopDetail() {
     if (!s.playBtn) return;
     var isCurrent = i === activeIdx && c.slides.indexOf(s) === c.index;
     var waiting = reduced() && !s.userPlay;
+    s.node.classList.toggle('dc-rest',!!(s.blocked||waiting||s.userPaused));
     if (s.iframe) {
       s.playBtn.hidden = !(isCurrent && (s.blocked || waiting));
       s.node.classList.toggle('v246-paused', isCurrent && !!s.userPaused);
