@@ -4816,7 +4816,7 @@ body.c7g #feed .slide:has(>.dc-veil){background-color:#554a40}
     </section>
 
   <!-- Identity modals: reuse approved shell; no redesign of five-tab chrome. -->
-  <div id="identityModal" hidden style="position:fixed;inset:0;z-index:80;display:none;align-items:flex-end;justify-content:center;background:rgba(11,11,12,.55)">
+  <div id="identityModal" hidden style="position:fixed;inset:0;z-index:2147482600;display:none;align-items:flex-end;justify-content:center;background:rgba(11,11,12,.55)">
     <div role="dialog" aria-modal="true" aria-labelledby="identityModalTitle" style="width:min(440px,100%);background:#fff;color:#1a1a1a;border-radius:18px 18px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -8px 32px rgba(0,0,0,.18)">
       <div class="reference-eyebrow" id="identityModalEyebrow">Account</div>
       <h2 id="identityModalTitle" style="font:600 28px/1.15 Georgia,serif;margin:8px 0 10px;color:#1a1a1a">Sign in</h2>
@@ -11236,11 +11236,26 @@ body.c7g #feed .slide:has(>.dc-veil){background-color:#554a40}
 .h73 :is(button,summary):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .h73 .p-thumb-summary{display:none}
 .h73 .p-meta{gap:5px 12px}
-.h73 .p-title h2,.h73 .p-mini b{overflow-wrap:anywhere;text-wrap:pretty}
+.h73 .p-title h2{overflow-wrap:break-word;text-wrap:wrap}.h73 .p-mini b{overflow-wrap:anywhere;text-wrap:pretty}
 .h73 .p-price{column-gap:10px;line-height:1.25}
 .h73 .p-price strong{letter-spacing:-.032em}
 .h73 .p-actions button[data-p=add]{background:#f4eddf;color:#6e4d1b;border-color:transparent}
 .h73 .p-actions button[data-p=buy],.h73 button.p-gold{border-color:transparent;color:#261e13}
+
+#identityModal:not([hidden]){z-index:2147482600!important}
+.h73 .p-title h2{overflow-wrap:break-word;text-wrap:wrap}
+.h73 #open-product-buy{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.05;padding:5px 8px;white-space:normal}
+.h73 #open-product-buy .p-buy-label{font-size:12px;font-weight:700;letter-spacing:-.02em}
+.h73 #open-product-buy .p-buy-price{font-size:11px;font-weight:600;letter-spacing:-.01em;opacity:.92}
+@media(max-width:999px){
+  .h73 .p-title h2{font-size:clamp(23px,6.3vw,28px);line-height:1.14;letter-spacing:-.028em}
+  .h73 .p-title.p-long-name h2{font-size:clamp(20px,5.35vw,23.5px);line-height:1.18;text-wrap:wrap}
+}
+@media(max-width:370px){
+  .h73 #open-product-buy .p-buy-label{font-size:11px}
+  .h73 #open-product-buy .p-buy-price{font-size:10.5px}
+}
+
 .h73 .p-actions button:not([data-p=chat]),.h73 button.p-gold{letter-spacing:-.01em;border-radius:12px}
 .h73 button:active:not(:disabled){filter:brightness(.96)}
 .h73 .p-top button:not(.p-grip){background:rgba(255,253,249,.9);backdrop-filter:blur(9px)}
@@ -11303,8 +11318,8 @@ body.c7g #feed .slide:has(>.dc-veil){background-color:#554a40}
   .h73 .h73-rating{font-size:13px;gap:4px}
   .h73 .h73-rating .product-review-count{font-size:13px}
   .h73 [data-code],.h73 .p-live{font-size:11px}
-  .h73 .p-title h2{font-size:clamp(27px,7.55vw,33px);line-height:1.09;letter-spacing:-.03em;margin-top:4px}
-  .h73 .p-title.p-long-name h2{font-size:clamp(22px,6.1vw,27px);line-height:1.12;text-wrap:balance}
+  .h73 .p-title h2{font-size:clamp(23px,6.3vw,28px);line-height:1.14;letter-spacing:-.028em;margin-top:4px}
+  .h73 .p-title.p-long-name h2{font-size:clamp(20px,5.35vw,23.5px);line-height:1.18;text-wrap:wrap}
   .h73 .p-price{margin-top:6px}
   .h73 .p-price strong{font-size:clamp(20px,5.5vw,23px)}
   .h73 .p-price del{font-size:13px}
@@ -18448,6 +18463,14 @@ function closeShopDetail() {
         m={price:s&&Number.isFinite(Number(s.price_sen))&&s.price_sen!==null?rm(s.price_sen):'',original:'',label:''};
       }
       view.summary({code:code(),name:name(),price:m.price,original:m.original,thumb:thumb()});
+      var buy=node('#open-product-buy');
+      if(buy){
+        var deal=o&&typeof o.sheetBuy==='function'?o.sheetBuy(c,sku):null,cap=deal&&deal.voucher?'Buy with voucher':'Buy now',priceText=deal&&deal.price!==null&&deal.price!==undefined?rm(deal.price):(m.price||'');
+        buy.replaceChildren();
+        var top=document.createElement('span');top.className='p-buy-label';top.textContent=cap;buy.append(top);
+        if(priceText){var bot=document.createElement('span');bot.className='p-buy-price';bot.textContent=priceText;buy.append(bot)}
+        buy.setAttribute('aria-label',priceText?cap+' '+priceText:cap);
+      }
       // Mirror the selected photo in the compact desktop summary while reading.
       var title=node('.p-title'),mini=node('.p-mini img'),small=node('.p-thumb-summary');
       title.classList.toggle('p-long-name',title.querySelector('h2').textContent.trim().length>36);
@@ -27281,6 +27304,21 @@ var c7rProfile=(function(){
     }
     // Stage 7H.3 product sheet: one SKU price decision, rendered by the supplied view.
     function sheetPrice(ctx,sku){return merchandisePrice(ctx.product,ctx.skus,sku,ctx.purchasable,priceAllowed())}
+    function sheetBuy(ctx,sku){
+      var actual=sheetPrice(ctx,sku),preview=null;
+      if(priceAllowed()&&!walletPending&&ctx&&ctx.product&&actual&&actual.base!==null&&!actual.deal&&!actual.otherDeal&&actual.base>0){
+        var p=ctx.product,basis=actual.base,best=0,use=sku||(p.skus||[]).filter(function(s){return catalogSellable(p,s)&&skuSen(s)!==null}).sort(function(a,b){return skuSen(a)-skuSen(b)||String(a.sku_id).localeCompare(String(b.sku_id))})[0]||null;
+        collectable().forEach(function(v){
+          var t=T(v),ids=Array.isArray(t.target_ids)?t.target_ids.map(String):[],matched=t.target_scope==='ALL'||t.target_scope==='PRODUCT'&&!!p.product_id&&ids.includes(String(p.product_id))||t.target_scope==='CATEGORY'&&!!p.category_id&&ids.includes(String(p.category_id))||t.target_scope==='SKU'&&use&&use.sku_id&&ids.includes(String(use.sku_id));
+          if(t.voucher_kind!=='SHOPPING'||!matched||!Number.isFinite(Number(t.min_spend_sen||0))||basis<Number(t.min_spend_sen||0))return;
+          var off=t.discount_type==='FIXED'?Number(t.amount_off_sen):t.discount_type==='PERCENT'?Math.floor(basis*Number(t.percent_bps)/10000):0;
+          if(t.discount_type==='PERCENT'&&Number(t.max_discount_sen)>0)off=Math.min(off,Number(t.max_discount_sen));
+          if(Number.isSafeInteger(off)&&off>0)best=Math.max(best,Math.min(basis,off))
+        });
+        if(best>actual.off)preview={base:basis,off:best,price:basis-best}
+      }
+      var d=preview||actual;return {price:d&&d.price,voucher:!!(preview||actual&&actual.off>0&&actual.priceClaim)}
+    }
     function sheetTerms(root,ctx){
       var box=root.querySelector('#product-price-terms');if(!box)return;
       var d=sheetPrice(ctx,v248XChosenSku()),sig=JSON.stringify([d.deal,d.otherDeal,d.dealSavings,isIdentitySignedIn()]);
@@ -27772,7 +27810,7 @@ var c7rProfile=(function(){
     function paymentReturned(){segmentStatus=null;if(!booted)return;if(owner()!=='none')wallet();if(segmentEnabled()&&v248Exact.current==='checkout'&&lines().length&&!v251ReconcileBusy&&!v251PurchaseBusy)requote();else render()}
     function onTab(id){if(!booted)return;if(id==='shop')refresh(false);render();if(modal&&kind==='popup'&&!popupHere())close();else maybePopup()}
     return {boot:boot,onTab:onTab,render:render,tilePrice:tilePrice,skuPrice:skuPrice,productPrice:productPrice,identityChanged:identityChanged,quoteArgs:quoteArgs,quoteStarted:quoteStarted,quoteResult:quoteResult,valid:valid,checkoutIntent:checkoutIntent,addressChanged:addressChanged,context:context,requote:requote,p2aRefusal:p2aRefusal,galleryChanged:galleryChanged,galleryAccess:galleryAccess,paymentReturned:paymentReturned,cart:cartApi,
-      sheetPrice:sheetPrice,sheetOffer:sheetOffer,sheetTime:sheetTime,openWallet:function(ids){if(booted)open('wallet',null,false,ids&&ids.length?ids:undefined)},claimVoucher:function(id){var v=booted&&collectable().find(function(x){return x.voucher_id===id});if(v)directClaim(v)},
+      sheetPrice:sheetPrice,sheetBuy:sheetBuy,sheetOffer:sheetOffer,sheetTime:sheetTime,openWallet:function(ids){if(booted)open('wallet',null,false,ids&&ids.length?ids:undefined)},claimVoucher:function(id){var v=booted&&collectable().find(function(x){return x.voucher_id===id});if(v)directClaim(v)},
       auth:auth,owner:owner,epoch:function(){return epoch},adoptGuest:adoptGuest,holdGuest:holdGuest,claimBusy:function(){return busyClaim||transfer},maybePopup:function(){if(booted)maybePopup()},withdrawPopup:withdrawPopup,refreshShop:function(){if(booted){var h=$('vp-shop');if(h)h.dataset.sig='';shop()}}};
   }());
 
