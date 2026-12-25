@@ -4415,7 +4415,7 @@ body.c7g #discover .dc-veil::after{
   filter:drop-shadow(0 1px 3px rgb(36 24 18 / .18));animation:dc-orbit .86s linear infinite
 }
 @keyframes dc-orbit{to{transform:rotate(1turn)}}
-body.c7g #feed .slide.dc-shown>.dc-veil{
+body.c7g #feed .slide:is(.dc-shown,.dc-primed)>.dc-veil{
   opacity:0;visibility:hidden;transition:opacity .18s ease-out,visibility 0s linear .18s
 }
 body.c7g #feed .slide:is(.dc-shown,.dc-rest,.dc-primed)>.dc-veil::after{opacity:0;animation:none}
@@ -17625,7 +17625,7 @@ function closeShopDetail() {
     var prod=view==='product',bag=view==='basket'&&c7iOn()&&!!c7iCart.bag(),shop=view==='variant'||view==='basket'&&!bag,checkout=view==='checkout';
     if(c7iOn())c7iCart.show(bag);
     v248X('sheet-layer').hidden=!prod;
-    v248X('sheet-layer').classList.toggle('is-open',prod);
+    v248X('sheet-layer').classList.toggle('is-open',prod);if(prod&&typeof v258!=='undefined'&&v258)v258.maybePopup();
     v248X('product-sheet').hidden=!prod;
     v248X('commerce-layer').hidden=!shop;
     v248X('commerce-layer').classList.toggle('is-open',shop);
@@ -21426,7 +21426,10 @@ function closeShopDetail() {
       }));
     }
     slide.dcPhoto=img=>{
-      const ready=()=>reveal(()=>img.complete&&img.naturalWidth>0);
+      const ready=()=>{
+        if(img.complete&&img.naturalWidth>0)node.classList.add('dc-primed');
+        reveal(()=>img.complete&&img.naturalWidth>0);
+      };
       if(img.decode)img.decode().then(ready,ready);else ready();
     };
     slide.dcWatch=player=>{
@@ -21907,11 +21910,6 @@ function closeShopDetail() {
     const {current,next,depth,anchor}=plan;
     if(!depth)return;
     if(!plan.ready){
-      if(current&&!current.failed){
-        if(current.image&&!current.image.complete)return;
-        if((current.video||current.iframe)&&!current.dcPlaying&&!current.userPaused&&
-           !current.blocked&&!(reduced()&&!current.userPlay))return;
-      }
       plan.ready=true;
       // Reuse the full image URL and existing decode/cover handler. Limit carousels.
       for(let i=anchor;i<=Math.min(posts.length-1,anchor+depth);i++){
@@ -26746,7 +26744,7 @@ var c7rProfile=(function(){
       return focused?.matches('input,select,textarea,[contenteditable="true"]')||
         $('identityModal')&&!$('identityModal').hidden&&!$('identityModal').classList.contains('c7r-docked')||
         [document,shadow].some(root=>root&&Array.from(root.querySelectorAll('dialog[open],[aria-modal="true"]:not([hidden]),.c7i-sheet,.i2-modal[open]'))
-          .some(n=>n!==modal&&n.getClientRects().length&&!n.matches('#product-sheet,#commerce-layer,#sheet-layer,#checkout-screen,#commerce-panel,.i71,.i72,.c7j-host,.c7i-bag,#v248CheckoutLayer')));
+          .some(n=>n!==modal&&n.getClientRects().length&&!n.closest('#product-sheet,#commerce-layer,#sheet-layer,#checkout-layer')&&!n.matches('#product-sheet,#commerce-layer,#sheet-layer,#checkout-screen,#commerce-panel,.i71,.i72,.c7j-host,.c7i-bag,#v248CheckoutLayer')));
     }
     function pulseMark(v){
       const c=galleryCampaign(v);
@@ -27016,7 +27014,7 @@ var c7rProfile=(function(){
     }
     // Stage 7H.2: the floating campaign waits for a known non-live Shop state; returning early keeps the impression.
     function withdrawPopup(){if(!pulseModal&&modal&&kind==='popup'&&!busyClaim)close()}
-    function maybePopup(){if(pulsePopup()||pulseBusy()||pulseEditor()||document.hidden)return;if(tabId==='shop'&&typeof c7hShop!=='undefined'&&c7hShop&&c7hShop.isLive())return;if(!snap||!enabled()||modal||($('identityModal')&&!$('identityModal').hidden))return;var candidates=(snap.campaigns||[]).filter(function(c){return c.featured&&c.state==='LIVE'&&c.popup&&c.popup.enabled&&collectable().some(function(v){return v.campaign_id===c.campaign_id})});var requested='';try{requested=new URLSearchParams(location.search).get('campaign')||''}catch(e){}var c=candidates.find(function(c){return c.campaign_id===requested})||candidates[0];if(!c)return;var k='v3:arabista_v258_popup:'+c.campaign_id+':'+(c.popup.version||1);if(get(k))return;set(k,'1');open('popup',preferredMY(collectable()).find(function(v){return v.campaign_id===c.campaign_id}))}
+    function maybePopup(){if(pulsePopup()||pulseBusy()||pulseEditor()||document.hidden)return;if(!snap||!enabled()||modal||($('identityModal')&&!$('identityModal').hidden))return;var candidates=(snap.campaigns||[]).filter(function(c){return c.featured&&c.state==='LIVE'&&c.popup&&c.popup.enabled&&collectable().some(function(v){return v.campaign_id===c.campaign_id})});var requested='';try{requested=new URLSearchParams(location.search).get('campaign')||''}catch(e){}var c=candidates.find(function(c){return c.campaign_id===requested})||candidates[0];if(!c)return;var k='v3:arabista_v258_popup:'+c.campaign_id+':'+(c.popup.version||1);if(get(k))return;set(k,'1');open('popup',preferredMY(collectable()).find(function(v){return v.campaign_id===c.campaign_id}))}
     function keys(e){if(!modal)return;if(e.key==='Escape'){e.preventDefault();close()}if(e.key==='Tab'){var ns=Array.from(modal.querySelectorAll('button:not(:disabled),input:not(:disabled)'));if(!ns.length)return;if(e.shiftKey&&(document.activeElement===modal||document.activeElement===ns[0])){e.preventDefault();ns.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===ns.at(-1)){e.preventDefault();ns[0].focus()}}}
     function close(){if(!modal)return;const wasGift=kind==='popup';pulseModal=false;modal.remove();modal=null;kind='';popup=null;if(wasGift&&!busyClaim)render();walletReturn=false;walletPriority=[];walletOptimize=false;document.removeEventListener('keydown',keys);if(focus&&focus.isConnected)focus.focus({preventScroll:true});focus=null}
     function open(k,v,back,priority,optimize){
@@ -27992,15 +27990,15 @@ var c7rProfile=(function(){
       reconcileLineup(next);
       if (Number(r.poll_after_ms) > 0) pollMs = Math.max(5000, Math.min(60000, Number(r.poll_after_ms)));
       known = true;
-      if (nextSig === sig) { if (firstKnown && !live()) v258.maybePopup(); return true; }
+      if (nextSig === sig) { if (firstKnown) v258.maybePopup(); return true; }
       sig = nextSig;
       summary = next;
       document.body.classList.toggle('is-live-shop', live());
       if (state.products && state.products.length) drawCatalog();
       v258.refreshShop();
-      if (live() && !wasLive) v258.withdrawPopup();
+      if (live() && !wasLive) v258.maybePopup();
       if (!live() && wasLive) announce('The live session has ended.');
-      if (!live() && (firstKnown || wasLive)) v258.maybePopup();
+      if (firstKnown || wasLive || live()) v258.maybePopup();
       paintAsks();
       return true;
     }
