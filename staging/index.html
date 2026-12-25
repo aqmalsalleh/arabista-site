@@ -21432,9 +21432,25 @@ function closeShopDetail() {
       };
       if(img.decode)img.decode().then(ready,ready);else ready();
     };
+    slide.dcPoster=()=>{
+      const src=slide.video&&slide.video.poster;
+      if(!src||slide.dcPosterSrc===src)return;
+      slide.dcPosterSrc=src;
+      const img=new Image();
+      const done=()=>{
+        if(!usable()||slide.video?.poster!==src)return;
+        slide.dcPosterReady=true;
+        node.classList.add('dc-primed');
+        if(dcWindow?.current===slide)node.classList.add('c7g-painted','dc-shown');
+      };
+      img.onload=done;
+      img.src=src;
+      if(img.decode)img.decode().then(done,()=>{});
+      else if(img.complete)done();
+    };
     slide.dcWatch=player=>{
       const native=player===slide.video;
-      if(native)for(const name of ['loadeddata','canplay','progress']){
+      if(native)for(const name of ['loadedmetadata','loadeddata','canplay','progress']){
         player.addEventListener(name,()=>dcReady(slide));
       }
       const owns=()=>usable()&&v246Player(slide)===player;
@@ -21444,12 +21460,13 @@ function closeShopDetail() {
       function paint(){
         if(!running||!active()||showing||armed)return;
         const t=Number(player.currentTime);
-        if(t>0 && Math.abs(t-start)>.001)reveal(active);
+        if((t>0 && Math.abs(t-start)>.001)||(native&&(player.readyState>=2||node.classList.contains('dc-primed'))))reveal(active);
       }
       player.addEventListener('playing',()=>{
         if(!owns())return;
         running=true;start=Number(player.currentTime)||0;
         node.classList.remove('dc-rest');dcPlayback(slide,true);
+        if(native&&!showing&&(player.readyState>=2||node.classList.contains('dc-primed')))reveal(active);
         if(native&&player.requestVideoFrameCallback&&!showing){
           const token=generation;
           player.requestVideoFrameCallback((_,frame)=>{
@@ -21614,7 +21631,7 @@ function closeShopDetail() {
     slide.c7gFlashTimer = setTimeout(function () { mark.classList.remove('on'); }, 650);
   }
 
-  function ensureSrc(slide) { slide.dcPrepare?.();if(slide.pendingPoster){slide.node.style.backgroundImage="url("+JSON.stringify(slide.pendingPoster)+")";slide.pendingPoster=null} if(slide.pendingVideoPoster && slide.video){slide.video.poster=slide.pendingVideoPoster; slide.pendingVideoPoster=null}
+  function ensureSrc(slide) { slide.dcPrepare?.();if(slide.pendingPoster){slide.node.style.backgroundImage="url("+JSON.stringify(slide.pendingPoster)+")";slide.pendingPoster=null} if(slide.pendingVideoPoster && slide.video){slide.video.poster=slide.pendingVideoPoster; slide.pendingVideoPoster=null}slide.dcPoster?.();
     if(slide.image){
       if(!slide.image.getAttribute('src') && slide.image.dataset.src){
         slide.image.loading='eager';
@@ -21630,7 +21647,7 @@ function closeShopDetail() {
     var v = slide.video;
     if (v && !v.getAttribute('src') && v.dataset.src) {
       v.preload = slide.dcTarget===0?'metadata':'auto';
-      if(slide.dcAttach)slide.dcAttach();else v.src=v.dataset.src;
+      if(slide.dcAttach)slide.dcAttach();else{v.src=v.dataset.src;if(slide.nativeStream)v.load()}
     }
   }
 
@@ -21968,8 +21985,8 @@ function closeShopDetail() {
       dcWindow={anchor:activeIdx,current,next,depth,step:0,ready:false};
       // Do not flash the ring over buffered frames during a swipe. Keep the
       // opaque cover until the player actually advances, even on a cache hit.
-      if(current&&(current.video||current.iframe||current.image)&&current.node.classList.contains('dc-primed')){
-        current.node.classList.add('c7g-painted','dc-shown');
+      if(current&&(current.node.classList.contains('dc-primed')||current.dcPosterReady)){
+        current.node.classList.add('dc-primed','c7g-painted','dc-shown');
       }
     }
     if(current&&!current.failed){
@@ -21981,15 +21998,18 @@ function closeShopDetail() {
   }
   function dcReady(s){
     const v=s.video;
-    if(!v||s.disposed||s.failed||!s.node.isConnected||s.dcTarget===Infinity)return;
-    if(v.readyState>=2&&v.videoWidth>0){
+    if(!v||s.disposed||s.failed||!s.node.isConnected)return;
+    // iPhone native HLS often keeps neighbour videos below HAVE_CURRENT_DATA.
+    // A decoded poster is enough to drop the loading veil before the swipe.
+    if((v.readyState>=2&&v.videoWidth>0)||(v.poster&&v.readyState>=1)||s.node.classList.contains('dc-primed')){
       s.node.classList.add('dc-primed');
+      if(dcWindow?.current===s)s.node.classList.add('c7g-painted','dc-shown');
       const plan=dcWindow;
-      if(plan?.ready&&plan.next[plan.step-1]===s&&plan.step<plan.next.length){
+      if(s.dcTarget!==Infinity&&plan?.ready&&plan.next[plan.step-1]===s&&plan.step<plan.next.length){
         clearTimeout(plan.timer);dcRun(plan);
       }
     }
-    if(s.dcTarget>0&&dcAhead(v)>=s.dcTarget)dcBudget(s,s.dcTarget);
+    if(s.dcTarget>0&&s.dcTarget!==Infinity&&dcAhead(v)>=s.dcTarget)dcBudget(s,s.dcTarget);
   }
   navigator.connection?.addEventListener?.('change',()=>{if(posts.length&&live())syncAll()});
 
