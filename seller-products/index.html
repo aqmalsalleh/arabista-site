@@ -2116,7 +2116,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
       }
       var digest=(await sha256Hex(JSON.stringify(ids))).slice(0,32);
       if(result.outcome!=='DEV_PRODUCTS_LIFECYCLE_PREVIEW'||result.blocked.length||
-        !/^v259life_[a-fA-F0-9]{32}$/.test(String(result.confirmation_token||''))||result.ids_digest!==digest)
+        !/^v259life_[a-fA-F0-9]{32,64}$/.test(String(result.confirmation_token||''))||result.ids_digest!==digest)
         throw new Error('Product status confirmation could not be verified.');
       b.preview={ids:ids,digest:digest,token:result.confirmation_token,action:action,expected:expected};
       text($('productBulkReviewNote'),action==='delete'?'Products will be removed from your Shop. Product details, stock and past orders are retained. Recover them from the Deleted tab at any time.':'Products will return to Inactive. They will not appear in your Shop until you publish them.');
