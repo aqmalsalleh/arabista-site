@@ -3707,6 +3707,16 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     }
     return {variant_media:variants,size_guide:guide};
   }
+  function measureValue(v){if(v==null||v==="")return "";var s=String(v).trim();return s!==""&&isFinite(Number(s))?String(Number(s)):s;}
+  function sameMeasureRows(got,want){
+    got=Array.isArray(got)?got:[];want=Array.isArray(want)?want:[];
+    if(got.length!==want.length)return false;
+    for(var i=0;i<want.length;i++){
+      var g=got[i]||{},w=want[i]||{},keys=Object.keys(w).concat(Object.keys(g));
+      for(var k=0;k<keys.length;k++)if(measureValue(g[keys[k]])!==measureValue(w[keys[k]]))return false;
+    }
+    return true;
+  }
   function verifyReadback(intent, read) {
     var p=read.product||{};
     if(String(p.title||'')!==intent.title || String(p.category_id||'')!==String(intent.category_id)
@@ -3720,8 +3730,8 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
     if(JSON.stringify(p.product_highlights||[])!==JSON.stringify(intent.product_highlights||[]))
       throw new Error('Product selling points did not match saved readback.');
     if(Array.isArray(intent.option_swatches)){
-      var wantedSwatches=intent.option_swatches.map(function(s){return JSON.stringify([s.group,s.option,s.hex]);}).sort(),gotSwatches=[];
-      (p.variation_groups||[]).forEach(function(g){(g.options||[]).forEach(function(o){if(o.hex)gotSwatches.push(JSON.stringify([String(g.label||''),String(o.label||o.value_label||''),String(o.hex)]));});});
+      var wantedSwatches=intent.option_swatches.map(function(s){return JSON.stringify([s.group,s.option,String(s.hex||'').toLowerCase()]);}).sort(),gotSwatches=[];
+      (p.variation_groups||[]).forEach(function(g){(g.options||[]).forEach(function(o){if(o.hex)gotSwatches.push(JSON.stringify([String(g.label||''),String(o.label||o.value_label||''),String(o.hex).toLowerCase()]));});});
       if(JSON.stringify(wantedSwatches)!==JSON.stringify(gotSwatches.sort()))throw new Error('Colour swatches did not match saved readback.');
     }
     var media=Array.isArray(p.media)?p.media:[];
@@ -3741,7 +3751,7 @@ window.ArabistaSellerV259UI=Object.freeze({announce:announce,setButtonBusy:setBu
       if(savedSets.length!==wantedSets.length)throw new Error('Size-guide set count did not match saved readback.');
       wantedSets.forEach(function(want,i){
         var got=savedSets[i]||{},key=String(want.option_key||''),id=String(want.option_id||'');
-        if(String(got.name||'')!==String(want.name||'')||JSON.stringify(got.rows||[])!==JSON.stringify(want.rows||[]))
+        if(String(got.name||'')!==String(want.name||'')||!sameMeasureRows(got.rows,want.rows))
           throw new Error('Size-guide measurements were not retained after save.');
         if(key&&String(got.option_key||'')!==key)throw new Error('Measurement-to-variation option link was not retained.');
         if(id&&String(got.option_id||'')!==id)throw new Error('The canonical measurement option ID changed unexpectedly.');
