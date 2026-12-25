@@ -26744,7 +26744,7 @@ var c7rProfile=(function(){
       return focused?.matches('input,select,textarea,[contenteditable="true"]')||
         $('identityModal')&&!$('identityModal').hidden&&!$('identityModal').classList.contains('c7r-docked')||
         [document,shadow].some(root=>root&&Array.from(root.querySelectorAll('dialog[open],[aria-modal="true"]:not([hidden]),.c7i-sheet,.i2-modal[open]'))
-          .some(n=>n!==modal&&n.getClientRects().length&&!n.closest('#product-sheet,#commerce-layer,#sheet-layer,#checkout-layer')&&!n.matches('#product-sheet,#commerce-layer,#sheet-layer,#checkout-screen,#commerce-panel,.i71,.i72,.c7j-host,.c7i-bag,#v248CheckoutLayer')));
+          .some(n=>{if(n===modal||!n.getClientRects().length||n.closest('#product-sheet,#commerce-layer,#sheet-layer,#checkout-layer')||n.matches('#product-sheet,#commerce-layer,#sheet-layer,#checkout-screen,#commerce-panel,.i71,.i72,.c7j-host,.c7i-bag,#v248CheckoutLayer'))return false;const s=getComputedStyle(n);return s.visibility!=='hidden'&&s.display!=='none'}));
     }
     function pulseMark(v){
       const c=galleryCampaign(v);
