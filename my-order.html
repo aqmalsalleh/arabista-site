@@ -12,6 +12,9 @@
       var invoice = String(args.get('invoice') || args.get('invoice_no') || '').trim();
       if (/^INV[0-9]{14}$/.test(invoice)) {
         window.location.replace('/v251-staging/?invoice=' + encodeURIComponent(invoice));
+      } else if (/^AV3[0-9]{14,20}$/.test(invoice)) {
+        // V3 invoices. Meta's approved URL button is fixed at /my-order.
+        window.location.replace('/staging/?invoice=' + encodeURIComponent(invoice));
       }
     } catch (e) { /* fall back to verification-only screen */ }
   })();
@@ -140,8 +143,8 @@
   var message = document.getElementById('message');
 
   // Mirror my-order/index.html: DEV INV+14-digit locators enter five-tab My Order.
-  if (/^INV[0-9]{14}$/.test(invoice)) {
-    var target = '/v251-staging/?invoice=' + encodeURIComponent(invoice);
+  if (/^INV[0-9]{14}$/.test(invoice) || /^AV3[0-9]{14,20}$/.test(invoice)) {
+    var target = (/^AV3/.test(invoice) ? '/staging/?invoice=' : '/v251-staging/?invoice=') + encodeURIComponent(invoice);
     try {
       window.location.replace(target);
     } catch (e) {

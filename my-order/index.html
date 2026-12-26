@@ -145,8 +145,8 @@
   // DEV/sandbox order numbers are INV + 14 digits (yyyyMMddHHmmss). Meta's fixed
   // WhatsApp CTA lands on /my-order?invoice={{1}}; route that locator into the
   // isolated five-tab My Order host without granting access from the invoice alone.
-  if (/^INV[0-9]{14}$/.test(invoice)) {
-    var target = '/v251-staging/?invoice=' + encodeURIComponent(invoice);
+  if (/^INV[0-9]{14}$/.test(invoice) || /^AV3[0-9]{14,20}$/.test(invoice)) {
+    var target = (/^AV3/.test(invoice) ? '/staging/?invoice=' : '/v251-staging/?invoice=') + encodeURIComponent(invoice);
     try {
       window.location.replace(target);
       return;
