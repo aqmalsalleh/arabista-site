@@ -15263,6 +15263,8 @@ window.ArabistaPayment = (function () {
     ooShowDetail_(vm);
   }
 
+  var ordersTransportPending_ = { list: false, invoice: '' };
+
   function loadLinkedOrders(force) {
     var S = ownerOrders_;
     if (!isIdentitySignedIn()) { if (S.customerId) ooResetOrders_(null); ooSyncShell_(); return; }
@@ -15272,6 +15274,15 @@ window.ArabistaPayment = (function () {
       S.forced[fresh] = true; // a brand-new order appeared in this session: refresh the list once
       force = true;
     }
+    // WhatsApp and other cold landings paint My orders before the Pages bridge mounts.
+    if (!customerTransportReady_()) {
+      ordersTransportPending_.list = true;
+      S.loading = true;
+      S.failed = false;
+      ooRenderOrders_();
+      return;
+    }
+    ordersTransportPending_.list = false;
     if (S.loading) return;
     if (S.loaded && !force) { ooRenderOrders_(); return; }
     S.loading = true;
@@ -24060,15 +24071,36 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     if (!invoice && state.grant && state.last && state.last.order_id && $('btnOpenOrder') && !$('btnOpenOrder').disabled) {
       try { $('btnOpenOrder').click(); } catch (openErr) {}
     } else if (isIdentitySignedIn() && (!state.grant || invoice)) {
-      call('arabistaDevCustomerIdentityOpenOwnedOrderV244', {
-        access_token: state.identityAccessToken,
-        invoice_no: invoice || undefined
-      }, function (x) {
-        render('order', x);
-        applyOwnedOrderSuccess_(x, null, null, 'Opened your account-linked order.');
-      });
+      openSignedInInvoiceOrder_(invoice);
     }
     return true;
+  }
+
+  function openSignedInInvoiceOrder_(invoice) {
+    if (!isIdentitySignedIn()) return;
+    if (!customerTransportReady_()) {
+      ordersTransportPending_.invoice = invoice || '';
+      return;
+    }
+    ordersTransportPending_.invoice = '';
+    call('arabistaDevCustomerIdentityOpenOwnedOrderV244', {
+      access_token: state.identityAccessToken,
+      invoice_no: invoice || undefined
+    }, function (x) {
+      render('order', x);
+      applyOwnedOrderSuccess_(x, null, null, 'Opened your account-linked order.');
+    });
+  }
+
+  function resumeOrdersAfterTransport_() {
+    if (!customerTransportReady_()) return;
+    if (ordersTransportPending_.list || (isIdentitySignedIn() && tabId === 'orders' && !ownerOrders_.loaded)) {
+      ownerOrders_.loading = false;
+      loadLinkedOrders(true);
+    }
+    if (ordersTransportPending_.invoice || (isIdentitySignedIn() && state.pendingInvoiceLocator && tabId === 'orders' && !ownerOrders_.opening)) {
+      openSignedInInvoiceOrder_(ordersTransportPending_.invoice || state.pendingInvoiceLocator);
+    }
   }
 
   /** Seller Center Stage C preview — wait for Apps Script / Pages bridge transport. */
@@ -24698,6 +24730,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     }
     // Shop loads once; Discover remains idle until its tab is visible.
     if (tabId === 'discover') loadFeed();
+    resumeOrdersAfterTransport_();
     load();
     // Staff Product Sheet preview resolves only after transport is ready.
     if (staffPreviewBootState_.pending || readProductPreviewMeta_()) {
@@ -29546,6 +29579,11 @@ var c7rProfile=(function(){
       if (staffPreviewBootState_.pending || readProductPreviewMeta_()) {
         staffPreviewBootState_.pending = false;
         toast(formatStaffPreviewError_({ reason: bridgeReason }));
+      }
+      if (isIdentitySignedIn() && tabId === 'orders' && !ownerOrders_.loaded) {
+        ownerOrders_.loading = false;
+        ownerOrders_.failed = true;
+        ooRenderOrders_();
       }
     });
 }());
