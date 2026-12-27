@@ -15691,24 +15691,47 @@ window.ArabistaPayment = (function () {
     };
   }
 
+  function identitySessionStore_() {
+    try {
+      localStorage.getItem(IDENTITY_SESSION_KEY);
+      return localStorage;
+    } catch (e) {
+      try { return sessionStorage; } catch (e2) { return null; }
+    }
+  }
+
   function persistIdentitySession() {
     try {
+      var store = identitySessionStore_();
+      if (!store) return;
       if (!state.identityAccessToken) {
-        sessionStorage.removeItem(IDENTITY_SESSION_KEY);
+        store.removeItem(IDENTITY_SESSION_KEY);
+        try { sessionStorage.removeItem(IDENTITY_SESSION_KEY); } catch (e0) { /* ignore */ }
         return;
       }
-      sessionStorage.setItem(IDENTITY_SESSION_KEY, JSON.stringify({
+      store.setItem(IDENTITY_SESSION_KEY, JSON.stringify({
         access_token: state.identityAccessToken,
         refresh_token: state.identityRefreshToken || null,
         customer_id: state.identityCustomerId || null,
         phone_e164: state.identityPhone || null
       }));
+      if (store !== sessionStorage) {
+        try { sessionStorage.removeItem(IDENTITY_SESSION_KEY); } catch (e1) { /* ignore */ }
+      }
     } catch (e) { /* ignore */ }
   }
 
   function restoreIdentitySession() {
     try {
-      var raw = sessionStorage.getItem(IDENTITY_SESSION_KEY);
+      var store = identitySessionStore_();
+      var raw = store ? store.getItem(IDENTITY_SESSION_KEY) : null;
+      if (!raw) {
+        raw = sessionStorage.getItem(IDENTITY_SESSION_KEY);
+        if (raw && store && store !== sessionStorage) {
+          store.setItem(IDENTITY_SESSION_KEY, raw);
+          sessionStorage.removeItem(IDENTITY_SESSION_KEY);
+        }
+      }
       if (!raw) return;
       var saved = JSON.parse(raw);
       if (!saved || !saved.access_token) return;
@@ -15719,6 +15742,12 @@ window.ArabistaPayment = (function () {
       if (isIdentitySignedIn()) v254RestoreAccountCart_(false);
     } catch (e) { /* ignore */ }
   }
+
+  window.addEventListener('storage', function (e) {
+    if (!e || e.key !== IDENTITY_SESSION_KEY) return;
+    if (e.storageArea && e.storageArea !== localStorage) return;
+    location.reload();
+  });
 
   function clearIdentitySession() {
     v254PersistAccountCart_();

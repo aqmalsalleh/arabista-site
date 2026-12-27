@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <script data-scx-guard>(function(){
 "use strict";
-/* Stage 7B shared Seller Center core: routes, return-link validation and the tab-scoped staff session.
+/* Stage 7B shared Seller Center core: routes, return-link validation and the browser-scoped staff session.
    Never decides authorization; every module request is still verified by the staff gateway. */
 var SCX_SESSION_KEY = 'v3:arabista-v256-staff-session';
-/* Staff identity (token subject) that owns the Seller data kept in this tab. */
+/* Staff identity (token subject) that owns the Seller data kept in this browser. */
 var SCX_OWNER_KEY = SCX_SESSION_KEY + ':owner';
 var SCX_DEFAULT_NEXT = 'seller-overview/';
 var SCX_MODULES = [
@@ -56,11 +56,40 @@ function scxSafeNext(raw) {
   return allowed && allowed.test(rest) ? route + rest : route;
 }
 
-function scxReadSession(storage) {
+function scxLocalStore() {
+  try { localStorage.getItem(SCX_SESSION_KEY); return localStorage; } catch (e) { return null; }
+}
+
+function scxSessionRaw(storage) {
   try {
-    var s = JSON.parse(storage.getItem(SCX_SESSION_KEY) || 'null');
+    var s = JSON.parse((storage && storage.getItem(SCX_SESSION_KEY)) || 'null');
     return s && typeof s.access_token === 'string' && s.access_token ? s : null;
   } catch (e) { return null; }
+}
+
+function scxMigrateSession() {
+  var local = scxLocalStore();
+  if (!local) return;
+  try {
+    if (!scxSessionRaw(local) && scxSessionRaw(sessionStorage)) {
+      local.setItem(SCX_SESSION_KEY, sessionStorage.getItem(SCX_SESSION_KEY));
+      var owner = sessionStorage.getItem(SCX_OWNER_KEY) || '';
+      if (owner) local.setItem(SCX_OWNER_KEY, owner);
+    }
+    if (local.getItem(SCX_SESSION_KEY)) {
+      try { sessionStorage.removeItem(SCX_SESSION_KEY); sessionStorage.removeItem(SCX_OWNER_KEY); } catch (e2) { /* leftover tab copy */ }
+    }
+  } catch (e) { /* storage may be unavailable */ }
+}
+
+function scxOwnerStore() {
+  return scxLocalStore() || sessionStorage;
+}
+
+function scxReadSession(storage) {
+  scxMigrateSession();
+  var local = scxLocalStore();
+  return scxSessionRaw(local) || scxSessionRaw(storage) || scxSessionRaw(sessionStorage);
 }
 
 /** Token claims for routing only (expiry, which staff identity owns local data); the server verifies tokens. */
@@ -95,7 +124,8 @@ function scxIsStaffKey(key) {
 }
 
 /** Sign-out and account switch: remove every Seller tab key, nothing else. */
-function scxClearStaffStorage(storage) {
+function scxClearOneStore(storage) {
+  if (!storage) return 0;
   var keys = [];
   for (var i = 0; i < storage.length; i += 1) {
     var k = storage.key(i);
@@ -105,19 +135,35 @@ function scxClearStaffStorage(storage) {
   return keys.length;
 }
 
+/** Sign-out and account switch: remove every Seller key from this browser and this tab. */
+function scxClearStaffStorage(storage) {
+  var n = scxClearOneStore(scxLocalStore()) + scxClearOneStore(sessionStorage);
+  if (storage && storage !== sessionStorage && storage !== scxLocalStore()) n += scxClearOneStore(storage);
+  return n;
+}
+
 /** Expiry or refusal: drop the credential but keep drafts and their owner, for the same staff member only. */
 function scxForgetSession(storage) {
-  try { storage.removeItem(SCX_SESSION_KEY); } catch (e) { /* best effort */ }
+  var local = scxLocalStore();
+  try { if (local) local.removeItem(SCX_SESSION_KEY); } catch (e) { /* best effort */ }
+  try { sessionStorage.removeItem(SCX_SESSION_KEY); } catch (e2) { /* best effort */ }
+  try { if (storage && storage.removeItem) storage.removeItem(SCX_SESSION_KEY); } catch (e3) { /* best effort */ }
 }
 
 /** Store a verified session. Data left by another (or an unknown) staff identity is cleared first. */
 function scxAdoptSession(storage, session) {
+  scxMigrateSession();
+  var store = scxLocalStore() || storage || sessionStorage;
   var owner = scxSessionOwner(session);
-  var previous = storage.getItem(SCX_OWNER_KEY);
+  var previous = '';
+  try { previous = store.getItem(SCX_OWNER_KEY) || ''; } catch (e) { previous = ''; }
   var cleared = !owner || previous !== owner;
-  if (cleared) scxClearStaffStorage(storage);
-  storage.setItem(SCX_SESSION_KEY, JSON.stringify(session));
-  if (owner) storage.setItem(SCX_OWNER_KEY, owner);
+  if (cleared) scxClearStaffStorage(store);
+  store.setItem(SCX_SESSION_KEY, JSON.stringify(session));
+  if (owner) store.setItem(SCX_OWNER_KEY, owner);
+  if (store !== sessionStorage) {
+    try { sessionStorage.removeItem(SCX_SESSION_KEY); sessionStorage.removeItem(SCX_OWNER_KEY); } catch (e2) { /* leftover tab copy */ }
+  }
   return cleared;
 }
 
@@ -172,7 +218,7 @@ function check(restored) {
   var owner = scxSessionOwner(s);
   if (pageOwner === null) {
     pageOwner = owner;
-    if (sessionStorage.getItem(SCX_OWNER_KEY) !== owner) scxAdoptSession(sessionStorage, s);
+    if (scxOwnerStore().getItem(SCX_OWNER_KEY) !== owner) scxAdoptSession(sessionStorage, s);
   } else if (owner !== pageOwner || (restored === true && s.access_token !== pageToken)) {
     leave('', true);
     return false;
@@ -188,7 +234,7 @@ function check(restored) {
 function draftsWritable() {
   if (leaving || !pageOwner) return false;
   var s = scxReadSession(sessionStorage);
-  return !!s && s.access_token === pageToken && sessionStorage.getItem(SCX_OWNER_KEY) === pageOwner;
+  return !!s && s.access_token === pageToken && scxOwnerStore().getItem(SCX_OWNER_KEY) === pageOwner;
 }
 if (typeof Storage === 'function' && Storage.prototype && typeof Storage.prototype.setItem === 'function') {
   var storageSet = Storage.prototype.setItem;
@@ -215,6 +261,11 @@ window.addEventListener('pageshow', function (e) {
 });
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
 window.addEventListener('focus', function () { check(); });
+window.addEventListener('storage', function (e) {
+  if (e && e.storageArea && e.storageArea !== localStorage) return;
+  if (e && e.key && e.key !== SCX_SESSION_KEY && e.key !== SCX_OWNER_KEY) return;
+  check();
+}); /* scx-storage-sync */
 
 window.__scxSession = {
   check: check,
@@ -773,12 +824,12 @@ body.sc-7d:has(dialog.sc-dialog[open]){overflow:hidden}
 
   function readSession() {
     try {
-      var s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+      var s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
       return s && s.access_token && s.anon_key ? s : null;
     } catch (e) { return null; }
   }
   function signIn(reason) {
-    try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+    try { scxForgetSession(localStorage); } catch (e) {}
     location.replace(LOGIN_URL + (reason ? '?err=' + encodeURIComponent(reason) : ''));
   }
   var initial = readSession();
@@ -2655,10 +2706,10 @@ function calculateAverage(rows) {
 <dialog class="scx-drawer" id="scxDrawer" aria-label="Seller Center menu"><div class="scx-drawer-head"><div class="scx-brand">ARABISTA<small>SELLER CENTER</small></div><button type="button" class="scx-btn" data-scx-close aria-label="Close menu"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12m0-12L6 18"/></svg></button></div><nav class="scx-nav" aria-label="Seller Center sections"><span class="scx-label">Workspace</span><a class="scx-item" href="../seller-overview/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Overview</a><a class="scx-item" href="../seller-orders/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h4"/></svg>Orders</a><a class="scx-item" href="../seller-products/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>Products</a><a class="scx-item" href="../seller-stock/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Stock</a><a class="scx-item" href="../seller-shipping/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17H2V5h13v12H9M15 9h4l3 5v3h-1m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Shipping</a><span class="scx-label">Engagement</span><a class="scx-item" href="../seller-chat/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-6 1 2-6a9 9 0 1 1 17-3M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg>Chat<b data-scx-count="chat"></b></a><a class="scx-item" href="../seller-promotions/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Promotions</a><a class="scx-item" href="../seller-discover/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m13-4-2 6-6 2 2-6Z"/></svg>Discover</a><a class="scx-item" href="../seller-live/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 7.5a6 6 0 0 0 0 9m8-9a6 6 0 0 1 0 9M5 4.5a10.5 10.5 0 0 0 0 15m14-15a10.5 10.5 0 0 1 0 15"/></svg>Live Host</a><a class="scx-item" href="./" aria-current="page"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>Reviews</a><span class="scx-label">Account</span><a class="scx-item" href="../seller-settings/"><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Settings</a></nav><button type="button" class="scx-person" data-scx-signout><span class="scx-avatar" aria-hidden="true">A</span><span>Staff account<small>Sign out</small></span><svg class="scx-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12l-5-5m5 5-5 5"/></svg></button></dialog>
 <script data-scx-shell>(function(){
 "use strict";
-/* Stage 7B shared Seller Center core: routes, return-link validation and the tab-scoped staff session.
+/* Stage 7B shared Seller Center core: routes, return-link validation and the browser-scoped staff session.
    Never decides authorization; every module request is still verified by the staff gateway. */
 var SCX_SESSION_KEY = 'v3:arabista-v256-staff-session';
-/* Staff identity (token subject) that owns the Seller data kept in this tab. */
+/* Staff identity (token subject) that owns the Seller data kept in this browser. */
 var SCX_OWNER_KEY = SCX_SESSION_KEY + ':owner';
 var SCX_DEFAULT_NEXT = 'seller-overview/';
 var SCX_MODULES = [
@@ -2707,11 +2758,40 @@ function scxSafeNext(raw) {
   return allowed && allowed.test(rest) ? route + rest : route;
 }
 
-function scxReadSession(storage) {
+function scxLocalStore() {
+  try { localStorage.getItem(SCX_SESSION_KEY); return localStorage; } catch (e) { return null; }
+}
+
+function scxSessionRaw(storage) {
   try {
-    var s = JSON.parse(storage.getItem(SCX_SESSION_KEY) || 'null');
+    var s = JSON.parse((storage && storage.getItem(SCX_SESSION_KEY)) || 'null');
     return s && typeof s.access_token === 'string' && s.access_token ? s : null;
   } catch (e) { return null; }
+}
+
+function scxMigrateSession() {
+  var local = scxLocalStore();
+  if (!local) return;
+  try {
+    if (!scxSessionRaw(local) && scxSessionRaw(sessionStorage)) {
+      local.setItem(SCX_SESSION_KEY, sessionStorage.getItem(SCX_SESSION_KEY));
+      var owner = sessionStorage.getItem(SCX_OWNER_KEY) || '';
+      if (owner) local.setItem(SCX_OWNER_KEY, owner);
+    }
+    if (local.getItem(SCX_SESSION_KEY)) {
+      try { sessionStorage.removeItem(SCX_SESSION_KEY); sessionStorage.removeItem(SCX_OWNER_KEY); } catch (e2) { /* leftover tab copy */ }
+    }
+  } catch (e) { /* storage may be unavailable */ }
+}
+
+function scxOwnerStore() {
+  return scxLocalStore() || sessionStorage;
+}
+
+function scxReadSession(storage) {
+  scxMigrateSession();
+  var local = scxLocalStore();
+  return scxSessionRaw(local) || scxSessionRaw(storage) || scxSessionRaw(sessionStorage);
 }
 
 /** Token claims for routing only (expiry, which staff identity owns local data); the server verifies tokens. */
@@ -2746,7 +2826,8 @@ function scxIsStaffKey(key) {
 }
 
 /** Sign-out and account switch: remove every Seller tab key, nothing else. */
-function scxClearStaffStorage(storage) {
+function scxClearOneStore(storage) {
+  if (!storage) return 0;
   var keys = [];
   for (var i = 0; i < storage.length; i += 1) {
     var k = storage.key(i);
@@ -2756,19 +2837,35 @@ function scxClearStaffStorage(storage) {
   return keys.length;
 }
 
+/** Sign-out and account switch: remove every Seller key from this browser and this tab. */
+function scxClearStaffStorage(storage) {
+  var n = scxClearOneStore(scxLocalStore()) + scxClearOneStore(sessionStorage);
+  if (storage && storage !== sessionStorage && storage !== scxLocalStore()) n += scxClearOneStore(storage);
+  return n;
+}
+
 /** Expiry or refusal: drop the credential but keep drafts and their owner, for the same staff member only. */
 function scxForgetSession(storage) {
-  try { storage.removeItem(SCX_SESSION_KEY); } catch (e) { /* best effort */ }
+  var local = scxLocalStore();
+  try { if (local) local.removeItem(SCX_SESSION_KEY); } catch (e) { /* best effort */ }
+  try { sessionStorage.removeItem(SCX_SESSION_KEY); } catch (e2) { /* best effort */ }
+  try { if (storage && storage.removeItem) storage.removeItem(SCX_SESSION_KEY); } catch (e3) { /* best effort */ }
 }
 
 /** Store a verified session. Data left by another (or an unknown) staff identity is cleared first. */
 function scxAdoptSession(storage, session) {
+  scxMigrateSession();
+  var store = scxLocalStore() || storage || sessionStorage;
   var owner = scxSessionOwner(session);
-  var previous = storage.getItem(SCX_OWNER_KEY);
+  var previous = '';
+  try { previous = store.getItem(SCX_OWNER_KEY) || ''; } catch (e) { previous = ''; }
   var cleared = !owner || previous !== owner;
-  if (cleared) scxClearStaffStorage(storage);
-  storage.setItem(SCX_SESSION_KEY, JSON.stringify(session));
-  if (owner) storage.setItem(SCX_OWNER_KEY, owner);
+  if (cleared) scxClearStaffStorage(store);
+  store.setItem(SCX_SESSION_KEY, JSON.stringify(session));
+  if (owner) store.setItem(SCX_OWNER_KEY, owner);
+  if (store !== sessionStorage) {
+    try { sessionStorage.removeItem(SCX_SESSION_KEY); sessionStorage.removeItem(SCX_OWNER_KEY); } catch (e2) { /* leftover tab copy */ }
+  }
   return cleared;
 }
 

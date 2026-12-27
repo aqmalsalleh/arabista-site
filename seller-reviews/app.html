@@ -132,8 +132,8 @@ function requireSupabase_(){
     throw new Error("Sign-in library failed to load. Check your connection and try again.");
   }
 }
-function loadSession(){try{return JSON.parse(sessionStorage.getItem(SESSION_KEY)||"null")}catch(e){return null}}
-function clearSession(){try{sessionStorage.removeItem(SESSION_KEY)}catch(e){} state.session=null}
+function loadSession(){try{var raw=localStorage.getItem(SESSION_KEY)||sessionStorage.getItem(SESSION_KEY);if(raw&&!localStorage.getItem(SESSION_KEY)){localStorage.setItem(SESSION_KEY,raw);sessionStorage.removeItem(SESSION_KEY)}return JSON.parse(raw||"null")}catch(e){return null}}
+function clearSession(){try{localStorage.removeItem(SESSION_KEY);sessionStorage.removeItem(SESSION_KEY)}catch(e){} state.session=null}
 
 async function ensureAnon(){
   if(state.anonKey)return state.anonKey;
@@ -609,7 +609,7 @@ $("product").addEventListener("change",function(){closeNow();s.product=this.valu
 $("sku").addEventListener("change",function(){closeNow();s.sku=this.value;load(true)});
 Array.from(document.querySelectorAll("[data-filter]")).forEach(function(b){b.addEventListener("click",function(){if(s.filter===b.dataset.filter)return;s.filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(function(x){x.setAttribute("aria-pressed",str(x===b))});closeNow();load(true)})});
 $("search-form").addEventListener("submit",function(e){e.preventDefault();if(s.busy)return;s.search=$("search").value.trim();closeNow();load(true)});
-$("refresh").addEventListener("click",function(){if(s.busy)return;if(!s.product)start();else{load(true);checkJobStatus()}});$("signout").addEventListener("click",function(){if(typeof window.arabistaReviewsLogoutV257==="function"){window.arabistaReviewsLogoutV257();return}try{sessionStorage.removeItem("v3:arabista-v256-staff-session")}catch(e){}window.location.assign(sellerBase+"seller-reviews/")});
+$("refresh").addEventListener("click",function(){if(s.busy)return;if(!s.product)start();else{load(true);checkJobStatus()}});$("signout").addEventListener("click",function(){if(typeof window.arabistaReviewsLogoutV257==="function"){window.arabistaReviewsLogoutV257();return}try{localStorage.removeItem("v3:arabista-v256-staff-session");sessionStorage.removeItem("v3:arabista-v256-staff-session")}catch(e){}window.location.assign(sellerBase+"seller-reviews/")});
 $("more").addEventListener("click",function(){load(false)});
 $("selection-toggle").addEventListener("click",selectionToggle);
 $("selection-shown").addEventListener("click",selectShown);
