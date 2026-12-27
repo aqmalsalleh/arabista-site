@@ -13894,6 +13894,7 @@ window.ArabistaPayment = (function () {
     settlementIdempotencyKey: null,
     identityAccessToken: null,
     identityRefreshToken: null,
+    identityAccessExpiresAt: 0,
     identityCustomerId: null,
     identityPhone: null,
     identityProfile: null,
@@ -14029,7 +14030,7 @@ window.ArabistaPayment = (function () {
 
   /* ================= existing commerce core (behaviour preserved) ================= */
 
-  function call(name, arg, ok, onFail) {
+  function callTransport_(name, arg, ok, onFail) {
     function fail(error) {
       var response = { ok: false, reason: String(error && error.message || error || 'service_unavailable') };
       if (typeof onFail === 'function') { onFail(response); return; }
@@ -14060,6 +14061,50 @@ window.ArabistaPayment = (function () {
     } catch (error) {
       fail(error);
     }
+  }
+
+  function identitySessionFailure_(result) {
+    var reason = String(result && result.reason || '');
+    return reason === 'access_token_invalid' || reason === 'customer_session_invalid';
+  }
+
+  function identityCallNeedsRefresh_(name, arg) {
+    if (!arg || !arg.access_token) return false;
+    if (name === 'arabistaDevCustomerIdentityRefreshSessionV245'
+        || name === 'arabistaDevCustomerIdentityValidateSessionV245') return false;
+    return true;
+  }
+
+  function identityCallWithRefresh_(name, arg, ok, onFail, retried) {
+    ensureIdentityAccess_(function () {
+      if (!isIdentitySignedIn()) {
+        var refused = { ok: false, reason: 'access_token_invalid', sign_in_required: true };
+        if (typeof ok === 'function') ok(refused);
+        return;
+      }
+      var nextArg = Object.assign({}, arg || {}, { access_token: state.identityAccessToken });
+      callTransport_(name, nextArg, function (result) {
+        if (!retried && identitySessionFailure_(result) && state.identityRefreshToken) {
+          state.identityAccessExpiresAt = 0;
+          identityAccessValidated_ = false;
+          persistIdentitySession();
+          refreshIdentitySession_(function (refreshed) {
+            if (!refreshed) { ok(result); return; }
+            identityCallWithRefresh_(name, arg, ok, onFail, true);
+          }, true);
+          return;
+        }
+        ok(result);
+      }, onFail);
+    });
+  }
+
+  function call(name, arg, ok, onFail) {
+    if (identityCallNeedsRefresh_(name, arg)) {
+      identityCallWithRefresh_(name, arg, ok, onFail, false);
+      return;
+    }
+    callTransport_(name, arg, ok, onFail);
   }
 
   // Diagnostic responses must never expose access capabilities or credentials in the DOM.
@@ -14237,10 +14282,10 @@ window.ArabistaPayment = (function () {
 
   function ownerRpc_(name, payload, done) {
     var token = state.identityAccessToken, customerId = state.identityCustomerId;
+    var refreshSeq = identitySilentRefreshSeq_;
     var body = Object.assign({}, payload || {}, { access_token: token });
     function respond(x) {
-      if (!isIdentitySignedIn() || token !== state.identityAccessToken
-          || customerId !== state.identityCustomerId) return;
+      if (!identityResponseCurrent_(token, customerId, refreshSeq)) return;
       done(x);
     }
     call(name, body, respond, function (x) { respond(x || { ok: false }); });
@@ -14685,17 +14730,24 @@ window.ArabistaPayment = (function () {
     }
     var requestSeq = (ownerOrders_.detailRequestSeq += 1);
     var token = state.identityAccessToken, customerId = state.identityCustomerId;
+    var refreshSeq = identitySilentRefreshSeq_;
     if ($('orderNotice')) $('orderNotice').textContent = '';
     busy('orderBusy', true, 'Opening your order…');
     ooOpening_(true);
     function stillCurrent() {
-      return requestSeq === ownerOrders_.detailRequestSeq && isIdentitySignedIn()
-        && token === state.identityAccessToken && customerId === state.identityCustomerId;
+      return requestSeq === ownerOrders_.detailRequestSeq
+        && identityResponseCurrent_(token, customerId, refreshSeq);
     }
     call('arabistaDevCustomerIdentityOpenOwnedOrderV244', {
       access_token: token,
       order_id: orderId
     }, function (owned) {
+      if (requestSeq !== ownerOrders_.detailRequestSeq) return;
+      if (!isIdentitySignedIn()) {
+        busy('orderBusy', false);
+        ooOpening_(false);
+        return;
+      }
       if (!stillCurrent()) return;
       busy('orderBusy', false);
       ooOpening_(false);
@@ -14707,6 +14759,12 @@ window.ArabistaPayment = (function () {
         if (details) details.open = false;
       }
     }, function (failure) {
+      if (requestSeq !== ownerOrders_.detailRequestSeq) return;
+      if (!isIdentitySignedIn()) {
+        busy('orderBusy', false);
+        ooOpening_(false);
+        return;
+      }
       if (!stillCurrent()) return;
       busy('orderBusy', false);
       ooOpening_(false);
@@ -15290,9 +15348,17 @@ window.ArabistaPayment = (function () {
     var seq = (S.seq += 1);
     var token = state.identityAccessToken;
     var customerId = state.identityCustomerId;
+    var refreshSeq = identitySilentRefreshSeq_;
     ooRenderOrders_();
     call('arabistaDevCustomerIdentityListLinkedOrdersV244', { access_token: token }, function (x) {
-      if (seq !== S.seq || token !== state.identityAccessToken || customerId !== state.identityCustomerId) return;
+      if (seq !== S.seq) return;
+      if (!isIdentitySignedIn()) {
+        S.loading = false;
+        ooSyncShell_();
+        ooRenderOrders_();
+        return;
+      }
+      if (!identityResponseCurrent_(token, customerId, refreshSeq)) return;
       S.loading = false;
       if (x && x.ok && Array.isArray(x.links)) {
         var seen = {};
@@ -15724,7 +15790,8 @@ window.ArabistaPayment = (function () {
         access_token: state.identityAccessToken,
         refresh_token: state.identityRefreshToken || null,
         customer_id: state.identityCustomerId || null,
-        phone_e164: state.identityPhone || null
+        phone_e164: state.identityPhone || null,
+        access_expires_at: state.identityAccessExpiresAt || null
       }));
       if (store !== sessionStorage) {
         try { sessionStorage.removeItem(IDENTITY_SESSION_KEY); } catch (e1) { /* ignore */ }
@@ -15748,8 +15815,10 @@ window.ArabistaPayment = (function () {
       if (!saved || !saved.access_token) return;
       state.identityAccessToken = String(saved.access_token);
       state.identityRefreshToken = saved.refresh_token ? String(saved.refresh_token) : null;
+      state.identityAccessExpiresAt = saved.access_expires_at ? Number(saved.access_expires_at) || 0 : 0;
       state.identityCustomerId = saved.customer_id ? String(saved.customer_id) : null;
       state.identityPhone = saved.phone_e164 ? String(saved.phone_e164) : null;
+      identityAccessValidated_ = false;
       if (isIdentitySignedIn()) v254RestoreAccountCart_(false);
     } catch (e) { /* ignore */ }
   }
@@ -15770,6 +15839,8 @@ window.ArabistaPayment = (function () {
     }
     state.identityAccessToken = null;
     state.identityRefreshToken = null;
+    state.identityAccessExpiresAt = 0;
+    identityAccessValidated_ = false;
     state.identityCustomerId = null;
     state.identityPhone = null;
     state.identityProfile = null;
@@ -15813,6 +15884,8 @@ window.ArabistaPayment = (function () {
     if (x.refresh_token) state.identityRefreshToken = x.refresh_token;
     if (x.customer_id) state.identityCustomerId = x.customer_id;
     if (x.phone_e164) state.identityPhone = x.phone_e164;
+    state.identityAccessExpiresAt = identityAccessExpiryFrom_(x);
+    identityAccessValidated_ = true;
     persistIdentitySession();
     if (changed) forgetCheckoutDrafts_();
     if (changed && isIdentitySignedIn()) {
@@ -15831,6 +15904,225 @@ window.ArabistaPayment = (function () {
 
   function isIdentitySignedIn() {
     return !!(state.identityAccessToken && state.identityCustomerId);
+  }
+
+  var identitySilentRefreshSeq_ = 0;
+  var identityRefreshInFlight_ = false;
+  var identityRefreshWaiters_ = [];
+  var identityRefreshForce_ = false;
+  var identityEnsureInFlight_ = false;
+  var identityEnsureWaiters_ = [];
+  var identityAccessValidated_ = false;
+  var identityRefreshTabId_ = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  var IDENTITY_REFRESH_LOCK_KEY_ = IDENTITY_SESSION_KEY + ':refresh-lock';
+  var IDENTITY_ACCESS_SKEW_MS_ = 60000;
+
+  function identityAccessExpiryFrom_(x) {
+    var ttl = Number(x && x.expires_in);
+    if (!Number.isFinite(ttl) || ttl <= 0) ttl = 3600;
+    return Date.now() + ttl * 1000;
+  }
+
+  function identityAccessFresh_() {
+    var exp = Number(state.identityAccessExpiresAt || 0);
+    if (exp) return Date.now() < (exp - IDENTITY_ACCESS_SKEW_MS_);
+    return identityAccessValidated_ === true;
+  }
+
+  function identityResponseCurrent_(token, customerId, refreshSeq) {
+    if (!isIdentitySignedIn()) return false;
+    if (String(customerId || '') !== String(state.identityCustomerId || '')) return false;
+    if (token === state.identityAccessToken) return true;
+    return refreshSeq !== identitySilentRefreshSeq_;
+  }
+
+  function readStoredIdentitySession_() {
+    try {
+      var store = identitySessionStore_();
+      var raw = store ? store.getItem(IDENTITY_SESSION_KEY) : null;
+      if (!raw) return null;
+      var saved = JSON.parse(raw);
+      return saved && saved.access_token ? saved : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function adoptStoredIdentitySession_() {
+    var saved = readStoredIdentitySession_();
+    if (!saved) return false;
+    if (saved.customer_id && state.identityCustomerId
+        && String(saved.customer_id) !== String(state.identityCustomerId)) return false;
+    var changed = String(saved.access_token) !== String(state.identityAccessToken || '');
+    state.identityAccessToken = String(saved.access_token);
+    if (saved.refresh_token) state.identityRefreshToken = String(saved.refresh_token);
+    if (saved.customer_id) state.identityCustomerId = String(saved.customer_id);
+    if (saved.phone_e164) state.identityPhone = String(saved.phone_e164);
+    if (saved.access_expires_at) state.identityAccessExpiresAt = Number(saved.access_expires_at) || 0;
+    if (changed) {
+      identitySilentRefreshSeq_ += 1;
+      identityAccessValidated_ = false;
+    }
+    return changed;
+  }
+
+  function applySilentIdentityRefresh_(x) {
+    if (!(x && x.ok && x.access_token)) return false;
+    state.identityAccessToken = String(x.access_token);
+    if (x.refresh_token) state.identityRefreshToken = String(x.refresh_token);
+    state.identityAccessExpiresAt = identityAccessExpiryFrom_(x);
+    identitySilentRefreshSeq_ += 1;
+    identityAccessValidated_ = true;
+    persistIdentitySession();
+    return true;
+  }
+
+  function finishIdentityRefreshWaiters_(ok) {
+    var waiters = identityRefreshWaiters_;
+    identityRefreshWaiters_ = [];
+    identityRefreshInFlight_ = false;
+    identityRefreshForce_ = false;
+    waiters.forEach(function (fn) {
+      try { fn(!!ok); } catch (waiterErr) { /* ignore */ }
+    });
+  }
+
+  function readIdentityRefreshLock_() {
+    try {
+      return JSON.parse(localStorage.getItem(IDENTITY_REFRESH_LOCK_KEY_) || 'null');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeIdentityRefreshLock_() {
+    try {
+      localStorage.setItem(IDENTITY_REFRESH_LOCK_KEY_, JSON.stringify({
+        owner: identityRefreshTabId_,
+        until: Date.now() + 15000
+      }));
+      var lock = readIdentityRefreshLock_();
+      return !!(lock && lock.owner === identityRefreshTabId_);
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function clearIdentityRefreshLock_() {
+    try {
+      var lock = readIdentityRefreshLock_();
+      if (!lock || lock.owner === identityRefreshTabId_) localStorage.removeItem(IDENTITY_REFRESH_LOCK_KEY_);
+    } catch (e) { /* ignore */ }
+  }
+
+  function expireIdentitySessionLocally_() {
+    if (!isIdentitySignedIn() && !state.identityAccessToken) return;
+    clearIdentitySession();
+    if (typeof renderProfile === 'function') renderProfile();
+    ooSyncShell_();
+    ooRenderOrders_();
+  }
+
+  function refreshIdentitySession_(done, force) {
+    identityRefreshWaiters_.push(typeof done === 'function' ? done : function () {});
+    if (force) identityRefreshForce_ = true;
+    if (identityRefreshInFlight_) return;
+    identityRefreshInFlight_ = true;
+    var startedToken = state.identityAccessToken;
+
+    function succeedFromStore_() {
+      adoptStoredIdentitySession_();
+      if (!isIdentitySignedIn()) return false;
+      if (state.identityAccessToken !== startedToken && identityAccessFresh_()) return true;
+      return !identityRefreshForce_ && identityAccessFresh_();
+    }
+
+    function attempt(tries) {
+      if (succeedFromStore_()) {
+        clearIdentityRefreshLock_();
+        finishIdentityRefreshWaiters_(true);
+        return;
+      }
+      if (!state.identityRefreshToken) {
+        expireIdentitySessionLocally_();
+        finishIdentityRefreshWaiters_(false);
+        return;
+      }
+      var lock = readIdentityRefreshLock_();
+      if (lock && lock.until > Date.now() && lock.owner !== identityRefreshTabId_ && tries < 40) {
+        window.setTimeout(function () { attempt(tries + 1); }, 150);
+        return;
+      }
+      writeIdentityRefreshLock_();
+      callTransport_('arabistaDevCustomerIdentityRefreshSessionV245', {
+        refresh_token: state.identityRefreshToken
+      }, function (x) {
+        clearIdentityRefreshLock_();
+        if (applySilentIdentityRefresh_(x)) {
+          finishIdentityRefreshWaiters_(true);
+          return;
+        }
+        if (succeedFromStore_()) {
+          finishIdentityRefreshWaiters_(true);
+          return;
+        }
+        expireIdentitySessionLocally_();
+        finishIdentityRefreshWaiters_(false);
+      }, function () {
+        clearIdentityRefreshLock_();
+        if (succeedFromStore_()) {
+          finishIdentityRefreshWaiters_(true);
+          return;
+        }
+        finishIdentityRefreshWaiters_(false);
+      });
+    }
+
+    attempt(0);
+  }
+
+  function finishIdentityEnsureWaiters_(ok) {
+    var waiters = identityEnsureWaiters_;
+    identityEnsureWaiters_ = [];
+    identityEnsureInFlight_ = false;
+    waiters.forEach(function (fn) {
+      try { fn(!!ok); } catch (waiterErr) { /* ignore */ }
+    });
+  }
+
+  function ensureIdentityAccess_(done) {
+    identityEnsureWaiters_.push(typeof done === 'function' ? done : function () {});
+    if (identityEnsureInFlight_) return;
+    identityEnsureInFlight_ = true;
+    adoptStoredIdentitySession_();
+    if (!isIdentitySignedIn()) {
+      finishIdentityEnsureWaiters_(false);
+      return;
+    }
+    if (identityAccessFresh_()) {
+      finishIdentityEnsureWaiters_(true);
+      return;
+    }
+    if (!state.identityAccessExpiresAt) {
+      callTransport_('arabistaDevCustomerIdentityValidateSessionV245', {
+        access_token: state.identityAccessToken
+      }, function (x) {
+        if (x && x.ok && x.signed_in) {
+          identityAccessValidated_ = true;
+          finishIdentityEnsureWaiters_(true);
+          return;
+        }
+        if (identitySessionFailure_(x) || (x && x.signed_in === false)) {
+          refreshIdentitySession_(function (ok) { finishIdentityEnsureWaiters_(ok); });
+          return;
+        }
+        finishIdentityEnsureWaiters_(true);
+      }, function () {
+        finishIdentityEnsureWaiters_(isIdentitySignedIn());
+      });
+      return;
+    }
+    refreshIdentitySession_(function (ok) { finishIdentityEnsureWaiters_(ok); });
   }
 
   /* Local carts are separated by signed-in customer or unsigned browser. */
@@ -20534,6 +20826,7 @@ function closeShopDetail() {
   function loadIdentityProfile(force) {
     if (!isIdentitySignedIn()) return;
     var now = Date.now(), token = state.identityAccessToken, customerId = state.identityCustomerId;
+    var refreshSeq = identitySilentRefreshSeq_;
     if (!force && ownerProfileFetchedAt_
         && ownerProfileFetchedCustomer_ === customerId
         && ownerProfileFetchedToken_ === token
@@ -20550,8 +20843,7 @@ function closeShopDetail() {
     function finished(x) {
       if (requestSeq !== ownerProfileRequestSeq_) return;
       ownerProfileLoading_ = false;
-      if (!isIdentitySignedIn() || token !== state.identityAccessToken
-          || customerId !== state.identityCustomerId) return;
+      if (!identityResponseCurrent_(token, customerId, refreshSeq)) return;
       if (ownerProfileRefreshQueued_) {
         ownerProfileRefreshQueued_ = false;
         loadIdentityProfile(true);
@@ -24717,29 +25009,37 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
 
   function startBackendModules() {
     markPerf('bridge_ready');
-    v258.boot();
-    if (typeof c7hShop !== 'undefined' && c7hShop) c7hShop.boot();
-    // Reconcile once the authenticated, allowlisted DEV transport is mounted.
-    // Never infer Paid from the redirect or attempt a second checkout.
-    if (window.__ARABISTA_V251_SANDBOX_CHECKOUT__ === true) {
-      try {
-        var returnParams = new URLSearchParams(location.search || '');
-        if (returnParams.get('doku_return') === '1' || returnParams.get('doku_return') === 'true')
-          v251ReconcileAfterReturn_();
-      } catch (returnParseErr) { /* no redirect proof */ }
+    function continueBoot_() {
+      v258.boot();
+      if (typeof c7hShop !== 'undefined' && c7hShop) c7hShop.boot();
+      // Reconcile once the authenticated, allowlisted DEV transport is mounted.
+      // Never infer Paid from the redirect or attempt a second checkout.
+      if (window.__ARABISTA_V251_SANDBOX_CHECKOUT__ === true) {
+        try {
+          var returnParams = new URLSearchParams(location.search || '');
+          if (returnParams.get('doku_return') === '1' || returnParams.get('doku_return') === 'true')
+            v251ReconcileAfterReturn_();
+        } catch (returnParseErr) { /* no redirect proof */ }
+      }
+      // Shop loads once; Discover remains idle until its tab is visible.
+      if (tabId === 'discover') loadFeed();
+      if (isIdentitySignedIn()) loadIdentityProfile(false);
+      resumeOrdersAfterTransport_();
+      load();
+      // Staff Product Sheet preview resolves only after transport is ready.
+      if (staffPreviewBootState_.pending || readProductPreviewMeta_()) {
+        bootStaffProductPreview_();
+      }
+      // Nonessential capabilities after transport is callable.
+      window.setTimeout(function () {
+        try { loadJourneyCapabilities(); } catch (e) {}
+      }, 0);
     }
-    // Shop loads once; Discover remains idle until its tab is visible.
-    if (tabId === 'discover') loadFeed();
-    resumeOrdersAfterTransport_();
-    load();
-    // Staff Product Sheet preview resolves only after transport is ready.
-    if (staffPreviewBootState_.pending || readProductPreviewMeta_()) {
-      bootStaffProductPreview_();
+    if (isIdentitySignedIn()) {
+      ensureIdentityAccess_(function () { continueBoot_(); });
+      return;
     }
-    // Nonessential capabilities after transport is callable.
-    window.setTimeout(function () {
-      try { loadJourneyCapabilities(); } catch (e) {}
-    }, 0);
+    continueBoot_();
   }
 
   function bootPagesBridgeIfNeeded() {
@@ -28306,10 +28606,11 @@ var c7rProfile=(function(){
       return new Promise(function (resolve) {
         if (!isIdentitySignedIn()) { resolve({ ok: false, reason: 'sign_in_required', sign_in_required: true }); return; }
         var token = state.identityAccessToken, cid = state.identityCustomerId;
+        var refreshSeq = identitySilentRefreshSeq_;
         var payload = { access_token: token, op: op, args: args || {} };
         if (encodeURIComponent(JSON.stringify(payload)).length > URL_BUDGET) { resolve({ ok: false, reason: 'message_too_long_for_link' }); return; }
         function done(x) {
-          if (token !== state.identityAccessToken || cid !== state.identityCustomerId) { resolve({ ok: false, reason: 'identity_changed' }); return; }
+          if (!identityResponseCurrent_(token, cid, refreshSeq)) { resolve({ ok: false, reason: 'identity_changed' }); return; }
           resolve(x || { ok: false, transport: true, reason: 'empty_response' });
         }
         call(RPC, payload, done, function (x) { done(Object.assign({ transport: true }, x || { ok: false })); });
