@@ -444,5 +444,27 @@ function parseSpeech(raw){
 </script><script id="host-ui">
 (()=>{const $=id=>document.getElementById(id);let C=window.ArabistaProductConfig,config=null,session=null,timer=null;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;try{if(C)config=C.withSixtyInchSet3('W06',profiles);}catch(e){}function status(s){$('status').textContent=s;}function show(state,label,size,set,details){$('result').dataset.state=state;$('eyebrow').textContent=label;$('size').textContent=size;$('set').textContent=set;$('measures').textContent=details;}function empty(){show('empty','CADANGAN SAIZ','—','Sedia untuk semak','Tinggi & berat');}function calculate(){let h=$('height').value.trim(),w=$('weight').value.trim().replace(',','.');if(!config||!C||typeof C.recommendByChartW06!=='function'){show('manual','KALKULATOR','Tidak tersedia','Muat semula halaman','');return;}const r=C.recommendByChartW06(config,h,w),measure=h+' cm · '+w+' kg';if(r.ok){show('ok','CADANGAN SAIZ',r.size,'Set '+r.set.slice(1)+' · '+r.lengthIn+'”',measure);return;}let reason={'height-whole-cm-required':'Masukkan tinggi dalam cm bulat.','height-out-of-range':'Tinggi mestilah 150–175 cm.','weight-invalid':'Masukkan berat yang sah.','weight-out-of-range':'Berat melebihi 95 kg.'}[r.reason];if(reason){show('manual','SEMAK UKURAN','—',reason,'');return;}if(r.reason==='base-size-not-height-eligible'){show('manual','SEMAK MANUAL','Saiz '+r.baseSize,'Tiada set yang sepadan',measure+' · Rujuk carta saiz');return;}show('manual','SEMAK MANUAL','—','Rujuk carta saiz',measure);}
 function micUI(on){$('mic').setAttribute('aria-pressed',String(on));$('micTitle').textContent=on?'Sedang mendengar…':'Tekan & cakap';$('micHint').textContent=on?'Sebut tinggi dan berat':'“Tinggi satu enam lapan, berat enam kosong”';}function finish(s,abort=false){if(session!==s)return;session=null;clearTimeout(timer);micUI(false);if(abort){try{s.abort();}catch(e){}}}function cancel(){if(session)finish(session,true);}function start(){if(session){cancel();status('Mikrofon dihentikan.');return;}if(!SR||!config){status('Gunakan masukan manual.');return;}let s;try{s=new SR();s.lang='ms-MY';s.continuous=false;s.interimResults=false;s.maxAlternatives=1;}catch(e){status('Mikrofon tidak tersedia. Gunakan masukan manual.');return;}session=s;$('height').value='';$('weight').value='';empty();micUI(true);status('Bercakap selepas mikrofon bersedia.');s.onstart=()=>{if(session===s)status('Mendengar…');};s.onresult=e=>{if(session!==s)return;let raw=Array.from(e.results).filter(x=>x.isFinal).map(x=>x[0].transcript).join(' ');if(!raw)return;finish(s,true);let v=parseSpeech(raw);if(!v){status('Tidak jelas: “'+raw+'”. Cuba lagi atau isi manual.');return;}$('height').value=v.height;$('weight').value=v.weight;status('Didengar: '+v.height+' cm, '+v.weight+' kg · semak angka');calculate();};s.onerror=e=>{if(session!==s)return;finish(s,true);status(['not-allowed','service-not-allowed'].includes(e.error)?'Benarkan mikrofon dalam tetapan pelayar atau isi manual.':'Suara tidak dapat dikesan. Cuba lagi atau isi manual.');};s.onend=()=>{if(session!==s)return;finish(s);status('Tiada bacaan lengkap. Cuba lagi atau isi manual.');};try{s.start();timer=setTimeout(()=>{if(session===s){finish(s,true);status('Masa mendengar tamat. Cuba lagi.');}},12000);}catch(e){finish(s,true);status('Mikrofon gagal dibuka. Gunakan masukan manual.');}}
-$('mic').addEventListener('click',start);$('form').addEventListener('submit',e=>{e.preventDefault();cancel();status('');calculate();});for(let id of ['height','weight'])$(id).addEventListener('input',()=>{cancel();empty();status('Tekan Semak saiz untuk mengira.');});$('reset').addEventListener('click',()=>{cancel();$('height').value=$('weight').value='';empty();status('Sedia untuk semak semula.');});window.addEventListener('pagehide',cancel);if(!SR){$('mic').disabled=true;status('Pelayar ini tidak menyokong suara. Gunakan masukan manual.');}if(!config){$('mic').disabled=true;status('Kalkulator belum dimuatkan. Muat semula halaman.');}})();
+$('mic').addEventListener('click',start);$('form').addEventListener('submit',e=>{e.preventDefault();cancel();status('');calculate();});
+const height=$('height'),weight=$('weight');
+function manualInput(e){
+  cancel();
+  const h=height.value.trim(),w=weight.value.trim();
+  const heightReady=/^\d{3}$/.test(h);
+  const pendingHundreds=/^1\d$/.test(w);
+  if(!e.isComposing&&e.target===height&&heightReady){
+    weight.focus();
+    weight.select();
+  }
+  // Wait for 100–199 kg without briefly recommending a size for 10–19 kg.
+  if(!e.isComposing&&heightReady&&!pendingHundreds&&/^\d{2,3}(?:[.,]\d+)?$/.test(w)){
+    status('');
+    calculate();
+    return;
+  }
+  empty();
+  status(pendingHundreds?'Teruskan menaip atau tekan Semak saiz untuk '+w+' kg.':'');
+}
+height.addEventListener('input',manualInput);
+weight.addEventListener('input',manualInput);
+$('reset').addEventListener('click',()=>{cancel();$('height').value=$('weight').value='';empty();status('Sedia untuk semak semula.');});window.addEventListener('pagehide',cancel);if(!SR){$('mic').disabled=true;status('Pelayar ini tidak menyokong suara. Gunakan masukan manual.');}if(!config){$('mic').disabled=true;status('Kalkulator belum dimuatkan. Muat semula halaman.');}})();
 </script></body></html>
