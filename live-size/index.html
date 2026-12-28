@@ -12,7 +12,7 @@
 .hands[aria-pressed=true] i:before{transform:translateX(18px)}
 .hands:disabled{opacity:.55;cursor:default}
 @media(prefers-reduced-motion:no-preference){.hands i:before{transition:transform .16s ease}}
-</style></head><body><main><header><span class="brand">ARABISTA</span><span class="tag">LIVE · W06</span></header><section class="intro"><h1>Semak saiz</h1><p>Sebut tinggi dan berat dalam satu ayat.</p></section><section id="result" class="result" aria-live="polite" aria-atomic="true" data-state="empty"><div id="eyebrow" class="eyebrow">CADANGAN SAIZ</div><div id="size" class="size">—</div><div id="set" class="set">Sedia untuk semak</div><div id="measures" class="measures">Tinggi &amp; berat</div></section><button id="mic" class="mic" type="button" aria-pressed="false"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" aria-hidden="true"><rect x="17" y="5" width="14" height="25" rx="7"/><path d="M11 24v2a13 13 0 0 0 26 0v-2M24 39v5m-8 0h16"/></svg><span><strong id="micTitle">Tekan &amp; cakap</strong><small id="micHint">“Tinggi satu enam lapan, berat enam kosong”</small></span></button><p id="status" class="status" role="status">Mikrofon hanya aktif apabila ditekan.</p><button id="hands" type="button" class="hands" aria-pressed="false" aria-labelledby="handsLabel" aria-describedby="handsNote"><span><strong id="handsLabel">Mod bebas tangan</strong><small id="handsNote">“Check saiz, tinggi 168, berat 60”<br>Mikrofon sentiasa aktif dalam mod ini. Pelayar mungkin menghantar audio ke pelayan suara.</small></span><i aria-hidden="true"></i></button><form id="form" class="form" novalidate><p class="manualhead">Atau masukkan secara manual</p><div class="fields"><label>Tinggi<div class="inputwrap"><input id="height" inputmode="numeric" enterkeyhint="next" autocomplete="off" placeholder="168" maxlength="3" aria-label="Tinggi dalam sentimeter"><span class="unit">cm</span></div></label><label>Berat<div class="inputwrap"><input id="weight" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="60" maxlength="8" aria-label="Berat dalam kilogram"><span class="unit">kg</span></div></label></div><div class="actions"><button class="calc" type="submit">Semak saiz</button><button class="reset" id="reset" type="button">Reset</button></div></form><footer>W06 · Panduan saiz, bukan jaminan kesesuaian.</footer></main>
+</style></head><body><main><header><span class="brand">ARABISTA</span><span class="tag">LIVE · W06</span></header><section class="intro"><h1>Semak saiz</h1><p>Sebut tinggi dan berat dalam satu ayat.</p></section><section id="result" class="result" aria-live="polite" aria-atomic="true" data-state="empty"><div id="eyebrow" class="eyebrow">CADANGAN SAIZ</div><div id="size" class="size">—</div><div id="set" class="set">Sedia untuk semak</div><div id="measures" class="measures">Tinggi &amp; berat</div></section><button id="mic" class="mic" type="button" aria-pressed="false"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" aria-hidden="true"><rect x="17" y="5" width="14" height="25" rx="7"/><path d="M11 24v2a13 13 0 0 0 26 0v-2M24 39v5m-8 0h16"/></svg><span><strong id="micTitle">Tekan &amp; cakap</strong><small id="micHint">“Tinggi satu enam lapan, berat enam kosong”</small></span></button><p id="status" class="status" role="status">Mikrofon hanya aktif apabila ditekan.</p><button id="hands" type="button" class="hands" aria-pressed="false" aria-labelledby="handsLabel" aria-describedby="handsNote"><span><strong id="handsLabel">Mod bebas tangan</strong><small id="handsNote">Sebut “Tinggi 168, berat 60” tanpa kata kunci.<br>Mikrofon sentiasa aktif dalam mod ini. Pelayar mungkin menghantar audio ke pelayan suara.</small></span><i aria-hidden="true"></i></button><form id="form" class="form" novalidate><p class="manualhead">Atau masukkan secara manual</p><div class="fields"><label>Tinggi<div class="inputwrap"><input id="height" inputmode="numeric" enterkeyhint="next" autocomplete="off" placeholder="168" maxlength="3" aria-label="Tinggi dalam sentimeter"><span class="unit">cm</span></div></label><label>Berat<div class="inputwrap"><input id="weight" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="60" maxlength="8" aria-label="Berat dalam kilogram"><span class="unit">kg</span></div></label></div><div class="actions"><button class="calc" type="submit">Semak saiz</button><button class="reset" id="reset" type="button">Reset</button></div></form><footer>W06 · Panduan saiz, bukan jaminan kesesuaian.</footer></main>
 <!-- Exact public sizing engine d9ba2ce07f4e07eec9a504ace066b8891801fdd2, pinned approved chart cce1a898d972aa84c61be75d36cb7ec0c35a744b. No commerce or Sheets calls. -->
 <script>/* Shared, pure product options and fit rules. No network, credentials or writes.
  * This module is also shipped to the dashboard and staging storefront. */
@@ -483,19 +483,24 @@ s.onresult=e=>{
   if(!v){status('Tidak jelas: “'+raw+'”. Cuba lagi atau isi manual.');return;}$('height').value=v.height;$('weight').value=v.weight;status('Didengar: '+v.height+' cm, '+v.weight+' kg · semak angka');calculate();};s.onerror=e=>{if(session!==s)return;finish(s,true);status(['not-allowed','service-not-allowed'].includes(e.error)?'Benarkan mikrofon dalam tetapan pelayar atau isi manual.':'Suara tidak dapat dikesan. Cuba lagi atau isi manual.');};s.onend=()=>{if(session!==s)return;finish(s);status('Tiada bacaan lengkap. Cuba lagi atau isi manual.');};try{s.start();timer=setTimeout(()=>{if(session===s){finish(s,true);status('Masa mendengar tamat. Cuba lagi.');}},12000);}catch(e){finish(s,true);status('Mikrofon gagal dibuka. Gunakan masukan manual.');}}
 $('mic').addEventListener('click',start);$('form').addEventListener('submit',e=>{e.preventDefault();cancel();status('');calculate();});
 const height=$('height'),weight=$('weight');
-// Keep a single recognition stream for the trigger and the measurements.
+// One active recognizer at a time. A completed pair always starts a fresh cycle.
 const hands=$('hands');
 let live=null;
-const ready='Sedia · Sebut “Check saiz, tinggi 168, berat 60”';
+const ready='Sedia · Sebut “Tinggi 168, berat 60”';
+function releaseRecognizer(l){
+  clearTimeout(l.watchdog);
+  clearTimeout(l.finalize);
+  const s=l.s;
+  l.s=null; // Ignore late end/error events, including those raised by abort().
+  if(s){try{s.abort();}catch(e){}}
+}
 function stopLive(message){
   const l=live;
   if(!l)return;
   live=null;
   clearTimeout(l.restart);
   clearTimeout(l.expiry);
-  clearTimeout(l.finalize);
-  clearTimeout(l.watchdog);
-  if(l.s){try{l.s.abort();}catch(e){}}
+  releaseRecognizer(l);
   if(l.lock)l.lock.release().catch(()=>{});
   hands.setAttribute('aria-pressed','false');
   micUI(false);
@@ -516,72 +521,81 @@ function listenLive(l){
   l.s=s;
   const current=()=>live===l&&l.s===s;
   const started=Date.now();
-  let stopping=false;
-  function reconnect(error){
+  let stopping=false,heard=false;
+  function restart(reason){
     if(!current())return;
-    l.s=null;
-    clearTimeout(l.finalize);
-    clearTimeout(l.watchdog);
-    if(error){try{s.abort();}catch(e){}}
-    if(error&&error!=='no-speech'&&error!=='network'&&error!=='aborted'){
-      stopLive(['not-allowed','service-not-allowed'].includes(error)?
-        'Benarkan mikrofon dalam tetapan pelayar atau isi manual.':retryMessage);
+    releaseRecognizer(l);
+    if(['not-allowed','service-not-allowed'].includes(reason)){
+      stopLive('Benarkan mikrofon dalam tetapan pelayar atau isi manual.');
       return;
     }
-    const failed=error==='network'||(!stopping&&Date.now()-started<1200);
-    l.failures=failed?l.failures+1:0;
-    if(l.failures>=4){stopLive(retryMessage);return;}
-    status('Menyambung semula mikrofon…');
-    l.restart=setTimeout(()=>listenLive(l),l.failures?400*2**l.failures:200);
+    if(reason==='language-not-supported'||reason==='bad-grammar'){
+      stopLive(retryMessage);
+      return;
+    }
+    // Back off on service failures. A normal silence or result is not a failure.
+    const failed=reason==='network'||reason==='audio-capture'||reason==='start'||
+      (!heard&&Date.now()-started<1200);
+    l.failures=failed?Math.min(5,l.failures+1):0;
+    if(l.failures>=4&&reason==='start'){stopLive(retryMessage);return;}
+    if(reason!=='result')status('Menyambung semula mikrofon…');
+    l.restart=setTimeout(()=>listenLive(l),failed?250*2**l.failures:180);
+  }
+  function guard(ms){
+    clearTimeout(l.watchdog);
+    l.watchdog=setTimeout(()=>restart('timeout'),ms);
   }
   s.onstart=()=>{
     if(!current())return;
-    clearTimeout(l.watchdog);
+    guard(30000);
     status(l.pending||ready);
   };
-  s.onerror=e=>reconnect(e.error);
-  s.onend=()=>reconnect();
+  s.onerror=e=>restart(e.error);
+  s.onend=()=>restart('end');
+  s.onaudioend=()=>{if(current())guard(2200);};
+  s.onspeechstart=()=>{if(current()&&!stopping)guard(30000);};
   s.onresult=e=>{
     if(!current())return;
+    heard=true;
     clearTimeout(l.finalize);
-    l.failures=0;
+    if(!stopping)guard(30000);
     const final=[],partial=[];
-    // Earlier final rows are repeated in every continuous recognition event.
     for(let i=e.resultIndex||0;i<e.results.length;i++){
       const row=e.results[i];
       (row.isFinal?final:partial).push(row[0].transcript);
     }
-    if(final.length)readCommand(l,final.join(' '),true);
-    // Never display partial measurements. Ask for a final result if the
-    // recognizer keeps listening after a complete sentence.
-    if(!stopping&&partial.length&&readCommand(l,partial.join(' '),false)){
+    if(final.length&&readPair(l,final.join(' '),true)){
+      restart('result');
+      return;
+    }
+    // Some phones wait indefinitely for silence during a live broadcast.
+    // Only final transcripts may update the two fields and the result.
+    if(!stopping&&partial.length&&readPair(l,partial.join(' '),false)){
       l.finalize=setTimeout(()=>{
         if(!current())return;
         stopping=true;
-        // Recover if a mobile browser never emits end after stop().
-        clearTimeout(l.watchdog);
-        l.watchdog=setTimeout(()=>reconnect('aborted'),4000);
-        try{s.stop();}catch(e){reconnect('aborted');}
-      },650);
+        guard(2200);
+        try{s.stop();}catch(e){restart('aborted');}
+      },550);
     }
   };
-  l.watchdog=setTimeout(()=>{if(current())stopLive(retryMessage);},15000);
-  try{s.start();}catch(e){reconnect('aborted');}
-}
-function readCommand(l,text,final){
-  const raw=(l.buffer+' '+text).trim();
-  const triggers=[...raw.matchAll(/\b(?:check|cek|chek|cheque)[\s,.:!?-]*(?:saiz|size|sais)\b/gi)];
-  const wake=triggers[triggers.length-1];
-  if(!wake){
-    // Retain only a possible split wake phrase, never ordinary conversation.
-    if(final){
-      l.buffer=/\b(?:check|cek|chek|cheque)[,.!?]*$/i.exec(raw)?.[0]||'';
-      clearTimeout(l.expiry);
-      if(l.buffer)l.expiry=setTimeout(()=>{l.buffer='';},2500);
-    }
-    return false;
+  guard(15000);
+  try{s.start();}catch(e){
+    if(e.name==='NotAllowedError'||e.name==='SecurityError')restart('not-allowed');
+    else restart('start');
   }
-  const body=raw.slice(wake.index+wake[0].length).replace(/^[\s,.:!?-]+/,'').trim();
+}
+function readPair(l,text,final){
+  // Keep only the latest labelled pair. Ignore preceding conversation, including
+  // the old optional "Check saiz" prefix, and never infer a pair from bare numbers.
+  const raw=(l.buffer+' '+text).trim().toLowerCase()
+    .replace(/\bketinggian\b/g,'tinggi').replace(/\bberat\s+badan\b/g,'berat')
+    .replace(/\b(tinggi|berat)\s+(?:saya|dia)\b/g,'$1');
+  const labels=[...raw.matchAll(/\b(tinggi|berat)\b/g)];
+  if(!labels.length)return false;
+  const last=labels[labels.length-1],prev=labels[labels.length-2];
+  const first=prev&&prev[1]!==last[1]?prev:last;
+  const body=raw.slice(first.index).replace(/(?:[\s,]+(?:ya|ye|kak|sis|ok|okay|tolong|berapa|saiz|size|dia|apa|ni|tu))+[.!?]*$/i,'');
   const v=parseSpeech(body);
   const complete=v&&/^\d{3}$/.test(v.height)&&/^(?:[2-9]\d|1\d\d)(?:\.\d+)?$/.test(v.weight);
   if(!final)return !!complete&&!/(?:\bpuluh|[.,])$/i.test(body);
@@ -592,22 +606,26 @@ function readCommand(l,text,final){
     height.value=v.height;
     weight.value=v.weight;
     calculate();
-    status('Didengar: '+v.height+' cm, '+v.weight+' kg · Sedia untuk “Check saiz”');
-    return;
+    status('Didengar: '+v.height+' cm, '+v.weight+' kg');
+    return true;
   }
-  height.value=weight.value='';
-  empty();
-  // Allow a short split across final rows or a browser recognition restart.
-  if(body.length<=120){
-    l.buffer='check saiz '+body;
-    l.pending='Mendengar tinggi dan berat…';
+  // Bound split readings to a short window. Never borrow a field from the last result.
+  const fragment=body.length<=120&&body.split(/[\d\s,.:;!?]+/).every(word=>
+    !word||Object.prototype.hasOwnProperty.call(digits,word)||
+    /^(tinggi|berat|badan|seratus|ratus|puluh|belas|sepuluh|sebelas|titik|koma|perpuluhan|point|dan|and|dengan|cm|kg|kilo|kilogram|sentimeter|centimeter)$/.test(word));
+  if(fragment){
+    l.buffer=body;
+    l.pending='Mendengar · Lengkapkan tinggi dan berat';
+    height.value=weight.value='';
+    empty();
     status(l.pending);
     l.expiry=setTimeout(()=>{
       l.buffer='';
       l.pending='';
-      if(live===l)status('Bacaan tidak lengkap. Ulang dari “Check saiz”.');
-    },7000);
-  }else status('Ulang dari “Check saiz”.');
+      if(live===l&&l.s)status(ready);
+    },4500);
+  }else status(ready);
+  return false;
 }
 hands.disabled=!SR||!config;
 hands.addEventListener('click',()=>{
