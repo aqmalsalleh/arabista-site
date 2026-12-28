@@ -61,6 +61,23 @@ button:disabled{opacity:.5;cursor:not-allowed}
   #hands[aria-pressed=true] svg{animation:pulse 1.6s ease-in-out infinite}
   @keyframes pulse{50%{opacity:.55}}
 }
+/* A compact live caption below the controls. No audio analyser or animation loop. */
+.cue{margin-top:12px;padding:10px 14px;border-radius:14px;background:#e9eee8;color:var(--green);contain:layout paint}
+.cueHead{display:flex;justify-content:center;align-items:center;gap:8px;font-size:13px;font-weight:650}
+.wave{display:flex;align-items:center;gap:3px;height:18px}
+.wave i{height:9px;width:3px;border-radius:3px;background:currentColor}
+.wave i:nth-child(2){height:17px}
+.wave i:nth-child(3){height:12px}
+.cue[data-state="ready"]{padding:3px;background:none;color:var(--muted)}
+.cue[data-state="ready"] .wave{width:7px;height:7px;background:#408161;border-radius:50%}
+.cue[data-state="ready"] i{display:none}
+#caption:not(:empty){margin-top:4px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-align:center;font-size:16px;font-weight:550;line-height:1.32}
+@media(prefers-reduced-motion:no-preference){
+  .cue[data-state="hearing"] i{animation:speech .55s ease-in-out infinite alternate}
+  .cue[data-state="hearing"] i:nth-child(2){animation-delay:-.32s}
+  .cue[data-state="hearing"] i:nth-child(3){animation-delay:-.15s}
+  @keyframes speech{to{transform:scaleY(.34)}}
+}
 </style>
 </head>
 <body>
@@ -92,6 +109,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
       Bebas tangan
     </button>
     <span class="sr-only" id="handsNote">Mikrofon kekal aktif. Pelayar mungkin menghantar audio ke pelayan suara.</span>
+  </div>
+  <div class="cue" id="cue" hidden>
+    <div class="cueHead"><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span><span id="cueLabel"></span></div>
+    <div id="caption" aria-live="off"></div>
   </div>
   <p id="status" class="status" role="status"></p>
 </main>
@@ -538,29 +559,56 @@ function parseSpeech(raw){
   $('status').className=quiet?'status sr-only':'status';
   $('status').textContent=s;
 }function show(state,label,size,set,details){$('result').dataset.state=state;$('eyebrow').textContent=label;$('size').textContent=size;$('set').textContent=set;$('measures').textContent=details;}function empty(){show('empty','CADANGAN SAIZ','—','','');}function calculate(){let h=$('height').value.trim(),w=$('weight').value.trim().replace(',','.');if(!config||!C||typeof C.recommendByChartW06!=='function'){show('manual','KALKULATOR','Tidak tersedia','Muat semula halaman','');return;}const r=C.recommendByChartW06(config,h,w),measure=h+' cm · '+w+' kg';if(r.ok){show('ok','CADANGAN SAIZ',r.size,'Set '+r.set.slice(1)+' · '+r.lengthIn+'”',measure);return;}let reason={'height-whole-cm-required':'Masukkan tinggi dalam cm bulat.','height-out-of-range':'Tinggi mestilah 150–175 cm.','weight-invalid':'Masukkan berat yang sah.','weight-out-of-range':'Berat melebihi 95 kg.'}[r.reason];if(reason){show('manual','SEMAK UKURAN','—',reason,'');return;}if(r.reason==='base-size-not-height-eligible'){show('manual','SEMAK MANUAL','Saiz '+r.baseSize,'Tiada set yang sepadan',measure+' · Rujuk carta saiz');return;}show('manual','SEMAK MANUAL','—','Rujuk carta saiz',measure);}
+// Reuse the recognizer's events. Never put interim speech in the form or result.
+const cue=$('cue'),cueLabel=$('cueLabel'),caption=$('caption');
+let cueState='',cueText='';
+function feedback(state='',text=''){
+  const line=text.length>64?'…'+text.slice(-63):text;
+  if(cueState!==state){
+    cueState=state;
+    cue.hidden=!state;
+    cue.dataset.state=state;
+    cueLabel.textContent=state==='ready'?'Sedia':state==='hearing'?'Mendengar…':state==='processing'?'Memproses…':'';
+  }
+  if(cueText!==line){
+    cueText=line;
+    caption.textContent=line;
+  }
+}
 function micUI(on){
+  if(!on)feedback();
   $('mic').setAttribute('aria-pressed',String(on));
   $('micTitle').textContent=on?'Henti':'Tekan & cakap';
 }
-function finish(s,abort=false){if(session!==s)return;session=null;clearTimeout(timer);clearTimeout(stopTimer);micUI(false);if(abort){try{s.abort();}catch(e){}}}function cancel(){stopLive();if(session)finish(session,true);}function start(){if(live){stopLive();return;}if(session){cancel();status('');return;}if(!SR||!config){status('Gunakan masukan manual.');return;}let s;try{s=new SR();s.lang='ms-MY';s.continuous=false;s.interimResults=true;s.maxAlternatives=1;}catch(e){status('Mikrofon tidak tersedia. Gunakan masukan manual.');return;}session=s;$('height').value='';$('weight').value='';empty();micUI(true);status('');s.onstart=()=>{if(session===s)status('Mendengar…',true);};
+function finish(s,abort=false){if(session!==s)return;session=null;clearTimeout(timer);clearTimeout(stopTimer);micUI(false);if(abort){try{s.abort();}catch(e){}}}function cancel(){stopLive();if(session)finish(session,true);}function start(){if(live){stopLive();return;}if(session){cancel();status('');return;}if(!SR||!config){status('Gunakan masukan manual.');return;}let s;try{s=new SR();s.lang='ms-MY';s.continuous=false;s.interimResults=true;s.maxAlternatives=1;}catch(e){status('Mikrofon tidak tersedia. Gunakan masukan manual.');return;}session=s;$('height').value='';$('weight').value='';empty();micUI(true);status('');s.onstart=()=>{
+  if(session!==s)return;
+  status('Mendengar…',true);
+  feedback('hearing');
+};
 let stopping=false,complete=false;
 function requestFinal(){
   if(session!==s||stopping||!complete)return;
   stopping=true;
+  feedback('processing',cueText);
   clearTimeout(stopTimer);
   try{s.stop();}catch(e){/* The browser may already be finalising. */}
 }
-s.onspeechend=requestFinal;
+s.onspeechstart=()=>{if(session===s)feedback('hearing');};
+s.onspeechend=()=>{
+  if(session!==s)return;
+  feedback('processing',cueText);
+  requestFinal();
+};
 s.onresult=e=>{
   if(session!==s)return;
   clearTimeout(stopTimer);
   complete=false;
   const rows=Array.from(e.results);
   const raw=rows.map(row=>row[0].transcript).join(' ').trim();
-  if(!raw)return;
+  if(!raw){feedback('hearing');return;}
   const v=parseSpeech(raw);
   if(rows.some(row=>!row.isFinal)){
-    // Use partial speech only to shorten listening. Only final results reach the UI.
+    feedback(stopping?'processing':'hearing',raw);
     complete=!!v&&/^\d{3}$/.test(v.height)&&Number(v.height)>=150&&Number(v.height)<=175&&
       /^[2-9]\d(?:\.\d+)?$/.test(v.weight)&&Number(v.weight)<=95;
     if(complete&&!stopping&&!/(?:\bpuluh|[.,])$/i.test(raw)){
@@ -614,6 +662,7 @@ function listenLive(l){
   function restart(reason){
     if(!current())return;
     releaseRecognizer(l);
+    feedback();
     if(['not-allowed','service-not-allowed'].includes(reason)){
       stopLive('Benarkan mikrofon dalam tetapan pelayar atau isi manual.');
       return;
@@ -637,12 +686,20 @@ function listenLive(l){
   s.onstart=()=>{
     if(!current())return;
     guard(30000);
-    status(l.pending||ready,!l.pending);
+    status(l.pending||ready,true);
+    feedback(l.buffer?'hearing':'ready',l.buffer);
   };
   s.onerror=e=>restart(e.error);
   s.onend=()=>restart('end');
   s.onaudioend=()=>{if(current())guard(2200);};
-  s.onspeechstart=()=>{if(current()&&!stopping)guard(30000);};
+  s.onspeechstart=()=>{
+    if(!current()||stopping)return;
+    guard(30000);
+    feedback('hearing',l.buffer);
+  };
+  s.onspeechend=()=>{
+    if(current()&&cueState==='hearing')feedback('processing',cueText);
+  };
   s.onresult=e=>{
     if(!current())return;
     heard=true;
@@ -659,10 +716,15 @@ function listenLive(l){
     }
     // Some phones wait indefinitely for silence during a live broadcast.
     // Only final transcripts may update the two fields and the result.
-    if(!stopping&&partial.length&&readPair(l,partial.join(' '),false)){
+    const draft=partial.join(' ').trim();
+    if(draft){
+      feedback(stopping?'processing':'hearing',l.buffer?l.buffer+' '+draft:draft);
+    }else feedback(l.buffer?'hearing':'ready',l.buffer);
+    if(!stopping&&partial.length&&readPair(l,draft,false)){
       l.finalize=setTimeout(()=>{
         if(!current())return;
         stopping=true;
+        feedback('processing',cueText);
         guard(2200);
         try{s.stop();}catch(e){restart('aborted');}
       },550);
@@ -707,11 +769,11 @@ function readPair(l,text,final){
     l.pending='Mendengar…';
     height.value=weight.value='';
     empty();
-    status(l.pending);
+    status(l.pending,true);
     l.expiry=setTimeout(()=>{
       l.buffer='';
       l.pending='';
-      if(live===l&&l.s)status(ready,true);
+      if(live===l&&l.s){status(ready,true);feedback('ready');}
     },4500);
   }else status(ready,true);
   return false;
