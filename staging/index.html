@@ -3889,6 +3889,8 @@ body.c7g.c7i-cart :is(.site-header,.site-tabs) button:focus-visible{outline:2px 
 .aj-orders .aj-total{font-size:19px;font-variant-numeric:tabular-nums}
 .aj-orders .aj-actions{margin-top:8px;border-top:1px solid var(--aj-line);padding-top:10px;gap:4px}
 .aj-orders .aj-actions .aj-outline,.aj-orders .aj-actions .aj-primary{font-size:14px;padding-inline:12px}
+.aj7.aj-orders .aj-actions button.aj-view-order{flex:0 0 132px;width:132px;min-height:44px;padding:10px 8px;white-space:nowrap}
+@media(max-width:355px){.aj7.aj-orders .aj-actions button.aj-view-order{flex-basis:120px;width:120px;font-size:13px}}
 .aj7 .aj-name{display:block;font-size:16px;margin:3px 0}
 .aj7 .aj-tone{color:var(--aj-gold)}
 .aj7 .aj-green{color:#36634e}
@@ -13402,6 +13404,7 @@ window.ArabistaCheckout = (function () {
     const {button,glyph}=ui(io),a=action(o);
     const chat=detail?button('outline','Chat','chat',o.key,icon('chat'),'Chat'):glyph('chat','Chat about '+o.number,'chat',o.key);
     const go=detail && (a==='detail'||a==='progress')?null:button(detail||a==='pay'?'primary':'outline',captions[a],a,o.key);
+    if(go&&(a==='detail'||a==='progress'))go.classList.add('aj-view-order');
     return box(detail?'footer':'actions',!detail&&el('strong','total',o.total),!detail&&box('grow'),chat,go);
   }
   function card(io,o,selected){
@@ -14978,6 +14981,7 @@ window.ArabistaPayment = (function () {
       status: status,
       items: name ? [{
         name: name, variant: ooText_(s.variant_label).trim(), qty: null, lineSen: null,
+        skuId: ooText_(s.sku_id || s.first_item_sku_id).trim(), productId: ooText_(s.product_id || s.first_item_product_id).trim(),
         image: ooSafeImage_(s.image_url || s.primary_media_url)
       }] : [],
       totalSen: total != null && isFinite(total) ? total : null,
@@ -15060,7 +15064,8 @@ window.ArabistaPayment = (function () {
         qty: isFinite(qty) && qty >= 0 ? qty : null,
         lineSen: item && item.line_total_sen != null && isFinite(Number(item.line_total_sen)) ? Number(item.line_total_sen)
           : (item && item.unit_price_sen != null && isFinite(qty) ? Number(item.unit_price_sen) * qty : null),
-        image: ooSafeImage_(item && item.image_url)
+        skuId: ooText_(item && item.sku_id).trim(), productId: ooText_(item && item.product_id).trim(),
+        image: ooSafeImage_(item && (item.image_url || item.primary_media_url || item.thumbnail_url))
       };
     });
     var createdIso = ooText_(order.created_at || (prior && prior.createdAt));
@@ -26687,7 +26692,44 @@ function c7jOn(){return typeof c7jCheckout!=='undefined'&&!!c7jCheckout}
       if(c&&t.toUpperCase().indexOf(c)===0&&/^[\s·:–-]/.test(t.slice(c.length))){var r=t.slice(c.length).replace(/^[\s·:–-]+/,'');if(r)t=r}
       return {code:c,name:t};
     }
-    function itemOf(x,extra){var s=split(x.name);return {code:s.code,name:s.name,variant:x.variant||'',extra:extra||0,image:x.image||''}}
+    // Keep the recorded photo first. Resolve missing photos against the loaded catalogue only.
+    function orderPhoto(x){
+      var urls=[];
+      function add(url){if(url&&v248XValidImage(url)&&!urls.includes(url))urls.push(url)}
+      function media(m){
+        if(!m||String(m.media_kind||m.kind||'').toUpperCase()==='VIDEO')return;
+        if(typeof m==='string')add(m);else{add(m.delivery_ref);add(m.delivery_url)}
+      }
+      add(x.image);
+      var list=state.products||[],sid=x.skuId,pid=x.productId;
+      var p=pid&&list.find(function(p){return String(p.product_id)===pid});
+      if(!pid&&sid)p=list.find(function(p){return (p.skus||[]).some(function(s){return String(s.sku_id)===sid})});
+      if(!p&&!pid&&!sid){
+        var title=String(x.orderTitle||x.name||'').trim().toUpperCase(),code=x.code;
+        var hits=list.filter(function(p){return title&&String(p.title||'').trim().toUpperCase()===title});
+        if(!hits.length&&code)hits=list.filter(function(p){return v248XProductCode(p)===code});
+        if(hits.length===1)p=hits[0];
+      }
+      var sku=p&&sid&&(p.skus||[]).find(function(s){return String(s.sku_id)===sid});
+      if(sku&&Array.isArray(p.variant_media)&&p.variant_media.length){
+        var model=c7gModel(p);
+        media(v259ResolveVariationPhoto(model.groups,model.keysOf(sku),[],p.variant_media));
+      }
+      var meta=sid&&state.skuMeta&&state.skuMeta[sid];
+      if(meta&&(!pid||String(meta.product_id)===pid))add(meta.image);
+      if(p){
+        media(p.primary_image);
+        if(Array.isArray(p.images))media(p.images.find(function(m){return m&&String(m.media_kind||m.kind||'').toUpperCase()!=='VIDEO'&&v248XValidImage(m.delivery_ref||m.delivery_url)}));
+      }
+      if(!urls.length)return null;
+      var img=document.createElement('img');img.alt='';img.loading='lazy';img.decoding='async';
+      img.onerror=function(){
+        if(urls.length){img.src=urls.shift();return}
+        img.onerror=null;img.replaceWith(J.icon('bag'));
+      };
+      img.src=urls.shift();return img;
+    }
+    function itemOf(x,extra){var s=split(x.name);return {code:s.code,name:s.name,variant:x.variant||'',extra:extra||0,image:x.image||'',skuId:x.skuId,productId:x.productId,orderTitle:x.name}}
     // Fresh means server-verified for this account (or this purchase grant) within the existing presentation window.
     function fresh(vm,v){return signed()?ooRecentDetail_(vm):(!!v.detail&&ownerOrders_.sessionKey===vm.key&&!!state.grant)}
     // An account order is rebound by the Pay Now tap itself (fresh server read); a grant order must already be the active purchase.
@@ -26786,7 +26828,7 @@ function c7jOn(){return typeof c7jCheckout!=='undefined'&&!!c7jCheckout}
       return {orders:list.map(row),selected:sel?sel.key:null,filter:S.filter,counts:counts,search:searchNode(),empty:empty(),placeholder:ph,detail:d,open:S.open&&!!d};
     }
     var io={
-      act:function(cmd,key,b){act(cmd,key,b)},image:c7xImage,logo:c7xLogo,
+      act:function(cmd,key,b){act(cmd,key,b)},image:orderPhoto,logo:c7xLogo,
       sections:sections,quantity:function(x){return quantity(x)}
     };
     function render(){
