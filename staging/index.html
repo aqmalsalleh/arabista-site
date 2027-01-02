@@ -21673,6 +21673,7 @@ function closeShopDetail() {
       slide.stream = player;
       player.controls = false;
       player.muted = !soundOn;
+      dcWatchVolume(player,false);
       if (slide.c7gResumeAt > 0) {
         var resumeAt = slide.c7gResumeAt, resumed = false;
         slide.c7gResumeAt = 0;
@@ -21900,16 +21901,37 @@ function closeShopDetail() {
     };
   }
 
-  // Hardware keys reach the page only on some browsers. Do not consume them or change system volume.
-  window.addEventListener('keydown',function(e){
-    if(!e.isTrusted||e.repeat||e.defaultPrevented||soundOn||!live()||
-       !['AudioVolumeUp','AudioVolumeDown','VolumeUp','VolumeDown'].includes(e.key))return;
-    const c=posts[activeIdx],s=c&&c.slides[c.index],p=s&&v246Player(s);
-    if(!p||p.paused||s.userPaused||s.blocked)return;
-    soundChoiceIsManual=false;autoSoundScrollHandled=false;
+  // Discover audio: system volume stays under OS control. Only act on the visible player.
+  function dcVolumeIntent(source){
+    if(soundOn||!live())return;
+    const ctrl=posts[activeIdx],slide=ctrl?.slides[ctrl.index],player=slide&&v246Player(slide);
+    if(!player||(source&&source!==player)||player.paused||slide.userPaused||slide.blocked||slide.failed)return;
+    soundChoiceIsManual=false;
+    autoSoundScrollHandled=false;
     enableSoundAfterScroll();
-  });
-
+  }
+  function dcVolumeKey(e){
+    if(!e.isTrusted||e.repeat||e.defaultPrevented)return;
+    const volumeKey=/^(?:Audio)?Volume(?:Up|Down)$/;
+    if(volumeKey.test(e.key)||volumeKey.test(e.code))dcVolumeIntent();
+  }
+  for(const event of ['keydown','keyup']){
+    window.addEventListener(event,dcVolumeKey,{capture:true,passive:true});
+  }
+  function dcWatchVolume(player,native){
+    // Mute changes also fire volumechange. Ignore setup, preloads and our own mute writes.
+    let previous=null;
+    player.addEventListener('playing',function(){
+      previous=Number.isFinite(player.volume)?player.volume:null;
+    });
+    player.addEventListener('volumechange',function(event){
+      if(native&&!event.isTrusted)return;
+      const next=player.volume,old=previous;
+      if(!Number.isFinite(next)||old===null)return;
+      previous=next;
+      if(next>0&&(next!==old||(native&&player.muted===false&&!soundOn)))dcVolumeIntent(player);
+    });
+  }
 
   function buildSlide(post, spec, ctrl, mediaOpts) {
     mediaOpts = mediaOpts || {};
@@ -21978,6 +22000,7 @@ function closeShopDetail() {
     var v = document.createElement('video');
     v.muted = !soundOn;
     v.defaultMuted = true;
+    dcWatchVolume(v,true);
     v.loop = true;
     v.playsInline = true;
     v.setAttribute('playsinline', '');
