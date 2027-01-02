@@ -4449,6 +4449,8 @@ body.c7g #feed .slide:has(>.dc-veil){background-color:#554a40}
   transition:transform .46s cubic-bezier(.22,.8,.24,1);-webkit-tap-highlight-color:transparent
  }
  #main.dc-lens.dc-small .dc-handle{box-shadow:0 5px 20px #21180f36,0 0 0 1px #ffffff7a;cursor:grab}
+ #main.dc-lens .dc-handle,#main.dc-lens .dc-handle button{touch-action:none!important;pointer-events:auto!important;-webkit-touch-callout:none}
+ #main.dc-lens .dc-handle svg{pointer-events:none!important}
  #main.dc-lens .dc-handle button{appearance:none;position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:none;color:white;touch-action:none;cursor:inherit}
  #main.dc-lens .dc-handle .dc-dismiss{left:auto;bottom:auto;right:-5px;top:-5px;width:44px;height:44px;display:grid;place-items:center;cursor:pointer}
  #main.dc-lens .dc-dismiss svg{width:22px;height:22px;border-radius:50%;background:#17141099;stroke:#fff;stroke-width:1.75;stroke-linecap:round}
@@ -22963,7 +22965,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     dismiss.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10m0-10L7 17"/></svg>';
     handle.append(toggle,dismiss);handle.hidden=true;discover.append(handle);
     const mobile=matchMedia('(max-width:999.98px)'),wasInert=feedEl.inert;
-    let visible=false,closed=false,small=false,drag=null,side=1,level=0,box,ignoreTap=false;
+    let visible=false,closed=false,small=false,drag=null,across=1,level=1,box,ignoreTap=false;
     const current=()=>{const p=posts[activeIdx];return p?.data.id===id?p.slides[p.index]:null};
     function point(x,y){
       main.style.setProperty('--dc-x',x+'px');main.style.setProperty('--dc-y',y+'px');
@@ -22976,9 +22978,11 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       const safe=parseFloat(getComputedStyle(sheet).getPropertyValue('--top'))||0;
       const height=small?Math.min(178,h*.205,108*h/w):gap;
       const scale=height/h,width=w*scale;
-      const top=Math.min(safe+115,Math.max(10,h-height-108));
-      box={left:12,right:Math.max(12,w-width-12),top,bottom:Math.max(top,h-height-108)};
-      const x=small?(side?box.right:box.left):(w-width)/2;
+      const footer=sheet.querySelector('.p-actions')?.offsetHeight||92;
+      const bottom=Math.max(12,h-height-footer-12);
+      const top=Math.min(safe+115,bottom);
+      box={left:12,right:Math.max(12,w-width-12),top,bottom};
+      const x=small?box.left+(box.right-box.left)*across:(w-width)/2;
       const y=small?top+(box.bottom-top)*level:Math.max(0,(gap-height)/2);
       main.style.setProperty('--dc-s',String(scale));
       main.style.setProperty('--dc-r',(small?14/scale:0)+'px');
@@ -23008,27 +23012,32 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
       }
       if(changed&&dcProductView&&initial!==true)syncAll();
     }
-    toggle.onclick=()=>{const slide=current();if(slide&&!ignoreTap)togglePlay(slide);ignoreTap=false};
-    dismiss.onclick=()=>{closed=true;update();sheet.focus({preventScroll:true})};
+    toggle.onclick=e=>{const slide=current();if(slide&&(!ignoreTap||!e.detail))togglePlay(slide);ignoreTap=false};
+    dismiss.onclick=e=>{if(ignoreTap&&e.detail){ignoreTap=false;return}closed=true;update();sheet.focus({preventScroll:true})};
     handle.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0)return;
       ignoreTap=false;
-      if(!small||!e.isPrimary||dismiss.contains(e.target)||!box)return;
+      if(!small||!box)return;
       const r=handle.getBoundingClientRect();
-      drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left,top:r.top};
+      // Keep capture on the original control. A transfer mid-swipe can end the drag on iOS.
+      const owner=e.target.closest('button')||handle;
+      drag={id:e.pointerId,owner,x:e.clientX,y:e.clientY,left:r.left,top:r.top};
+      owner.setPointerCapture(e.pointerId);
     };
     handle.onpointermove=e=>{
       if(!drag||drag.id!==e.pointerId)return;
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-      if(!ignoreTap&&Math.hypot(dx,dy)<6)return;
-      if(!ignoreTap){handle.setPointerCapture(e.pointerId);main.classList.add('dc-moving');ignoreTap=true}
+      if(!ignoreTap&&Math.hypot(dx,dy)<5)return;
+      if(!ignoreTap){main.classList.add('dc-moving');ignoreTap=true}
       const x=Math.min(box.right,Math.max(box.left,drag.left+dx));
       const y=Math.min(box.bottom,Math.max(box.top,drag.top+dy));
-      side=x>(box.left+box.right)/2;level=(y-box.top)/Math.max(1,box.bottom-box.top);
+      across=(x-box.left)/Math.max(1,box.right-box.left);
+      level=(y-box.top)/Math.max(1,box.bottom-box.top);
       point(x,y);
     };
-    handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=()=>{
-      if(!drag)return;
-      drag=null;main.classList.remove('dc-moving');if(ignoreTap)position();
+    handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=e=>{
+      if(!drag||drag.id!==e.pointerId||e.type==='lostpointercapture'&&e.target!==drag.owner)return;
+      drag=null;main.classList.remove('dc-moving');
     };
     const watch=new MutationObserver(()=>update());
     watch.observe(sheet,{attributes:true,attributeFilter:['class','hidden']});
