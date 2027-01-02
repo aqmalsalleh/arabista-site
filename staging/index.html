@@ -4175,7 +4175,30 @@ body.c7g.c7i-cart :is(.site-header,.site-tabs) button:focus-visible{outline:2px 
 .v259c.c7c [data-aj=uploads]:not(:empty){margin:0 4px 8px}
 .v259c.c7c .aj-write button:last-child:disabled{background:#efe9df;color:#b5a894}
 .v259c.c7c .aj-write button.is-open svg{transform:rotate(45deg)}
-.v259c.c7c .aj-offer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Chat attachments sit above the input and never submit a message. */
+.v259c.c7c .aj-chat [data-aj=context]:not(:empty){margin:0 2px 8px}
+.v259c.c7c .aj-chat .aj-share-picks{display:flex;gap:8px}
+.v259c.c7c .aj-chat footer:has([data-aj=tray]:not([hidden])) [data-aj=context]:has(.aj-share-picks){display:none}
+.v259c.c7c .aj-chat button.aj-share-pick{flex:1;gap:6px;min-height:44px;padding:6px 4px;color:#684c22;background:#f7f1e6;border-radius:13px;font-size:13px;font-weight:600}
+.v259c.c7c .aj-chat .aj-share-pick svg{width:17px;height:17px}
+.v259c.c7c .aj-chat .aj-share-card{display:flex;align-items:center;gap:0;padding:7px 0 7px 8px;border-radius:16px;background:linear-gradient(110deg,#faf4e8,#f6efe2);box-shadow:inset 0 0 0 1px #e9dcc4}
+.v259c.c7c .aj-chat .aj-share-card .aj-share-body{display:flex;align-items:center;flex:1;gap:10px;min-width:0;color:var(--aj-ink);text-align:left;padding:0;line-height:1.3}
+.v259c.c7c .aj-chat .aj-share-card .aj-photo{width:40px;height:50px;border-radius:10px;background:#fffdf9}
+.v259c.c7c .aj-chat .aj-share-text{display:grid;gap:3px;flex:1;min-width:0}
+.v259c.c7c .aj-chat .aj-share-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:14px;font-weight:600;letter-spacing:-.015em}
+.v259c.c7c .aj-chat .aj-share-info{color:#746650;font-size:12px;font-weight:400;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.v259c.c7c .aj-chat .aj-share-action,.v259c.c7c .aj-chat .aj-share-confirm{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:13px;font-weight:700}
+.v259c.c7c .aj-chat .aj-share-action{background:linear-gradient(115deg,#e1c48d,#c9a66a);color:#2d2212;min-height:38px;border-radius:11px;padding:0 12px}
+.v259c.c7c .aj-chat .aj-share-confirm{color:#75531d}
+.v259c.c7c .aj-chat .aj-share-card :is(.aj-share-action,.aj-share-confirm) svg{width:16px;height:16px;stroke-width:2}
+.v259c.c7c .aj-chat .aj-share-card button.aj-glyph{flex:0 0 44px;color:#766b59}
+.v259c.c7c .aj-chat .aj-share-card button.aj-glyph svg{width:17px;height:17px}
+@media(max-width:359px){
+ .v259c.c7c .aj-chat .aj-share-card .aj-share-body{gap:7px}
+ .v259c.c7c .aj-chat .aj-share-action{padding-inline:10px}
+ .v259c.c7c .aj-chat .aj-share-action svg{display:none}
+ .v259c.c7c .aj-chat .aj-share-name{font-size:13px}
+}
 .v259c.c7c [data-aj=context] .aj-row>.aj-grow{font-size:14px;color:#9e2424}
 .c7c-sheet{position:absolute;inset:0;z-index:2;display:grid;grid-template-rows:auto minmax(0,1fr);background:#fffdf9;font-family:"DM Sans",sans-serif;color:var(--aj-ink)}
 .c7c-sheet-top{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 10px 10px;border-bottom:1px solid var(--aj-line)}
@@ -13652,12 +13675,25 @@ window.ArabistaCheckout = (function () {
     const {button,glyph,photo}=ui(io);
     const x=c.picked||c.offer;
     if(c.invalid)return box('row',box('grow','This attachment is unavailable.'),glyph('close','Remove attachment','remove'));
-    if(!x)return null;
-    if(c.picked)return box('attached',photo(x),box('grow',el('strong',null,x.label),box('sub',x.detail)),
-      glyph('close','Remove attachment','remove'));
-    const label='Attach '+x.label;
-    return box('row',button('offer',label,'attach',null,photo(x),icon('clip'),el('span',null,label)),
-      glyph('close','Dismiss suggestion','dismiss'));
+    if(!x)return box('share-picks',
+      button('share-pick','Attach product','product',null,io.toolIcon('product'),'Attach product'),
+      button('share-pick','Attach order','orders',null,io.toolIcon('orders'),'Attach order'));
+    const order=x.type==='ORDER',thumb=box('photo',io.toolIcon(order?'orders':'product'));
+    const img=io.image(x);
+    if(img){
+      img.addEventListener('error',()=>thumb.replaceChildren(io.toolIcon(order?'orders':'product')),{once:true});
+      thumb.replaceChildren(img);
+    }
+    const title=el('strong','share-name',x.label);
+    const text=box('share-text',title,x.detail&&el('span','share-info',x.detail));
+    if(c.picked){
+      const done=el('span','share-confirm',icon('check'),'Attached');
+      done.setAttribute('role','status');
+      return box('share-card',box('share-body',thumb,text,done),glyph('close','Remove attachment','remove'));
+    }
+    const action=el('span','share-action',icon('clip'),'Attach');
+    return box('share-card',button('share-body','Attach '+x.label,'attach',null,thumb,text,action),
+      glyph('close',order?'Dismiss order suggestion':'Dismiss product suggestion','dismiss'));
   }
   function message(io,m){
     const {button,photo}=ui(io);
