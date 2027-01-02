@@ -4363,6 +4363,50 @@ body.c7g :is(#shop .as-tools,.c7r-legacy,.c7r-edit,.c7r-dock,#identityModal.c7r-
   :is(.aj7,.i72,.c7i-sheet,.c7g-shop) [aria-pressed=true]{border-color:Highlight!important}
   :is(.aj-field,.aj-find,.c7i-field):focus-within{outline:2px solid Highlight}
 }
+/* Shared storefront title bars, including the product-return Cart and Checkout. */
+:is(.aj7.aj-orders .aj-list>.aj-bar,.aj7.aj-profile .aj-profile-home>[data-aj=header],.i71>.i71-head,.i72:not(.is-wide)>.i2-header){
+ box-sizing:border-box;align-items:center;flex-wrap:nowrap;gap:8px;min-height:64px;height:auto;
+ border-bottom:1px solid #e8dece;color:#2b241e;background:#fffdf9
+}
+:is(.aj7.aj-orders .aj-list>.aj-bar,.aj7.aj-profile .aj-profile-home>[data-aj=header],.i71>.i71-head,.i72:not(.is-wide)>.i2-header)>h1{
+ margin:0;padding:0;font:600 clamp(27px,7.6vw,31px)/1.08 "Cormorant Garamond",Georgia,serif!important;
+ color:#2b241e;letter-spacing:-.035em;text-transform:none
+}
+@media(max-width:1023px){
+ .aj7.aj-orders{padding-top:0}
+ .aj7.aj-orders .aj-list>.aj-bar{margin-inline:-16px}
+ .aj7.aj-profile .aj-profile-home>[data-aj=header]{margin-inline:-20px}
+ .aj7.aj-orders .aj-list>nav{margin-top:0}
+ :is(.aj7.aj-orders .aj-list>.aj-bar,.aj7.aj-profile .aj-profile-home>[data-aj=header],.i71:not(.i71-wide)>.i71-head,.i72:not(.is-wide)>.i2-header){
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);padding-inline:10px;gap:6px
+ }
+ :is(.aj7.aj-orders .aj-list>.aj-bar,.aj7.aj-profile .aj-profile-home>[data-aj=header],.i71:not(.i71-wide)>.i71-head,.i72:not(.is-wide)>.i2-header)>h1{
+  grid-area:1/2;justify-self:center;text-align:center
+ }
+ :is(.aj7.aj-profile .aj-profile-home>[data-aj=header]>.aj-glyph,.i71 .i71-head [data-act=back],.i72 .i2-header [data-do=back]){grid-area:1/1;justify-self:start}
+ :is(.aj7.aj-orders .aj-list [data-aj=search],.aj7.aj-profile [data-aj=header]>.aj-link,.i71 .i71-head [data-act=chat],.i72 .i2-header [data-do=chat]){grid-area:1/3;justify-self:end}
+ .aj7.aj-profile [data-aj=header]>.aj-link{margin-right:6px;font-size:14px}
+ .i71:not(.i71-wide)>.i71-head [data-count]{grid-area:1/3;justify-self:start;margin:0 44px 0 2px;max-width:calc(100% - 46px);font-size:13px}
+ .i72:not(.is-wide)>.i2-header{min-height:calc(64px + env(safe-area-inset-top,0px))}
+ .aj7.aj-orders .aj-detail>.aj-stack>.aj-row:first-child,.aj7.aj-profile .c7r-pane .c7r-top{
+  display:grid;grid-template-columns:minmax(44px,1fr) auto minmax(44px,1fr);align-items:center;gap:4px;
+  min-height:64px;height:auto;padding:0 10px;border-bottom:1px solid #e8dece
+ }
+ .aj7.aj-orders .aj-detail>.aj-stack>.aj-row:first-child{margin-inline:-16px}
+ .aj7.aj-profile .c7r-pane .c7r-top{margin-inline:-20px}
+ .aj7.aj-profile .c7r-pane .c7r-top>button{justify-self:start}
+ .aj7.aj-profile .c7r-pane .c7r-top>strong,.aj7.aj-orders .aj-detail>.aj-stack>.aj-row:first-child>h2{
+  text-align:center;font:600 clamp(22px,6.5vw,28px)/1.1 "Cormorant Garamond",Georgia,serif!important;letter-spacing:-.035em
+ }
+}
+@media(max-width:899px){
+ #cart.c7i .c7i-main .i71:not(.i71-wide)>.i71-head{min-height:calc(64px + env(safe-area-inset-top,0px))}
+}
+@media(min-width:1024px){
+ .aj7.aj-orders,.aj7.aj-profile,.i71.i71-wide{padding-top:32px}
+ :is(.aj7.aj-orders .aj-list>.aj-bar,.aj7.aj-profile .aj-profile-home>[data-aj=header],.i71.i71-wide>.i71-head){min-height:64px;padding:0 0 16px;margin:0}
+ :is(.aj7.aj-orders .aj-list>.aj-bar,.aj7.aj-profile .aj-profile-home>[data-aj=header],.i71.i71-wide>.i71-head)>h1{font-size:42px!important}
+}
 </style>
 <style>
 .my-structured[hidden],.my-address button[hidden]{display:none!important}
@@ -27528,45 +27572,30 @@ var c7rProfile=(function(){
     }
     function bindOfferPull(){
       let gesture,indicator,working=false,hideTimer;
-      const LABEL={pull:'Pull to refresh',ready:'Release to refresh',loading:'Refreshing offers',done:'Offers refreshed',fail:'Couldn’t refresh offers'};
-      function status(state,y,p){
+      function hide(){
         clearTimeout(hideTimer);
+        if(indicator)indicator.hidden=true;
+      }
+      function showError(y){
+        hide();
         if(!indicator){
-          if(!document.getElementById('vp-pull-css')){
-            const css=document.createElement('style');css.id='vp-pull-css';
-            css.textContent='.vp-pull{position:fixed;z-index:2147483100;left:50%;width:42px;height:42px;margin-left:-21px;border-radius:50%;pointer-events:none;display:grid;place-items:center;background:radial-gradient(circle at 32% 26%,#fffdf9,#f5ead8);box-shadow:0 8px 24px #4226092b,inset 0 0 0 1px #ead9bd;opacity:calc(.3 + var(--p,0)*.7);transform:translateY(var(--d,0px)) scale(calc(.55 + var(--p,0)*.45));transition:transform .14s ease-out,opacity .14s,background .25s,box-shadow .25s}'+
-              '.vp-pull[hidden]{display:none}.vp-pull svg{width:28px;height:28px;overflow:visible;transform:rotate(calc(-90deg + var(--p,0)*250deg))}'+
-              '.vp-pull circle{fill:none;stroke-width:2.6;stroke-linecap:round;transition:opacity .2s,stroke .2s}.vp-pull .vp-pull-track{stroke:#efe3cf}'+
-              '.vp-pull .vp-pull-arc{stroke:#b8893f;stroke-dasharray:88px;stroke-dashoffset:calc(88px - var(--p,0)*70px)}'+
-              '.vp-pull .vp-pull-tick{fill:none;stroke:#fff;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:22px;stroke-dashoffset:22px;opacity:0}'+
-              '.vp-pull[data-state=ready]{transform:translateY(var(--d,0px)) scale(1.08)}.vp-pull[data-state=ready] .vp-pull-arc{stroke:#7b3245}'+
-              '.vp-pull[data-state=loading],.vp-pull[data-state=done],.vp-pull[data-state=fail]{opacity:1;transform:translateY(30px) scale(1)}'+
-              '.vp-pull[data-state=loading] svg{animation:vpPullSpin .8s linear infinite}.vp-pull[data-state=loading] .vp-pull-arc{stroke:#7b3245;animation:vpPullDash 1.3s ease-in-out infinite}'+
-              '.vp-pull[data-state=done]{background:linear-gradient(135deg,#8a3a52,#5e1d33);box-shadow:0 10px 28px #5e1d3347;animation:vpPullPop .38s cubic-bezier(.2,1.4,.4,1)}.vp-pull[data-state=done] svg{transform:none}.vp-pull[data-state=done] circle{opacity:0}'+
-              '.vp-pull[data-state=done] .vp-pull-tick{opacity:1;animation:vpPullTick .34s .06s ease-out forwards}.vp-pull[data-state=fail] .vp-pull-arc{stroke:#c0563f;stroke-dashoffset:0}'+
-              '.vp-pull[data-state=out]{opacity:0;transform:translateY(var(--d,0px)) scale(.4);transition:transform .22s ease-in,opacity .22s}'+
-              '@keyframes vpPullSpin{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}@keyframes vpPullDash{0%,100%{stroke-dashoffset:70px}50%{stroke-dashoffset:24px}}'+
-              '@keyframes vpPullTick{to{stroke-dashoffset:0}}@keyframes vpPullPop{0%{transform:translateY(30px) scale(.82)}100%{transform:translateY(30px) scale(1)}}'+
-              '@media (prefers-reduced-motion:reduce){.vp-pull,.vp-pull *{animation:none!important;transition:none!important}.vp-pull .vp-pull-tick{stroke-dashoffset:0}}';
-            document.head.append(css);
-          }
-          indicator=E('div','vp-pull');
+          indicator=E('div','vp-pull-error');
           indicator.setAttribute('role','status');
-          indicator.innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true"><circle class="vp-pull-track" cx="20" cy="20" r="14"/><circle class="vp-pull-arc" cx="20" cy="20" r="14"/><path class="vp-pull-tick" d="M13.5 20.5l4.5 4.5 8.5-9.5"/></svg>';
+          indicator.setAttribute('aria-label','Couldn’t refresh offers');
+          indicator.style.cssText='position:fixed;z-index:2147483100;left:50%;margin-left:-19px;width:38px;height:38px;border-radius:50%;pointer-events:none;background:#fffaf0;color:#855f25;box-shadow:0 3px 16px #35281724';
+          indicator.innerHTML='<svg viewBox="0 0 38 38" width="38" height="38" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="19" cy="19" r="10"/><path d="M19 13.8v6.4m0 4v.1"/></svg>';
           document.body.append(indicator);
         }
-        if(p!=null){const k=Math.max(0,Math.min(1,p));indicator.style.setProperty('--p',k.toFixed(3));indicator.style.setProperty('--d',(k*30).toFixed(1)+'px')}
-        indicator.style.top=Math.max(12,Math.min(y+4,innerHeight*.35))+'px';
-        indicator.hidden=false;indicator.dataset.state=state;indicator.setAttribute('aria-label',LABEL[state]||'');
-      }
-      function hide(){
-        if(!indicator||indicator.hidden)return;
-        clearTimeout(hideTimer);indicator.dataset.state='out';
-        hideTimer=setTimeout(()=>{if(indicator&&indicator.dataset.state==='out')indicator.hidden=true},230);
+        indicator.style.top=Math.max(16,Math.min(y+20,innerHeight*.35))+'px';
+        indicator.hidden=false;
+        if(indicator.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+          indicator.animate([{opacity:0,transform:'translateY(-5px)'},{opacity:1,transform:'none',offset:.15},{opacity:1,offset:.8},{opacity:0,transform:'translateY(-3px)'}],1300);
+        }
+        hideTimer=setTimeout(hide,1300);
       }
       async function reload(g){
         const identity=epoch;
-        working=true;status('loading',g.top,1);
+        working=true;hide();
         let ok=false;
         try{
           const out=await Promise.all([refresh(true,true),wallet()]);
@@ -27578,8 +27607,7 @@ var c7rProfile=(function(){
           pulsePopup();
         }finally{
           working=false;
-          status(ok?'done':'fail',g.top);
-          hideTimer=setTimeout(hide,ok?750:1100);
+          if(!ok&&epoch===identity&&!pulseBusy()&&!busyClaim&&!transfer&&g.box.isConnected&&g.box.getClientRects().length)showError(g.top);
         }
       }
       function detach(){
@@ -27604,8 +27632,6 @@ var c7rProfile=(function(){
         }
         g.dy=dy;
         if(dy>6&&e.cancelable)e.preventDefault();
-        if(dy>12)status(dy>=78?'ready':'pull',g.top,(dy-12)/66);
-        else hide();
       }
       document.addEventListener('touchcancel',()=>{if(gesture)hide();detach()},{passive:true,capture:true});
       document.addEventListener('touchend',()=>{
