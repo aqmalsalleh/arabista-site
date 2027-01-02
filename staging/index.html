@@ -4425,6 +4425,37 @@ body.c7g #feed .slide:has(>.dc-veil){background-color:#554a40}
  body.c7g #discover .dc-veil::after{animation:none}
  body.c7g #feed .slide.dc-shown>.dc-veil{transition:none}
 }
+/* Discover keeps the actual scrolling feed and its decoded frame in place. */
+@media(max-width:999.98px){
+ body.c7g.is-discover #main.discover-mode.dc-lens,
+ body.c7g.is-discover #main.dc-lens #discover.tab.on{
+  position:relative!important;background:transparent!important;pointer-events:none!important
+ }
+ body.c7g.is-discover #main.dc-lens{z-index:12001!important}
+ body.c7g.is-discover #main.dc-lens #discover>:not(#feed,.dc-handle),
+ body.c7g.is-discover #main.dc-lens #feed .stage>:not(.media),
+ body.c7g.is-discover #main.dc-lens #feed :is(.play-btn,.v246-scrub,.c7g-flash){visibility:hidden!important;pointer-events:none!important}
+ body.c7g #main.dc-lens #feed,body.c7g #main.dc-lens #feed *{pointer-events:none!important}
+ body.c7g #main.dc-lens #feed{
+  transform-origin:0 0;transform:translate3d(var(--dc-x),var(--dc-y),0) scale(var(--dc-s));
+  border-radius:var(--dc-r);overflow:hidden!important;will-change:transform;
+  transition:transform .46s cubic-bezier(.22,.8,.24,1),border-radius .36s ease
+ }
+ body.c7g #main.dc-lens #feed .post .stage .slide>video{object-fit:contain!important}
+ #main.dc-lens .dc-handle{
+  position:absolute;top:0;left:0;z-index:12;width:var(--dc-w);height:var(--dc-h);
+  transform:translate3d(var(--dc-x),var(--dc-y),0);border-radius:14px;
+  pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;
+  transition:transform .46s cubic-bezier(.22,.8,.24,1);-webkit-tap-highlight-color:transparent
+ }
+ #main.dc-lens.dc-small .dc-handle{box-shadow:0 5px 20px #21180f36,0 0 0 1px #ffffff7a;cursor:grab}
+ #main.dc-lens .dc-handle button{appearance:none;position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:none;color:white;touch-action:none;cursor:inherit}
+ #main.dc-lens .dc-handle .dc-dismiss{left:auto;bottom:auto;right:-5px;top:-5px;width:44px;height:44px;display:grid;place-items:center;cursor:pointer}
+ #main.dc-lens .dc-dismiss svg{width:22px;height:22px;border-radius:50%;background:#17141099;stroke:#fff;stroke-width:1.75;stroke-linecap:round}
+ #main.dc-lens:not(.dc-small) .dc-dismiss,#main.dc-lens .dc-handle button[hidden]{display:none!important}
+ body.c7g #main.dc-lens.dc-moving :is(#feed,.dc-handle){transition:none!important}
+ @media(prefers-reduced-motion:reduce){body.c7g #main.dc-lens :is(#feed,.dc-handle){transition:none!important}}
+}
 </style></head>
 <body class="c7g">
 <div id="globalBusy" class="premium-loader" role="status" aria-live="polite" aria-label="Loading" hidden>
@@ -11397,6 +11428,31 @@ body.c7g #feed .slide:has(>.dc-veil){background-color:#554a40}
   .h73.is-reading #product-sheet-heading{font-size:28px;margin:4px 0;line-height:1.07}
   .h73.is-reading .p-price{margin-top:3px}
 }
+/* One stable gallery and scroll viewport. Counter-translate the action bar. */
+@media(max-width:999.98px){
+ #sheet-layer.dc-origin{--dc-gap:25vh;--dc-gap:25dvh;--dc-glide:.46s cubic-bezier(.22,.8,.24,1)}
+ #sheet-layer.dc-origin .sheet-backdrop{
+  position:fixed;inset:0 0 auto;height:calc(var(--dc-gap) + 26px);overflow:hidden;
+  background:#302923!important
+ }
+ #sheet-layer.dc-origin .sheet-backdrop::before{
+  content:"";position:absolute;inset:-30px;background:var(--dc-art,none) center 36%/cover;
+  filter:blur(22px) brightness(.56) saturate(.78)
+ }
+ #sheet-layer.dc-origin #product-sheet.h73{
+  height:100vh;height:100dvh;transition:transform var(--dc-glide),border-radius .4s ease;
+  overflow-anchor:none
+ }
+ #sheet-layer.dc-origin #product-sheet.h73.is-peek{transform:translate3d(0,var(--dc-gap),0)}
+ #sheet-layer.dc-origin .h73 .p-actions{transition:transform var(--dc-glide)}
+ #sheet-layer.dc-origin .h73.is-peek .p-actions{transform:translate3d(0,calc(-1 * var(--dc-gap)),0)}
+ #sheet-layer.dc-origin .h73 .p-stage{height:clamp(198px,35dvh,430px)}
+ #sheet-layer.dc-origin .h73 .p-scroll{overflow-anchor:none}
+ #sheet-layer.dc-origin .h73 .p-top button:not(.p-grip){top:0}
+ #sheet-layer.dc-origin .h73 .p-top{padding-top:calc(10px + env(safe-area-inset-top,0px));transition:transform var(--dc-glide)}
+ #sheet-layer.dc-origin .h73.is-peek .p-top{transform:translateY(calc(-1 * env(safe-area-inset-top,0px)))}
+ @media(prefers-reduced-motion:reduce){#sheet-layer.dc-origin #product-sheet.h73{transition:none!important}}
+}
 </style>
 <svg xmlns="http://www.w3.org/2000/svg" class="sr-only" aria-hidden="true">
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
@@ -17994,6 +18050,7 @@ function closeShopDetail() {
     if(view==='basket'){v248XRenderBasket();if(bag)c7iCart.focusBag();else v248X('commerce-close').focus({preventScroll:true});}
     if(checkout){v248XRenderCheckout();if(c7pOn()&&c7pPayment.shown())c7pPayment.focus();else if(c7jOn()&&c7jCheckout.active())c7jCheckout.focus();else{var b=x.shadow.querySelector('#checkout-screen .checkout-header button');if(b)b.focus({preventScroll:true});}}
     if(typeof v258!=='undefined'&&v258)v258.render();
+    dcProductRoute(view);
     c7gMediaCoverChanged();
   }
   function v248XCloseAll(){
@@ -22243,7 +22300,7 @@ function closeShopDetail() {
 
   /* ---- playback control: only the active slide of the active post plays ---- */
 
-  function live() { return tabId === 'discover' && !document.hidden && !c7gCovered(); }
+  function live() { return tabId === 'discover' && !document.hidden && (!c7gCovered() || !!dcProductView?.playing()); }
 
   // Each tier reuses the slide's own element, manifest and buffer on promotion.
   let dcWindow=null;
@@ -22891,6 +22948,109 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     for (var i = 0; i < posts.length; i++) if (posts[i].data.id === id) return posts[i];
     return null;
   }
+  // One player for the post, the exposed area above the sheet and the floating window.
+  var dcProductView=null;
+  function dcProductRoute(view){
+    if(dcProductView){dcProductView.stop();dcProductView=null}
+    if(view!=='product'||tabId!=='discover')return;
+    const post=posts[activeIdx],sheet=v248X('product-sheet'),layer=v248X('sheet-layer');
+    if(!post?.slides[post.index]||!sheet||!layer||!matchMedia('(max-width:999.98px)').matches)return;
+    const id=post.data.id,main=$('main'),discover=$('discover'),backdrop=v248X('sheet-backdrop');
+    const handle=el('div',null,'dc-handle'),toggle=document.createElement('button'),dismiss=document.createElement('button');
+    toggle.type=dismiss.type='button';
+    toggle.setAttribute('aria-label','Play or pause Discover video');
+    dismiss.className='dc-dismiss';dismiss.setAttribute('aria-label','Hide Discover window');
+    dismiss.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10m0-10L7 17"/></svg>';
+    handle.append(toggle,dismiss);handle.hidden=true;discover.append(handle);
+    const mobile=matchMedia('(max-width:999.98px)'),wasInert=feedEl.inert;
+    let visible=false,closed=false,small=false,drag=null,side=1,level=0,box,ignoreTap=false;
+    const current=()=>{const p=posts[activeIdx];return p?.data.id===id?p.slides[p.index]:null};
+    function point(x,y){
+      main.style.setProperty('--dc-x',x+'px');main.style.setProperty('--dc-y',y+'px');
+    }
+    function position(){
+      if(!visible)return;
+      const w=feedEl.clientWidth,h=feedEl.clientHeight;
+      if(!w||!h)return;
+      const gap=Math.max(1,backdrop.offsetHeight-26);
+      const safe=parseFloat(getComputedStyle(sheet).getPropertyValue('--top'))||0;
+      const height=small?Math.min(178,h*.205,108*h/w):gap;
+      const scale=height/h,width=w*scale;
+      const top=Math.min(safe+115,Math.max(10,h-height-108));
+      box={left:12,right:Math.max(12,w-width-12),top,bottom:Math.max(top,h-height-108)};
+      const x=small?(side?box.right:box.left):(w-width)/2;
+      const y=small?top+(box.bottom-top)*level:Math.max(0,(gap-height)/2);
+      main.style.setProperty('--dc-s',String(scale));
+      main.style.setProperty('--dc-r',(small?14/scale:0)+'px');
+      main.style.setProperty('--dc-w',width+'px');main.style.setProperty('--dc-h',height+'px');
+      point(x,y);
+    }
+    function reset(){
+      drag=null;main.classList.remove('dc-lens','dc-small','dc-moving');
+      feedEl.inert=wasInert;handle.hidden=true;
+    }
+    function update(initial){
+      const slide=current(),peek=sheet.classList.contains('is-peek');
+      const on=mobile.matches&&v248Exact.current==='product'&&tabId==='discover';
+      layer.classList.toggle('dc-origin',on);
+      const show=!!(on&&slide&&!slide.failed&&!closed&&!sheet.hidden&&
+        !v248Exact.shadow.querySelector('#product-sheet dialog[open],#product-lightbox:not([hidden]),#review-viewer:not([hidden]),#product-review-panel:not([hidden])')&&
+        !document.querySelector('.v259c:not([hidden]),.vp-overlay:not([hidden])'));
+      const changed=visible!==show;
+      visible=show;small=!peek;
+      if(!show)reset();
+      else{
+        const art=slide.node.querySelector('.dc-veil')?.style.getPropertyValue('--dc-art');
+        layer.style.setProperty('--dc-art',art||'none');
+        handle.hidden=false;toggle.hidden=!(slide.video||slide.iframe);dismiss.hidden=peek;
+        main.classList.add('dc-lens');main.classList.toggle('dc-small',small);
+        feedEl.inert=true;position();
+      }
+      if(changed&&dcProductView&&initial!==true)syncAll();
+    }
+    toggle.onclick=()=>{const slide=current();if(slide&&!ignoreTap)togglePlay(slide);ignoreTap=false};
+    dismiss.onclick=()=>{closed=true;update();sheet.focus({preventScroll:true})};
+    handle.onpointerdown=e=>{
+      ignoreTap=false;
+      if(!small||!e.isPrimary||dismiss.contains(e.target)||!box)return;
+      const r=handle.getBoundingClientRect();
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left,top:r.top};
+    };
+    handle.onpointermove=e=>{
+      if(!drag||drag.id!==e.pointerId)return;
+      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(!ignoreTap&&Math.hypot(dx,dy)<6)return;
+      if(!ignoreTap){handle.setPointerCapture(e.pointerId);main.classList.add('dc-moving');ignoreTap=true}
+      const x=Math.min(box.right,Math.max(box.left,drag.left+dx));
+      const y=Math.min(box.bottom,Math.max(box.top,drag.top+dy));
+      side=x>(box.left+box.right)/2;level=(y-box.top)/Math.max(1,box.bottom-box.top);
+      point(x,y);
+    };
+    handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=()=>{
+      if(!drag)return;
+      drag=null;main.classList.remove('dc-moving');if(ignoreTap)position();
+    };
+    const watch=new MutationObserver(()=>update());
+    watch.observe(sheet,{attributes:true,attributeFilter:['class','hidden']});
+    v248Exact.shadow.querySelectorAll('#product-sheet dialog,#product-lightbox,#review-viewer,#product-review-panel').forEach(n=>watch.observe(n,{attributes:true,attributeFilter:['hidden','open']}));
+    const covers=new MutationObserver(records=>{
+      for(const record of records){
+        if(record.type==='attributes'||[...record.addedNodes,...record.removedNodes].some(n=>n.matches?.('.vp-overlay,.v259c'))){
+          observeChat();update();break;
+        }
+      }
+    });
+    function observeChat(){const chat=document.querySelector('.v259c');if(chat)covers.observe(chat,{attributes:true,attributeFilter:['hidden']})}
+    covers.observe(document.body,{childList:true});observeChat();
+    const size=new ResizeObserver(position);size.observe(feedEl);size.observe(backdrop);
+    mobile.addEventListener('change',update);
+    dcProductView={playing:()=>visible&&!!current(),update,stop(){
+      watch.disconnect();covers.disconnect();size.disconnect();mobile.removeEventListener('change',update);
+      visible=false;reset();handle.remove();layer.classList.remove('dc-origin');layer.style.removeProperty('--dc-art');
+      for(const k of ['x','y','s','w','h','r'])main.style.removeProperty('--dc-'+k);
+    }};
+    update(true);
+  }
   function c7gCovered() {
     if (c7gChooserState) return true;
     var detail = $('shopDetail');
@@ -22968,6 +23128,7 @@ function attachSheetResizeHandle(handle,sheet,apply,ratio){
     posts.forEach(function (c, i) { c.root.setAttribute('aria-label', 'Post ' + (i + 1) + ' of ' + posts.length); });
     if (sheetState && posts.indexOf(sheetState.ctrl) < 0) closeSheet();
     if (c7gChooserState) c7gRenderChooser();
+    if(dcProductView)dcProductView.update();
     c7gSyncChrome(true);
   }
   function c7gCatalogChanged() {
